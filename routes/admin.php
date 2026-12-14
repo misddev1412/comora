@@ -11,6 +11,9 @@ Route::prefix('_storefront-preview-links')->group(__DIR__.'/storefront.php');
 Route::prefix('live-edit-storefront')->name('admin.storefront-live.')->controller(StorefrontLiveEditorController::class)->group(function () {
     Route::get('/', 'show')->name('show');
     Route::get('/preview', 'preview')->name('preview');
+    Route::get('/categories', 'categories')->name('categories');
+    Route::get('/link-targets/{type}', 'linkTargets')->where('type', 'product|article')->name('link-targets');
+    Route::get('/categories/{category}/preview', 'categoryPreview')->whereNumber('category')->name('category-preview');
     Route::put('/', 'publish')->name('publish');
 });
 

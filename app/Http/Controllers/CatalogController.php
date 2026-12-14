@@ -31,9 +31,16 @@ class CatalogController extends Controller
             'homePreview' => $preview,
             'themePreview' => $themePreview,
             'canonical' => $preview || $themePreview ? null : $this->canonical('home'),
+            'categories' => $withCatalog ? $this->sidebarCategories() : collect(),
         ];
 
         if ($storefront->theme === 'forklift') {
+            $selectedCategories = collect($homeLayout->renderedSections($preview))
+                ->filter(fn (string $section): bool => $homeLayout->sectionType($section) === 'catalog')
+                ->flatMap(fn (string $section): array => $homeLayout->items($section))
+                ->pluck('source')
+                ->filter(fn (string $source): bool => str_starts_with($source, 'category-'))
+                ->map(fn (string $source): string => substr($source, 9))->unique()->values()->all();
             $reference = $request->session()->get('quote.reference') ?? (string) Str::ulid();
             if (! $themePreview) {
                 $request->session()->put('quote.reference', $reference);
@@ -46,8 +53,8 @@ class CatalogController extends Controller
                 'description' => $hero ? $homeLayout->text($hero, 'description', $description) : $description,
                 'defaultHeroDescription' => $description,
                 'demoProducts' => $withCatalog ? app(ForkliftCatalog::class)->products() : collect(),
-                'categoryUrls' => $withCatalog ? $this->categoryUrls() : collect(),
-                'homeCategories' => $withCatalog ? $this->categories() : collect(),
+                'catalogRows' => $withCatalog ? app(ForkliftCatalog::class)->homeRows() : [],
+                'homeCategoryGroups' => $withCatalog ? $this->homeCategoryGroups($selectedCategories) : collect(),
                 'reference' => $reference,
                 'topics' => QuoteRequest::TOPICS,
                 'homeArticles' => $preview || $homeLayout->firstVisible('news') !== null ? $this->homeArticles() : collect(),
@@ -59,7 +66,7 @@ class CatalogController extends Controller
         return $storefront->view('home', $homeData + [
             'title' => 'Phụ tùng xe nâng chính hãng | '.$storefront->option('name', 'MGA Forklift'),
             'description' => $hero ? $homeLayout->text($hero, 'description', $description) : $description,
-            'categories' => $withCatalog ? $this->categories() : collect(),
+            'homeCategoryGroups' => $withCatalog ? $this->homeCategoryGroups() : collect(),
             'products' => $withCatalog ? Product::published()->with('category')->orderByDesc('is_featured')->orderBy('id')->limit(8)->get() : collect(),
         ]);
     }
@@ -96,8 +103,8 @@ class CatalogController extends Controller
         }
 
         $themeData = $storefront->theme === 'forklift'
-            ? ['categoryUrls' => $this->categoryUrls(), 'cards' => $products->getCollection()->map(app(ForkliftCatalog::class)->card(...))]
-            : ['categories' => $this->categories()];
+            ? ['cards' => $products->getCollection()->map(app(ForkliftCatalog::class)->card(...))]
+            : [];
 
         $editorial = app(EditorialHtml::class);
         $categoryDescription = $editorial->fromPlainTextOrHtml($category?->description);
@@ -110,6 +117,7 @@ class CatalogController extends Controller
             'canonical' => $this->canonical($category?->exists ? 'categories.show' : 'products.index', $parameters),
             'noindex' => $term !== '' || $products->isEmpty(),
             'category' => $category?->exists ? $category : null,
+            'categories' => $this->sidebarCategories(),
             'products' => $products,
             'term' => $term,
         ]);
@@ -196,12 +204,6 @@ class CatalogController extends Controller
         return rtrim(config('app.url'), '/').route($name, $parameters, false);
     }
 
-    private function categoryUrls(): Collection
-    {
-        return $this->visibleCategories()->pluck('slug')
-            ->mapWithKeys(fn (string $slug) => [$slug => route('categories.show', $slug)]);
-    }
-
     private function homeArticles(): Collection
     {
         $preferred = [
@@ -215,11 +217,49 @@ class CatalogController extends Controller
         return collect($preferred)->map(fn (string $slug) => $bySlug->get($slug) ?? $latest->shift());
     }
 
-    private function categories(): Collection
+    public function categoryPreviewData(Category $category): array
     {
+        $source = 'category-'.$category->id;
+
+        return [
+            'item' => ['source' => $source, 'title' => ''],
+            'catalogCategories' => collect([$source => $category]),
+            'catalogProducts' => collect([$source => $this->homeCategoryGroups([$category->id])->first()['products'] ?? collect()]),
+            'homePreview' => true,
+        ];
+    }
+
+    private function homeCategoryGroups(?array $ids = null): Collection
+    {
+        $featuredProducts = fn ($query) => $query->published()->with('category.parent')
+            ->orderByDesc('is_featured')->orderBy('id')->limit(4);
+
         return $this->visibleCategories()
+            ->when($ids === null,
+                fn (Builder $query) => $query->where('show_on_home', true),
+                fn (Builder $query) => $query->whereIn('id', $ids))
+            ->with(['parent', 'products' => $featuredProducts, 'children.products' => $featuredProducts])
+            ->get()
+            ->sortBy([
+                fn (Category $a, Category $b) => ($a->parent ?? $a)->sort_order <=> ($b->parent ?? $b)->sort_order,
+                fn (Category $a, Category $b) => ($a->parent_id ?? $a->id) <=> ($b->parent_id ?? $b->id),
+                fn (Category $a, Category $b) => ($a->parent_id !== null) <=> ($b->parent_id !== null),
+                ['sort_order', 'asc'],
+                ['id', 'asc'],
+            ])
+            ->map(fn (Category $category) => [
+                'category' => $category,
+                'products' => $category->products->concat($category->children->flatMap->products)
+                    ->sortBy([['is_featured', 'desc'], ['id', 'asc']])->take(4)->values(),
+            ]);
+    }
+
+    private function sidebarCategories(): Collection
+    {
+        return Category::query()
             ->whereNull('parent_id')
-            ->with(['children' => fn ($query) => $query->whereHas('products', $this->publishedProducts())->inTreeOrder()])
+            ->where('show_in_sidebar', true)
+            ->with(['children' => fn ($query) => $query->where('show_in_sidebar', true)->inTreeOrder()])
             ->inTreeOrder()->get();
     }
 

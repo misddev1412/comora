@@ -2,13 +2,13 @@
 
 namespace App\Filament\Forms;
 
+use App\Filament\ActionIcons;
 use App\Media\MediaStorage;
 use App\Models\MediaFile;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Throwable;
@@ -21,7 +21,7 @@ class UploadFileAction
 
         return Action::make($isPublic ? 'uploadImage' : 'uploadPrivateFile')
             ->label($isPublic ? 'Tải ảnh lên' : 'Tải tệp riêng tư')
-            ->icon(Heroicon::OutlinedArrowUpTray)
+            ->icon(ActionIcons::UPLOAD)
             ->visible(fn (): bool => MediaStorage::enabled())
             ->authorize(fn (): bool => Gate::forUser(Filament::auth()->user())->allows('create', MediaFile::class))
             ->modalDescription($isPublic ? 'Ai có đường dẫn đều có thể xem ảnh.' : 'Chỉ tài khoản tải lên có thể xem và tải xuống tệp này.')

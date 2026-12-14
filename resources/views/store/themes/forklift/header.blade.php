@@ -9,7 +9,9 @@
 <input name=q value="{{ $term ?? '' }}" type=search aria-label="Tìm phụ tùng" placeholder="Tìm phụ tùng, mã, model xe…">
 <button aria-label="Tìm kiếm">Tìm kiếm</button>
 </form>
-@php($primaryPhone = $homeLayout->items('phones')[0] ?? null)
+@php
+    $primaryPhone = $homeLayout->items('phones')[0] ?? null;
+@endphp
 <div class=salesMenu data-hide-empty="phones" @if (!$primaryPhone) hidden @endif>
 <button class=hot aria-expanded="false" aria-controls="salesList" data-i="phone">
 <div>
@@ -28,19 +30,41 @@
 </header>
 <div class=menu>
 <nav class=wrap aria-label="Điều hướng chính">
-<button data-i="menu" onclick="directory()">Danh mục phụ tùng</button>
-@php($catalogAnchor = $homeLayout->anchor('catalog', 'parts'))
-@php($contactAnchor = $homeLayout->anchor('contact', 'contact'))
-@php($serviceAnchor = $homeLayout->anchor('services', 'service'))
-@foreach ($storeMenus['header'] as $item)
-    @php($href = match ($item['url']) {
-        '/#parts' => request()->routeIs('home') && $catalogAnchor ? $catalogAnchor : route('products.index'),
-        '/#contact' => $contactAnchor ? '/'.$contactAnchor : route('quote.show').'#yeu-cau',
-        '/#service' => $serviceAnchor ? '/'.$serviceAnchor : null,
-        default => $item['url'],
-    })
-    @continue($href === null)
-    <a href="{{ $href }}" @if (filled($item['icon'] ?? null)) data-i="{{ $item['icon'] }}" @endif>{{ $item['label'] }}</a>
+@php
+    $headerLinks = $storeMenus['header'];
+    $directory = array_shift($headerLinks);
+    $catalogAnchor = $homeLayout->anchor('catalog', 'parts');
+    $contactAnchor = $homeLayout->anchor('contact', 'contact');
+    $serviceAnchor = $homeLayout->anchor('services', 'service');
+    $headerLinks = array_filter(array_map(function (array $item) use ($catalogAnchor, $contactAnchor, $serviceAnchor): array {
+        $item['url'] = match ($item['url']) {
+            '/#parts' => request()->routeIs('home') && $catalogAnchor ? $catalogAnchor : route('products.index'),
+            '/#contact' => $contactAnchor ? '/'.$contactAnchor : route('quote.show').'#yeu-cau',
+            '/#service' => $serviceAnchor ? '/'.$serviceAnchor : null,
+            default => $item['url'],
+        };
+
+        return $item;
+    }, $headerLinks), fn (array $item): bool => $item['url'] !== null);
+@endphp
+<details class="directory" data-directory>
+    <summary data-i="menu">{{ $directory['label'] }}</summary>
+    <div class="directory-panel">
+        <div class="directory-tree">
+            @include('store.themes.forklift.directory-items', ['items' => $directory['children']])
+            <a href="{{ route('products.index') }}">Xem tất cả phụ tùng <span aria-hidden="true">↗</span></a>
+        </div>
+        @if ($headerLinks !== [])
+            <div class="directory-navigation">
+                @foreach ($headerLinks as $item)
+                    @include('store.themes.forklift.header-link')
+                @endforeach
+            </div>
+        @endif
+    </div>
+</details>
+@foreach ($headerLinks as $item)
+    @include('store.themes.forklift.header-link')
 @endforeach
 </nav>
 </div>

@@ -2,24 +2,130 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\ManageStorefrontMenus;
+use App\Filament\Pages\StorefrontAppearance;
 use App\Filament\Resources\ArticleResource;
 use App\Filament\Resources\ArticleResource\Pages\CreateArticle;
 use App\Filament\Resources\ArticleResource\Pages\EditArticle;
+use App\Filament\Resources\BrandResource;
+use App\Filament\Resources\BrandResource\Pages\CreateBrand;
+use App\Filament\Resources\BrandResource\Pages\EditBrand;
 use App\Filament\Resources\CategoryResource;
 use App\Filament\Resources\CategoryResource\Pages\CreateCategory;
 use App\Filament\Resources\CategoryResource\Pages\EditCategory;
 use App\Filament\Resources\CategoryResource\Pages\ManageCategories;
+use App\Media\MediaStorage;
 use App\Models\Article;
+use App\Models\Brand;
 use App\Models\Category;
+use App\Models\MediaFile;
+use App\Models\Product;
+use App\Models\StorefrontMenu;
+use App\Models\StorefrontSetting;
 use App\Models\User;
+use App\Storefront\StorefrontMenus;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\UploadedFile;
 use Livewire\Livewire;
 use Tests\AdminTestCase;
 
 class ContentAdminTest extends AdminTestCase
 {
     use DatabaseTransactions;
+
+    public function test_menu_quick_links_follow_slugs_and_only_show_published_targets(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $category = Category::create(['name' => 'Danh mục menu', 'slug' => 'danh-muc-menu']);
+        $product = Product::create([
+            'name' => 'Sản phẩm menu', 'slug' => 'san-pham-menu', 'category_id' => $category->id, 'is_published' => true,
+        ]);
+        $article = Article::create([
+            'title' => 'Bài viết menu', 'slug' => 'bai-viet-menu', 'body' => '<p>Nội dung</p>', 'published_at' => now()->subMinute(),
+        ]);
+
+        Livewire::test(ManageStorefrontMenus::class)->set('theme', 'classic')->fillForm([
+            'header' => [
+                ['label' => 'Sản phẩm', 'link_type' => 'product', 'target_id' => $product->id],
+                ['label' => 'Danh mục', 'link_type' => 'category', 'target_id' => $category->id],
+                ['label' => 'Tin tức', 'link_type' => 'article', 'target_id' => $article->id],
+                ['label' => 'Website', 'link_type' => 'external', 'url' => 'https://example.com/about'],
+                ['label' => 'Liên hệ', 'url' => '/lien-he'],
+            ],
+        ])->call('save')->assertHasNoErrors();
+
+        $product->update(['slug' => 'san-pham-menu-moi']);
+        $article->update(['published_at' => null]);
+        $this->assertSame([
+            '/san-pham/san-pham-menu-moi',
+            '/danh-muc/danh-muc-menu',
+            'https://example.com/about',
+            '/lien-he',
+        ], array_column(StorefrontMenus::linksForTheme('classic')['header'], 'url'));
+    }
+
+    public function test_sidebar_quick_edit_changes_a_nested_menu_item_without_changing_its_category(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $category = Category::create(['name' => 'Lọc dầu', 'slug' => 'loc-dau-sidebar']);
+        $child = ['label' => 'Lọc dầu', 'link_type' => 'category', 'target_id' => $category->id];
+        $menu = StorefrontMenu::create(['theme' => 'forklift', 'items' => [
+            'sidebar' => [['label' => 'Phụ tùng', 'url' => '/phu-tung', 'children' => [$child]]],
+        ]]);
+        $edit = TestAction::make('editSidebarItem')->arguments([
+            'item' => StorefrontMenus::linksForTheme('forklift', editor: true)['header'][0]['children'][0]['children'][0]['editor_key'],
+        ]);
+
+        Livewire::test(ManageStorefrontMenus::class)->mountAction($edit)
+            ->assertSet('mountedActions.0.data.label', 'Lọc dầu')
+            ->fillForm(['label' => 'Danh sách lọc dầu', 'link_type' => 'external', 'url' => 'https://example.com/loc-dau'])
+            ->callMountedAction()->assertHasNoFormErrors();
+
+        $items = $menu->fresh()->items;
+        $this->assertArrayNotHasKey('sidebar', $items);
+        $directory = $items['header'][0];
+        $this->assertSame('Phụ tùng', $directory['children'][0]['label']);
+        $this->assertEquals([
+            'label' => 'Danh sách lọc dầu', 'link_type' => 'external', 'url' => 'https://example.com/loc-dau',
+        ], $directory['children'][0]['children'][0]);
+        $this->assertSame('Lọc dầu', $category->fresh()->name);
+    }
+
+    public function test_directory_menu_is_saved_under_the_header_and_rendered_in_the_storefront_preview(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $category = Category::create(['name' => 'Danh mục mẫu', 'slug' => 'danh-muc-mau']);
+        $menu = StorefrontMenu::create(['theme' => 'forklift', 'items' => [
+            'sidebar' => [
+                ['label' => 'Mục A', 'link_type' => 'category', 'target_id' => $category->id],
+                ['label' => 'Mục B', 'url' => '/phu-tung'],
+            ],
+            'header' => [['label' => 'Bài viết', 'url' => '/tin-tuc']],
+        ]]);
+
+        $editor = Livewire::test(ManageStorefrontMenus::class)->set('theme', 'forklift');
+        $directory = array_values($editor->get('data.directory.children'));
+        $this->assertSame(['Mục A', 'Mục B'], array_column($directory, 'label'));
+        $editor->fillForm(['directory' => ['label' => 'Danh mục phụ tùng', 'children' => [
+            ['label' => 'Mục B', 'link_type' => 'external', 'url' => 'https://example.com/parts', 'children' => [
+                ['label' => 'Liên kết con', 'link_type' => 'custom', 'url' => '/lien-ket-con'],
+            ]],
+            $directory[0],
+        ]]])->call('save')->assertHasNoFormErrors();
+
+        $items = $menu->fresh()->items;
+        $this->assertArrayNotHasKey('sidebar', $items);
+        $this->assertSame(StorefrontMenus::DIRECTORY, $items['header'][0]['kind']);
+        $this->assertSame('Bài viết', $items['header'][1]['label']);
+        $category->update(['slug' => 'danh-muc-cap-nhat']);
+
+        $this->get(route('admin.storefront-live.preview'))->assertOk()
+            ->assertSeeInOrder(['data-directory', 'Danh mục phụ tùng', 'Mục B', 'Liên kết con', 'Mục A'], false)
+            ->assertSee('href="https://example.com/parts"', false)
+            ->assertSee('href="/danh-muc/danh-muc-cap-nhat"', false)
+            ->assertDontSee('data-home-element="sidebar"', false);
+    }
 
     public function test_article_can_be_previewed_before_saving_and_keeps_its_url_when_renamed(): void
     {
@@ -51,6 +157,92 @@ class ContentAdminTest extends AdminTestCase
         $this->assertTrue(Article::published()->whereKey($article)->exists());
     }
 
+    public function test_brand_pages_can_select_and_upload_a_logo_through_the_media_library(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin);
+        config([
+            'filesystems.disks.s3.key' => 'test',
+            'filesystems.disks.s3.secret' => 'test',
+            'filesystems.disks.s3.bucket' => 'test',
+            'filesystems.disks.s3.endpoint' => 'https://s3.example.test',
+            'filesystems.disks.s3.url' => 'https://media.example.test',
+        ]);
+
+        $logo = $admin->mediaFiles()->create([
+            'object_key' => 'images/brands/existing.webp', 'original_name' => 'existing.webp',
+            'mime_type' => 'image/webp', 'size' => 42, 'is_public' => true,
+        ]);
+        $this->get(BrandResource::getUrl())->assertOk()->assertSee(BrandResource::getUrl('create'));
+        $this->get(BrandResource::getUrl('create'))->assertOk()->assertSee('Chọn hoặc tải logo');
+
+        $picker = TestAction::make('selectUploadedImage')->schemaComponent('logo_url');
+        Livewire::test(CreateBrand::class)
+            ->fillForm(['name' => 'Đối tác kiểm thử logo', 'website' => 'https://brand.example.test', 'is_partner' => true])
+            ->callAction($picker, ['source' => 'library', 'image_id' => $logo->id])
+            ->assertSet('data.logo_url', $logo->publicUrl())
+            ->call('create')->assertHasNoFormErrors();
+
+        $brand = Brand::where('name', 'Đối tác kiểm thử logo')->sole();
+        $this->assertSame($logo->publicUrl(), $brand->logo_url);
+        $this->get(BrandResource::getUrl('edit', ['record' => $brand]))->assertOk()->assertSee('Chọn hoặc tải logo');
+
+        $storage = $this->createMock(MediaStorage::class);
+        $storage->expects($this->once())->method('store')->willReturnCallback(
+            function (UploadedFile $upload, User $owner, string $directory) use ($admin): MediaFile {
+                $this->assertTrue($owner->is($admin));
+                $this->assertSame('brands', $directory);
+
+                return $owner->mediaFiles()->create([
+                    'object_key' => 'images/brands/new.gif', 'original_name' => $upload->getClientOriginalName(),
+                    'mime_type' => 'image/gif', 'size' => $upload->getSize(), 'is_public' => true,
+                ]);
+            },
+        );
+        $this->instance(MediaStorage::class, $storage);
+        $gif = base64_decode('R0lGODlhAQABAPAAAAAAAAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==');
+
+        Livewire::test(EditBrand::class, ['record' => $brand->id])
+            ->mountAction($picker)
+            ->set('mountedActions.0.data.source', 'upload')
+            ->set('mountedActions.0.data.file', UploadedFile::fake()->createWithContent('new.gif', $gif))
+            ->callMountedAction()->assertHasNoFormErrors()
+            ->call('save')->assertHasNoFormErrors();
+
+        $uploaded = $admin->mediaFiles()->where('original_name', 'new.gif')->sole();
+        $this->assertSame($uploaded->publicUrl(), $brand->fresh()->logo_url);
+        $this->assertDatabaseHas('brands', ['id' => $brand->id, 'is_partner' => true, 'website' => 'https://brand.example.test']);
+    }
+
+    public function test_storefront_appearance_saves_responsive_cover_slides_and_remembers_single_images(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        Livewire::withQueryParams(['theme' => 'forklift'])->test(StorefrontAppearance::class)
+            ->assertSee('Kiểu ảnh bìa')
+            ->assertSee('1920 × 800 px')
+            ->assertSee('1080 × 1350 px')
+            ->fillForm([
+                'hero_url' => 'https://media.example.test/single.webp',
+                'hero_mobile_url' => 'https://media.example.test/single-mobile.webp',
+            ])->call('save')->assertHasNoFormErrors();
+
+        Livewire::withQueryParams(['theme' => 'forklift'])->test(StorefrontAppearance::class)
+            ->set('data.hero_mode', 'slides')
+            ->fillForm([
+                'hero_full_width' => true,
+                'hero_slides' => [
+                    ['desktop' => 'https://media.example.test/one.webp', 'mobile' => 'https://media.example.test/one-mobile.webp'],
+                    ['desktop' => 'https://media.example.test/two.webp'],
+                ],
+            ])->call('save')->assertHasNoFormErrors();
+
+        $theme = StorefrontSetting::findOrFail(1)->options['themes']['forklift'];
+        $this->assertTrue($theme['hero_full_width']);
+        $this->assertSame('slides', $theme['hero_mode']);
+        $this->assertSame('https://media.example.test/one-mobile.webp', $theme['hero_slides'][0]['mobile']);
+        $this->assertSame('https://media.example.test/single.webp', $theme['hero_url']);
+    }
+
     public function test_category_slug_is_generated_on_create_and_preserved_on_rename(): void
     {
         $this->actingAs(User::factory()->create(['is_admin' => true]));
@@ -79,6 +271,32 @@ class ContentAdminTest extends AdminTestCase
         $this->assertDatabaseHas('categories', ['id' => $existing->id, 'name' => 'Lọc dầu mới', 'slug' => 'loc-dau']);
     }
 
+    public function test_category_quick_edit_updates_the_row_without_changing_the_slug_implicitly(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $root = Category::create(['name' => 'Nhóm sửa nhanh', 'slug' => 'nhom-sua-nhanh']);
+        $child = Category::create(['name' => 'Mục sửa nhanh', 'slug' => 'muc-sua-nhanh', 'parent_id' => $root->id]);
+
+        $tree = Livewire::test(ManageCategories::class)
+            ->assertSee('Nhóm cha')->assertSee('0 sản phẩm')->assertSee('1 danh mục con')
+            ->call('toggleCategory', $root->id)
+            ->assertSee('Danh mục con');
+        $quickEdit = TestAction::make('quickEditCategory')->arguments(['id' => $child->id]);
+
+        $tree->mountAction($quickEdit);
+        $tree->assertSet('mountedActions.0.data.name', $child->name)->assertSet('mountedActions.0.data.slug', $child->slug)
+            ->fillForm(['slug' => $root->slug])
+            ->callMountedAction()->assertHasFormErrors(['slug' => 'unique'])
+            ->fillForm(['name' => 'Mục đã sửa nhanh', 'slug' => $child->slug, 'show_on_home' => true, 'show_in_sidebar' => false])
+            ->callMountedAction()->assertHasNoFormErrors()
+            ->assertSee('Mục đã sửa nhanh');
+
+        $this->assertDatabaseHas('categories', [
+            'id' => $child->id, 'name' => 'Mục đã sửa nhanh', 'slug' => 'muc-sua-nhanh', 'parent_id' => $root->id,
+            'show_on_home' => true, 'show_in_sidebar' => false,
+        ]);
+    }
+
     public function test_category_pages_count_only_roots_and_moves_work_across_pages(): void
     {
         $this->actingAs(User::factory()->create(['is_admin' => true]));
@@ -86,13 +304,22 @@ class ContentAdminTest extends AdminTestCase
             'name' => "Gốc kiểm thử {$i}", 'slug' => "cat-root-{$i}",
         ]));
         $child = Category::create(['name' => 'Danh mục con kiểm thử', 'slug' => 'cat-child', 'parent_id' => $roots[0]->id]);
-        $this->get(CategoryResource::getUrl())->assertOk()->assertSee('Danh mục con kiểm thử');
+        $this->get(CategoryResource::getUrl())->assertOk()
+            ->assertSee('Danh mục gốc có 1 danh mục con')
+            ->assertDontSee('Danh mục con kiểm thử');
 
         $tree = Livewire::test(ManageCategories::class)
             ->set('perPage', 10)
             ->assertSee('12 danh mục gốc')
-            ->assertSee('Danh mục con kiểm thử')
+            ->assertSee('Mở danh mục con của Gốc kiểm thử 1')
+            ->assertDontSee('Danh mục con kiểm thử')
             ->assertDontSee('Gốc kiểm thử 11')
+            ->call('toggleCategory', $roots[0]->id)
+            ->assertSee('Danh mục con kiểm thử')
+            ->assertSee('Danh mục con của Gốc kiểm thử 1')
+            ->assertSee('Thu gọn Gốc kiểm thử 1')
+            ->call('toggleCategory', $roots[0]->id)
+            ->assertDontSee('Danh mục con kiểm thử')
             ->call('gotoPage', 2)
             ->assertSee('Gốc kiểm thử 11')
             ->assertDontSee('Danh mục con kiểm thử');
@@ -104,6 +331,12 @@ class ContentAdminTest extends AdminTestCase
 
         $tree->call('moveCategory', $child->id, $roots[10]->id, 'inside');
         $this->assertSame($roots[10]->id, $child->fresh()->parent_id);
+        $tree->set('search', 'Danh mục con kiểm thử')
+            ->assertSee('Gốc kiểm thử 11')
+            ->assertDontSee('<strong>Danh mục con kiểm thử</strong>', false)
+            ->call('toggleCategory', $roots[10]->id)
+            ->assertSee('Danh mục con kiểm thử')
+            ->set('search', '');
         $tree->call('moveCategory', $roots[10]->id, $roots[0]->id, 'inside')->assertHasErrors('tree');
         $this->assertNull($roots[10]->fresh()->parent_id);
 

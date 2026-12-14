@@ -6,9 +6,9 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Chỉnh sửa trang chủ</title>
     @include('filament.partials.theme', ['includePanel' => false])
-    <link rel="stylesheet" href="{{ asset('storefront-editor/editor.css') }}">
-    <script src="{{ asset('storefront-editor/media-picker.js') }}" defer></script>
-    <script src="{{ asset('storefront-editor/editor.js') }}" defer></script>
+    <link rel="stylesheet" href="{{ asset('storefront-editor/editor.css') }}?v={{ sha1_file(public_path('storefront-editor/editor.css')) }}">
+    <script src="{{ asset('storefront-editor/media-picker.js') }}?v={{ sha1_file(public_path('storefront-editor/media-picker.js')) }}" defer></script>
+    <script src="{{ asset('storefront-editor/editor.js') }}?v={{ sha1_file(public_path('storefront-editor/editor.js')) }}" defer></script>
 </head>
 <body data-publish-url="{{ route('admin.storefront-live.publish', absolute: false) }}">
     <header class="toolbar">
@@ -21,19 +21,42 @@
             <button type="button" data-viewport="mobile" aria-pressed="false">Điện thoại</button>
         </div>
         <div class="toolbar-actions">
-            <button type="button" id="discard" disabled>Hoàn tác bản nháp</button>
-            <button type="button" id="publish" class="primary" disabled>Xuất bản</button>
+            <button type="button" id="undo" disabled title="Hoàn tác bước trước">↶ Hoàn tác</button>
+            <button type="button" id="redo" disabled title="Làm lại bước vừa hoàn tác">↷ Làm lại</button>
+            <button type="button" id="discard" disabled>Bỏ bản nháp</button>
+            <button type="button" id="publish" class="primary" disabled>Xuất bản trang chủ</button>
         </div>
     </header>
 
     <div class="workspace">
         <aside id="controls" aria-label="Điều khiển giao diện">
+            <div class="editor-panel-tabs" role="group" aria-label="Bảng công cụ">
+                <button type="button" data-editor-panel="layers" aria-pressed="true">Danh sách khối</button>
+                <button type="button" data-editor-panel="inspector" aria-pressed="false" disabled>Thuộc tính</button>
+            </div>
+            <div class="editor-layer-panel">
+            @if ($theme === 'forklift')
+                <section class="records" id="dock-controls">
+                    <h2>Hotline và nút nổi</h2>
+                    <div class="record-actions">
+                        <button type="button" id="edit-hotlines" disabled>Sửa số điện thoại</button>
+                    </div>
+                    <div class="dock-fields">
+                        <label for="dock-side">Cạnh màn hình</label>
+                        <select id="dock-side"><option value="right">Bên phải</option><option value="left">Bên trái</option></select>
+                        <label for="dock-first">Nút ở trên</label>
+                        <select id="dock-first"><option value="cart">Giỏ hàng</option><option value="phone">Điện thoại</option></select>
+                        <label for="dock-offset">Nâng khỏi đáy</label>
+                        <input id="dock-offset" type="number" min="0" max="160" step="1" aria-label="Nâng khỏi đáy, pixel">
+                    </div>
+                </section>
+            @endif
             <section class="layers">
                 <div class="section-heading">
                     <h2>Các khối trang chủ</h2>
                     <button type="button" id="add-section" disabled>+ Thêm khối</button>
                 </div>
-                <p>Kéo tay nắm ⠿ trong bản xem trước hoặc danh sách.</p>
+                <p>Dùng ↑ ↓ để chuyển từng vị trí hoặc kéo tay nắm ⠿.</p>
                 <ol id="section-list" aria-label="Thứ tự các khối"></ol>
                 <p id="empty-sections" hidden>Trang chủ chưa có khối nào.</p>
             </section>
@@ -44,8 +67,9 @@
                     <button type="button" data-record-type="categories">Danh mục</button>
                     <button type="button" data-record-type="articles">Bài viết</button>
                 </div>
-                <p class="record-note">Lưu trong form dữ liệu sẽ cập nhật bản ghi ngay.</p>
+                <p class="record-note">Lưu dữ liệu áp dụng ngay. Thay đổi bố cục cần xuất bản trang chủ.</p>
             </section>
+            </div>
             <section class="inspector" id="inspector" hidden>
                 <h2 id="section-title"></h2>
                 <div class="section-actions">
@@ -75,6 +99,7 @@
                     <label class="field-label" id="data-label" for="data-value"></label>
                     <div class="media-field">
                         <input id="data-value" type="text">
+                        <button type="button" id="pick-data-link" hidden>Chọn đích liên kết</button>
                         <button type="button" id="pick-data-media" hidden>Chọn ảnh</button>
                     </div>
                     <div id="data-image-preview"></div>
@@ -101,10 +126,10 @@
 
     <template id="image-preview-template">
         <figure class="editor-image-preview" hidden>
-            <a target="_blank" rel="noopener noreferrer">
+            <button type="button" data-media-preview>
                 <img alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">
                 <span>Xem ảnh</span>
-            </a>
+            </button>
             <p role="status" hidden>Không tải được ảnh xem trước.</p>
         </figure>
     </template>
@@ -143,17 +168,47 @@
         </div>
     </dialog>
 
+    <dialog id="category-picker" aria-labelledby="category-picker-title">
+        <div class="media-heading">
+            <h2 id="category-picker-title">Chọn danh mục</h2>
+            <form method="dialog"><button type="submit">Đóng</button></form>
+        </div>
+        <div id="link-types" role="group" aria-label="Loại đích liên kết" hidden>
+            <button type="button" data-link-type="category">Danh mục</button>
+            <button type="button" data-link-type="product">Sản phẩm</button>
+            <button type="button" data-link-type="article">Bài viết</button>
+            <button type="button" data-link-type="page">Trang / mục trang chủ</button>
+            <button type="button" data-link-type="external">Liên kết ngoài</button>
+        </div>
+        <form id="external-link-form" hidden>
+            <label class="field-label" for="external-link-url">URL HTTPS</label>
+            <input type="url" id="external-link-url" required maxlength="2048" placeholder="https://example.com">
+            <button type="submit">Dùng liên kết</button>
+        </form>
+        <label class="field-label" id="link-search-label" for="category-search">Tìm danh mục</label>
+        <input id="category-search" type="search" maxlength="100" placeholder="Tên hoặc slug">
+        <p id="category-status" role="status"></p>
+        <ul id="category-results" aria-label="Kết quả tìm kiếm"></ul>
+        <div class="media-pagination" id="category-pagination">
+            <button type="button" id="category-previous">Trang trước</button>
+            <span id="category-page"></span>
+            <button type="button" id="category-next">Trang sau</button>
+        </div>
+    </dialog>
+
     @if ($home->itemLists)
         <template id="item-template-phones">@include('store.themes.forklift.home-items.phone', ['item' => []])</template>
         <template id="item-template-phone-footer">@include('store.themes.forklift.home-items.phone', ['item' => [], 'footerPhones' => true])</template>
         <template id="item-template-videos">@include('store.themes.forklift.home-items.video', ['item' => []])</template>
         <template id="item-template-brands">@include('store.themes.forklift.home-items.brand', ['item' => []])</template>
         <template id="item-template-reviews">@include('store.themes.forklift.home-items.review', ['item' => []])</template>
+        <template id="item-template-services">@include('store.themes.forklift.home-items.service', ['item' => []])</template>
     @endif
 
     <dialog id="record-dialog" aria-labelledby="record-title">
         <div class="record-heading">
             <strong id="record-title"></strong>
+            <span class="record-note">Lưu trong cửa sổ này áp dụng ngay.</span>
             <form method="dialog"><button type="submit" aria-label="Đóng trình sửa dữ liệu">Đóng ×</button></form>
         </div>
         <iframe title="Trình quản trị dữ liệu" id="record-frame"></iframe>
@@ -174,6 +229,11 @@
             'dataFields' => $home->dataFields,
             'itemLists' => $home->editorItemLists(),
             'itemLimit' => App\Storefront\HomeLayout::ITEM_LIMIT,
+            'menuUrl' => \App\Filament\Pages\ManageStorefrontMenus::getUrl(isAbsolute: false, panel: 'admin'),
+            'categoryUrl' => route('admin.storefront-live.categories', absolute: false),
+            'linkTargetsUrl' => route('admin.storefront-live.link-targets', ['type' => 'product'], absolute: false),
+            'draftOwner' => auth()->id(),
+            'dockDefaults' => App\Storefront\HomeLayout::DOCK_DEFAULTS,
             'media' => [
                 'uploadEnabled' => App\Media\MediaStorage::enabled(),
                 'image' => [

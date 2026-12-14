@@ -1,5 +1,8 @@
 <?php
 
+use App\Models\Article;
+use App\Models\Category;
+use App\Models\Product;
 use App\Models\StorefrontHomeLayout;
 use App\Models\StorefrontSetting;
 use App\Models\User;
@@ -57,8 +60,89 @@ it('renders the published home layout for its own theme and escapes inline text'
 it('keeps live editing on the admin surface', function () {
     $this->get('/live-edit-storefront')->assertNotFound();
     $this->get('/live-edit-storefront/preview')->assertNotFound();
+    $this->get('/live-edit-storefront/link-targets/product')->assertNotFound();
     $this->get('/storefront-theme-preview/classic')->assertNotFound();
     $this->putJson('/live-edit-storefront')->assertNotFound();
+});
+
+it('finds published link targets by SKU or title in live editing', function () {
+    Route::middleware('web')->group(base_path('routes/admin.php'));
+    $endpoint = '/live-edit-storefront/link-targets';
+    $this->getJson("$endpoint/product")->assertForbidden();
+    $this->actingAs(User::factory()->create(['is_admin' => true]));
+    $category = Category::create(['name' => 'Phụ tùng thử', 'slug' => 'phu-tung-thu']);
+    foreach (range(1, 10) as $index) {
+        Product::create([
+            'name' => sprintf('Lọc số %02d', $index), 'slug' => "loc-so-$index", 'sku' => "LOC77-$index",
+            'category_id' => $category->id, 'is_published' => $index < 10,
+        ]);
+    }
+    Article::create(['title' => 'Bản tin thử', 'slug' => 'ban-tin-thu', 'body' => 'Nội dung', 'published_at' => now()->subMinute()]);
+    Article::create(['title' => 'Bản tin sắp đăng', 'slug' => 'ban-tin-sap-dang', 'body' => 'Nội dung', 'published_at' => now()->addDay()]);
+
+    $this->getJson("$endpoint/product?q=LOC77&page=2")->assertOk()
+        ->assertJsonCount(1, 'items')->assertJsonPath('items.0.path', '/san-pham/loc-so-9')
+        ->assertJsonPath('items.0.detail', $category->name)->assertJsonPath('lastPage', 2);
+    $this->getJson("$endpoint/article?q=".rawurlencode('Bản tin'))->assertOk()
+        ->assertJsonCount(1, 'items')->assertJsonPath('items.0.path', '/tin-tuc/ban-tin-thu');
+    $this->getJson("$endpoint/unknown")->assertNotFound();
+});
+
+it('publishes service cards with configurable icons and external links', function () {
+    Route::middleware('web')->group(base_path('routes/admin.php'));
+    $this->actingAs(User::factory()->create(['is_admin' => true]));
+    $payload = [
+        'theme' => 'forklift',
+        'revision' => null,
+        'layout' => [
+            'order' => ['services'],
+            'sections' => ['services' => ['items' => [[
+                'title' => 'Đặt lịch', 'description' => 'Chọn ngày', 'icon' => 'phone',
+                'link_type' => 'external', 'url' => '/phu-tung',
+            ]]]],
+        ],
+    ];
+
+    $this->putJson('/live-edit-storefront', $payload)
+        ->assertUnprocessable()->assertJsonValidationErrors('layout.sections.services.items.0.url');
+    $payload['layout']['sections']['services']['items'][0]['url'] = 'https://example.test/booking';
+    $this->putJson('/live-edit-storefront', $payload)->assertOk();
+    $this->get('/')->assertOk()
+        ->assertSee('data-i="phone"', false)
+        ->assertSee('href="https://example.test/booking"', false)
+        ->assertSee('rel="noopener noreferrer"', false)
+        ->assertSee('Đặt lịch');
+});
+
+it('paginates category previews and publishes hotline and floating button settings', function () {
+    Route::middleware('web')->group(base_path('routes/admin.php'));
+    $this->getJson('/live-edit-storefront/categories')->assertForbidden();
+    $this->actingAs(User::factory()->create(['is_admin' => true]));
+    foreach (range(1, 10) as $index) {
+        Category::create(['name' => "Nhóm lọc {$index}", 'slug' => "nhom-loc-{$index}"]);
+    }
+    $this->getJson('/live-edit-storefront/categories?q=nhom-loc&page=2')
+        ->assertOk()->assertJsonCount(2, 'items')->assertJsonPath('lastPage', 2)
+        ->assertJsonStructure(['items' => [['id', 'name', 'parent', 'path', 'count', 'image']]]);
+    $category = Category::whereSlug('nhom-loc-1')->sole();
+    Product::create(['name' => 'Bộ lọc để xem', 'slug' => 'bo-loc-xem', 'category_id' => $category->id, 'is_published' => true]);
+    $this->get("/live-edit-storefront/categories/{$category->id}/preview")->assertOk()
+        ->assertSee('data-category-group="nhom-loc-1"', false)->assertSee('Bộ lọc để xem');
+    $this->get('/live-edit-storefront/preview')->assertOk()
+        ->assertDontSee('id="catalog-item-category-', false);
+
+    $this->putJson('/live-edit-storefront', [
+        'theme' => 'forklift',
+        'revision' => null,
+        'layout' => [
+            'order' => ['phones'],
+            'sections' => ['phones' => ['items' => [['name' => 'Tư vấn', 'number' => '0912 345 678']]]],
+            'dock' => ['side' => 'left', 'first' => 'phone', 'offset' => 35],
+        ],
+    ])->assertOk();
+    $this->get('/')->assertOk()->assertSee('href="tel:0912345678"', false)
+        ->assertSee('data-dock-side="left" data-dock-first="phone"', false)
+        ->assertSee('--dock-offset: 35px', false);
 });
 
 it('accepts sparse overrides and rejects unknown fields, invalid colors and duplicate sections', function () {
@@ -339,4 +423,80 @@ it('renders every storefront block as an independent instance and links to visib
         ->assertSee('id="stories--news--112233445566"', false)
         ->assertDontSee('id="parts"', false)
         ->assertDontSee('id="contact"', false);
+});
+
+it('publishes reordered catalog blocks with a selected category and supports deleting all of them', function () {
+    Route::middleware('web')->group(base_path('routes/admin.php'));
+    $category = Category::create(['name' => 'Bộ lọc xe nâng', 'slug' => 'bo-loc']);
+    Product::create(['name' => 'Bộ lọc 02', 'slug' => 'bo-loc-02', 'category_id' => $category->id, 'is_published' => true]);
+    $admin = User::factory()->create(['is_admin' => true]);
+    $layout = [
+        'order' => ['catalog'],
+        'sections' => ['catalog' => ['items' => [
+            ['source' => 'latest', 'title' => 'Vừa về kho'],
+            ['source' => 'category-'.$category->id, 'title' => 'Bộ lọc đang bán', 'action' => 'Xem bộ lọc', 'url' => '/phu-tung?q=loc'],
+        ]]],
+    ];
+    $payload = ['theme' => 'forklift', 'revision' => null, 'layout' => $layout];
+    $this->actingAs($admin)->putJson('/live-edit-storefront', $payload)
+        ->assertOk();
+    $this->get('/')->assertOk()->assertSeeInOrder(['Vừa về kho', 'Bộ lọc đang bán', 'Xem bộ lọc', 'Bộ lọc 02'])
+        ->assertSee('data-category-group="bo-loc"', false)
+        ->assertDontSee('data-catalog-browse', false);
+
+    $payload['revision'] = StorefrontHomeLayout::findOrFail('forklift')->revision;
+    $payload['layout']['sections']['catalog']['items'][1]['url'] = 'javascript:alert(1)';
+    $this->putJson('/live-edit-storefront', $payload)->assertUnprocessable()
+        ->assertJsonValidationErrors('layout.sections.catalog.items.1.url');
+
+    $payload['layout']['sections']['catalog']['items'] = [];
+    $this->putJson('/live-edit-storefront', $payload)->assertOk();
+    $this->get('/')->assertOk()->assertDontSee('data-catalog-item', false);
+});
+
+it('renders single and responsive slideshow covers and respects a live editor override', function () {
+    $settings = StorefrontSetting::create([
+        'id' => 1,
+        'theme' => 'forklift',
+        'options' => ['themes' => [
+            'forklift' => [
+                'hero_mode' => 'slides',
+                'hero_full_width' => true,
+                'hero_slides' => [
+                    ['desktop' => 'https://media.example.test/cover-a.webp', 'mobile' => 'https://media.example.test/cover-a-mobile.webp'],
+                    ['desktop' => 'https://media.example.test/cover-b.webp'],
+                ],
+            ],
+            'classic' => [
+                'hero_mode' => 'single',
+                'hero_full_width' => false,
+                'hero_url' => 'https://media.example.test/classic.webp',
+                'hero_mobile_url' => 'https://media.example.test/classic-mobile.webp',
+            ],
+        ]],
+    ]);
+
+    $this->get('/')->assertOk()->assertSee('store-hero-full')->assertSee('data-hero-controls', false)
+        ->assertSee('media="(max-width: 767px)" srcset="https://media.example.test/cover-a-mobile.webp"', false)
+        ->assertSeeInOrder(['cover-a.webp', 'cover-b.webp']);
+
+    StorefrontHomeLayout::create([
+        'theme' => 'forklift',
+        'revision' => (string) Str::uuid(),
+        'layout' => ['sections' => ['hero' => ['data' => [
+            'image' => 'https://media.example.test/override.webp',
+            'image-mobile-2' => 'https://media.example.test/slide-two-mobile.webp',
+        ]]]],
+    ]);
+    $this->app->forgetScopedInstances();
+
+    $this->get('/')->assertOk()->assertSee('override.webp')->assertSee('cover-b.webp')
+        ->assertSee('srcset="https://media.example.test/slide-two-mobile.webp"', false)
+        ->assertDontSee('cover-a.webp');
+
+    $settings->update(['theme' => 'classic']);
+    $this->app->forgetScopedInstances();
+
+    $this->get('/')->assertOk()->assertSee('store-hero-contained')->assertSee('classic.webp')
+        ->assertSee('classic-mobile.webp')->assertDontSee('data-hero-controls', false);
 });

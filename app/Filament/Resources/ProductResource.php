@@ -13,8 +13,8 @@ use Filament\Actions\EditAction;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ViewColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
@@ -45,10 +45,12 @@ class ProductResource extends Resource
     {
         return $table
             ->columns([
-                ImageColumn::make('image_path')->label('Ảnh')->imageSize(42)
-                    ->state(fn (Product $record) => $record->imageUrl())
-                    ->defaultImageUrl(fn (): string => app(Storefront::class)->productFallbackUrl())
-                    ->url(fn (Product $record): string => $record->imageUrl() ?? app(Storefront::class)->productFallbackUrl(), shouldOpenInNewTab: true),
+                ViewColumn::make('image_path')->label('Ảnh')->view('filament.tables.media-thumbnail')->disabledClick()
+                    ->state(fn (Product $record): array => [
+                        'url' => $record->imageUrl() ?? app(Storefront::class)->productFallbackUrl(),
+                        'name' => $record->name,
+                        'video' => false,
+                    ]),
                 TextColumn::make('name')->label('Sản phẩm')->searchable(['name', 'sku'])->sortable()
                     ->description(fn (Product $record) => $record->sku === null ? null : 'SKU · '.$record->sku)
                     ->wrap(),

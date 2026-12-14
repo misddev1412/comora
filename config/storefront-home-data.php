@@ -1,10 +1,15 @@
 <?php
 
 $hero = [
-    'image' => ['Ảnh bìa (URL HTTPS)', 'image'],
+    'image' => ['Ảnh bìa · Máy tính', 'image'],
+    'image-mobile' => ['Ảnh bìa · Điện thoại', 'image'],
     'browse-url' => ['Liên kết xem phụ tùng', 'url'],
     'contact-url' => ['Liên kết tư vấn', 'url'],
 ];
+for ($slide = 2; $slide <= 6; $slide++) {
+    $hero["image-{$slide}"] = ["Ảnh bìa {$slide} · Máy tính", 'image'];
+    $hero["image-mobile-{$slide}"] = ["Ảnh bìa {$slide} · Điện thoại", 'image'];
+}
 $image = ['image' => ['Ảnh minh họa', 'image'], 'alt' => ['Mô tả ảnh', 'text']];
 
 $phones = [];

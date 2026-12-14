@@ -7,4 +7,5 @@
         @include('store.categories')
         @include('store.grid')
     </div>
+    @include('store.home-sections.category-product-groups', ['forklift' => false])
 </div>

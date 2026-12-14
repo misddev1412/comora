@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\ActionIcons;
 use App\Filament\Resources\MediaFileResource\Pages\ListMediaFiles;
 use App\Media\MediaStorage;
 use App\Models\MediaFile;
@@ -10,8 +11,8 @@ use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ViewColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
@@ -42,20 +43,23 @@ class MediaFileResource extends Resource
     public static function table(Table $table): Table
     {
         return $table->columns([
-            ImageColumn::make('preview')->label('Ảnh')->imageSize(48)
-                ->state(static fn (MediaFile $record): ?string => static::previewUrl($record))
-                ->url(static fn (MediaFile $record): ?string => static::previewUrl($record), shouldOpenInNewTab: true),
+            ViewColumn::make('preview')->label('Xem trước')->view('filament.tables.media-thumbnail')->disabledClick()
+                ->state(static function (MediaFile $record): ?array {
+                    $url = static::previewUrl($record);
+
+                    return $url ? [
+                        'url' => $url,
+                        'name' => $record->original_name,
+                        'video' => isset(MediaStorage::VIDEO_EXTENSIONS[$record->mime_type]),
+                    ] : null;
+                }),
             TextColumn::make('original_name')->label('Tên tệp')->searchable()->wrap(),
             TextColumn::make('is_public')->label('Quyền xem')->badge()
                 ->formatStateUsing(fn (bool $state): string => $state ? 'Công khai' : 'Riêng tư'),
             TextColumn::make('size')->label('Dung lượng')->formatStateUsing(fn (int $state): string => Number::fileSize($state, 1)),
             TextColumn::make('created_at')->label('Đã tải lên')->dateTime('d/m/Y H:i', 'Asia/Ho_Chi_Minh')->sortable(),
         ])->defaultSort('id', 'desc')->recordActions([
-            Action::make('openImage')->label('Xem ảnh')->icon(Heroicon::OutlinedArrowTopRightOnSquare)
-                ->authorize('view')
-                ->visible(static fn (MediaFile $record): bool => static::previewUrl($record) !== null)
-                ->url(static fn (MediaFile $record): ?string => static::previewUrl($record), shouldOpenInNewTab: true),
-            Action::make('download')->label('Tải xuống')->icon(Heroicon::OutlinedArrowDownTray)
+            Action::make('download')->label('Tải xuống')->icon(ActionIcons::DOWNLOAD)
                 ->authorize('view')
                 ->action(function (MediaFile $record): StreamedResponse {
                     Gate::forUser(Filament::auth()->user())->authorize('view', $record);
@@ -71,6 +75,10 @@ class MediaFileResource extends Resource
 
     private static function previewUrl(MediaFile $record): ?string
     {
+        if (isset(MediaStorage::VIDEO_EXTENSIONS[$record->mime_type])) {
+            return $record->publicUrl();
+        }
+
         if (! isset(MediaStorage::EXTENSIONS[$record->mime_type])) {
             return null;
         }

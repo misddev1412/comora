@@ -5,11 +5,14 @@
     const list = get('section-list');
     const publishButton = get('publish');
     const discardButton = get('discard');
+    const undoButton = get('undo');
+    const redoButton = get('redo');
     const fieldSelect = get('field');
     const resetText = get('reset-text');
     const status = get('status');
     const blocks = new Map();
     const dataNodes = new Map();
+    const categoryFragments = new Map();
     const dataField = get('data-field');
     const dataValue = get('data-value');
     const updateDataImage = attachImagePreview(get('data-image-preview'));
@@ -22,12 +25,38 @@
     const knownRevisions = new Set([revision ?? '']);
     let published = cleanLayout(settings.layout);
     let draft = structuredClone(published);
+    const draftKey = `comora-home-draft:${settings.draftOwner}:${settings.theme}`;
+    const undoHistory = [];
+    const redoHistory = [];
+    let lastSnapshot = JSON.stringify(published);
+    let lastGroup;
+    let lastEditTime = 0;
+    let storageTimer;
+    let restored = false;
+    try {
+        const saved = JSON.parse(localStorage.getItem(draftKey));
+        if (saved?.revision === revision) {
+            const layout = cleanLayout(saved.layout);
+            const snapshot = JSON.stringify(layout);
+            if (snapshot !== lastSnapshot) {
+                undoHistory.push(lastSnapshot);
+                lastSnapshot = snapshot;
+                draft = layout;
+                restored = true;
+            }
+        }
+    } catch {
+        // Editing remains available if browser storage is blocked.
+    }
     let selectedBlock;
     let selectedField;
     let root;
     let editingItem;
     let saving = false;
     let previewScroll = null;
+    let recordNotice = '';
+    let recordObserver;
+    let previewReloadNotice = '';
 
     function blockType(name) {
         return name.split('--', 1)[0];
@@ -69,7 +98,7 @@
             }
             if (Object.keys(section).length) sections[name] = section;
         }
-        return { order: [...layout.order], sections };
+        return { order: [...layout.order], sections, ...(layout.dock ? { dock: { ...layout.dock } } : {}) };
     }
 
     function report(message, error = false) {
@@ -81,15 +110,57 @@
         return JSON.stringify(cleanLayout(draft)) !== JSON.stringify(published);
     }
 
-    function refreshActions(message) {
+    function storeDraft() {
+        try {
+            const saved = JSON.parse(localStorage.getItem(draftKey));
+            if (hasChanges()) localStorage.setItem(draftKey, JSON.stringify({ revision, layout: JSON.parse(lastSnapshot) }));
+            else if (saved?.revision === revision) localStorage.removeItem(draftKey);
+        } catch {
+            // Browser storage may be unavailable.
+        }
+    }
+
+    function recordHistory(group) {
+        const snapshot = JSON.stringify(cleanLayout(draft));
+        if (snapshot === lastSnapshot) return;
+        const now = Date.now();
+        if (!group || group !== lastGroup || now - lastEditTime > 850) {
+            undoHistory.push(lastSnapshot);
+            if (undoHistory.length > 60) undoHistory.shift();
+        }
+        redoHistory.length = 0;
+        lastSnapshot = snapshot;
+        lastGroup = group;
+        lastEditTime = now;
+        clearTimeout(storageTimer);
+        storageTimer = setTimeout(storeDraft, 250);
+    }
+
+    function refreshActions(message, group) {
+        recordHistory(group);
         const dirty = hasChanges();
         publishButton.disabled = discardButton.disabled = !root || !dirty || saving;
+        undoButton.disabled = !root || saving || !undoHistory.length;
+        redoButton.disabled = !root || saving || !redoHistory.length;
         const atLimit = draft.order.length >= settings.sectionLimit;
         get('add-section').disabled = !root || atLimit;
         get('duplicate-section').disabled = !root || atLimit;
         get('toggle-section').disabled = get('remove-section').disabled = !root;
+        if (get('edit-hotlines')) get('edit-hotlines').disabled = !root;
         root?.querySelectorAll('[data-preview-section-action="before"], [data-preview-section-action="after"], [data-preview-section-action="duplicate"]')
             .forEach(button => { button.disabled = atLimit; });
+        for (const [name, { element }] of blocks) {
+            for (const [action, offset] of [['up', -1], ['down', 1]]) {
+                element.querySelector(`:scope > .preview-section-toolbar [data-preview-section-action="${action}"]`).disabled
+                    = !adjacentPreviewBlock(name, offset);
+            }
+            const visibility = element.querySelector(':scope > .preview-section-toolbar [data-preview-section-action="hide"]');
+            const label = draft.sections[name]?.hidden ? 'Hiện khối' : 'Ẩn khối';
+            visibility.textContent = visibility.title = label;
+            visibility.setAttribute('aria-label', label);
+            const addChild = element.querySelector(':scope > .preview-section-toolbar [data-preview-section-action="add-child"]');
+            if (addChild) addChild.disabled = itemsFor(name).length >= settings.itemLimit;
+        }
         if (message) report(message);
         else report(dirty ? 'Có thay đổi chưa xuất bản.' : 'Chọn văn bản trên bản xem trước để sửa.');
     }
@@ -133,9 +204,12 @@
     }
 
     function activate(name, field = '', scroll = false) {
+        const inspectorTab = document.querySelector('[data-editor-panel="inspector"]');
+        inspectorTab.disabled = !name;
         if (!name) {
             selectedBlock = selectedField = undefined;
             get('inspector').hidden = true;
+            showPanel('layers');
             return;
         }
         const type = blockType(name);
@@ -143,9 +217,10 @@
         if (selectedBlock !== name) {
             const options = Object.entries(settings.sections[type][1]).map(([key, label]) => new Option(label, key));
             fieldSelect.replaceChildren(new Option('Chọn trên bản xem trước', ''), ...options);
-            get('text-controls').hidden = options.length === 0;
+            get('text-controls').hidden = options.length === 0 || Boolean(settings.itemLists[type]?.sources || settings.itemLists[type]?.options);
             get('inspector').hidden = false;
-            const dataFields = Object.entries(settings.dataFields[type] ?? {});
+            const dataFields = Object.entries(settings.dataFields[type] ?? {})
+                .filter(([key]) => type !== 'hero' || dataNodes.get(name)?.has(key));
             dataField.replaceChildren(...dataFields.map(([key, [label]]) => new Option(label, key)));
             get('data-controls').hidden = dataFields.length === 0 || Boolean(settings.itemLists[type]);
             get('item-controls').hidden = !settings.itemLists[type];
@@ -167,10 +242,22 @@
         }
         refreshColors();
         if (!settings.itemLists[type]) refreshDataField();
+        if (scroll) showPanel('inspector');
         if (scroll && !blocks.get(name).element.hidden) {
             (blocks.get(name).fields.get(field) ?? blocks.get(name).element).scrollIntoView({ block: 'nearest' });
         }
     }
+
+    function showPanel(panel) {
+        get('controls').dataset.panel = panel;
+        for (const button of document.querySelectorAll('[data-editor-panel]')) {
+            button.setAttribute('aria-pressed', String(button.dataset.editorPanel === panel));
+        }
+    }
+
+    document.querySelectorAll('[data-editor-panel]').forEach(button => {
+        button.addEventListener('click', () => showPanel(button.dataset.editorPanel));
+    });
 
     function refreshDataField() {
         const field = dataField.value;
@@ -180,26 +267,30 @@
         const value = draft.sections[selectedBlock]?.data?.[field];
         get('data-label').textContent = label;
         dataValue.value = value ?? nodes[0]?.dataset.homeDataDefault ?? '';
+        const linkPicker = get('pick-data-link');
+        dataValue.hidden = type === 'url';
+        linkPicker.hidden = type !== 'url';
+        get('data-label').htmlFor = type === 'url' ? linkPicker.id : dataValue.id;
+        linkPicker.textContent = dataValue.value || 'Chọn đích liên kết';
+        linkPicker.title = dataValue.value || 'Chọn đích liên kết';
         dataValue.inputMode = type === 'phone' ? 'tel' : (type === 'text' ? 'text' : 'url');
         dataValue.maxLength = type === 'text' ? 500 : 2048;
         get('reset-data').disabled = !value;
         const picker = get('pick-data-media');
         picker.hidden = !['image', 'video'].includes(type);
-        picker.textContent = type === 'video' ? 'Chọn video' : 'Chọn ảnh';
-        const imageUrl = type === 'image' ? dataValue.value || (
-            nodes[0]?.dataset.homeDataProperty === 'hero-image' ? '/themes/forklift/fleet.jpg' : ''
-        ) : '';
+        picker.textContent = type === 'video' ? 'Chọn video từ thư viện' : 'Chọn hoặc tải ảnh';
+        const imageUrl = type === 'image' ? dataValue.value : '';
         updateDataImage(imageUrl, label);
     }
 
     function attachImagePreview(container) {
         const preview = get('image-preview-template').content.firstElementChild.cloneNode(true);
-        const link = preview.querySelector('a');
+        const button = preview.querySelector('button');
         const image = preview.querySelector('img');
         const error = preview.querySelector('[role="status"]');
 
         image.addEventListener('error', () => {
-            link.hidden = true;
+            button.hidden = true;
             error.hidden = false;
         });
         container.append(preview);
@@ -209,15 +300,16 @@
             preview.hidden = !source || !url || (url.origin !== window.location.origin && url.protocol !== 'https:');
             if (preview.hidden) {
                 image.removeAttribute('src');
-                link.removeAttribute('href');
+                button.dataset.mediaPreview = '';
                 return;
             }
 
             image.alt = label;
+            button.dataset.mediaTitle = label;
             if (image.src !== url.href) {
-                link.hidden = false;
+                button.hidden = false;
                 error.hidden = true;
-                link.href = url.href;
+                button.dataset.mediaPreview = url.href;
                 image.src = url.href;
             }
         };
@@ -230,14 +322,16 @@
                 const { homeDataDefault: defaultValue, homeDataProperty: property } = node.dataset;
                 const value = draft.sections[name]?.data?.[field] ?? defaultValue;
                 if (property === 'text') node.textContent = value;
-                else if (property === 'hero-image') {
-                    node.classList.toggle('custom-photo', Boolean(value));
-                    if (value) {
-                        const img = node.firstElementChild ?? node.appendChild(node.ownerDocument.createElement('img'));
-                        img.alt = '';
-                        img.src = value;
-                    } else node.replaceChildren();
-                } else node.setAttribute(property, value);
+                else if (property === 'srcset' && !value) node.removeAttribute('srcset');
+                else node.setAttribute(property, value);
+            }
+        }
+        if (blockType(name) === 'hero') {
+            for (const picture of blocks.get(name).surface.querySelectorAll('.store-preview-theme-photo ~ .store-hero-images picture')) {
+                const desktop = picture.querySelector('img');
+                const source = picture.querySelector('source');
+                picture.toggleAttribute('data-hero-theme-fallback', desktop.hasAttribute('data-theme-cover-default')
+                    && desktop.getAttribute('src') === desktop.dataset.homeDataDefault && !source?.getAttribute('srcset'));
             }
         }
         if (blockType(name) === 'image') {
@@ -270,16 +364,40 @@
         refreshActions();
     }
 
-    dataField.addEventListener('change', refreshDataField);
+    function showSelectedCover() {
+        if (blockType(selectedBlock) !== 'hero') return;
+        const hero = blocks.get(selectedBlock).surface;
+        const picture = dataNodes.get(selectedBlock)?.get(dataField.value)?.[0]?.closest('picture');
+        if (picture) {
+            const index = [...hero.querySelectorAll('[data-hero-slide]')].indexOf(picture);
+            hero.dispatchEvent(new CustomEvent('hero-preview-slide', { detail: index }));
+        }
+    }
+
+    dataField.addEventListener('change', () => {
+        refreshDataField();
+        showSelectedCover();
+    });
     dataValue.addEventListener('change', () => changeData(dataValue.value.trim()));
     dataValue.addEventListener('keydown', event => {
         if (event.key === 'Enter' && !event.isComposing) dataValue.blur();
     });
     get('reset-data').addEventListener('click', () => changeData(''));
+    get('pick-data-link').addEventListener('click', () => openCategoryPicker(
+        item => changeData(item.path), 'all', dataValue.value,
+    ));
     get('pick-data-media').addEventListener('click', () => {
         const [, type] = settings.dataFields[blockType(selectedBlock)][dataField.value];
         window.storefrontMediaPicker.open(type, changeData);
     });
+
+    function openBlockImage(name, field) {
+        activate(name);
+        dataField.value = field;
+        refreshDataField();
+        showSelectedCover();
+        get('pick-data-media').click();
+    }
 
     function itemsFor(section) {
         const type = blockType(section);
@@ -296,8 +414,18 @@
         return button;
     }
 
+    function catalogTypeLabel(definition, source = '') {
+        return source.startsWith('category-')
+            ? (definition.categories[source]?.label ?? 'Danh mục đã gỡ')
+            : (definition.sources[source] ?? 'Chọn loại khối');
+    }
+
     function renderItems(section) {
         const items = itemsFor(section);
+        const definition = settings.itemLists[blockType(section)];
+        const isCatalog = Boolean(definition.sources);
+        get('item-heading').textContent = isCatalog ? 'Khối con trong danh mục' : 'Các mục trong khối';
+        get('add-item').textContent = isCatalog ? '+ Thêm khối con' : '+ Thêm mục';
         itemList.replaceChildren();
         get('empty-items').hidden = items.length !== 0;
         get('add-item').disabled = items.length >= settings.itemLimit;
@@ -308,6 +436,22 @@
             row.dataset.section = index;
             const edit = itemButton('Sửa ' + label, label, () => editItem(section, index));
             edit.className = 'layer-name';
+            if (isCatalog) {
+                const type = catalogTypeLabel(definition, item.source);
+                const title = document.createElement('span');
+                const changeType = itemButton('Đổi loại khối · '+label, type, () => editItem(section, index, true));
+                title.textContent = label;
+                title.className = 'catalog-item-title';
+                changeType.className = 'catalog-item-type';
+                changeType.title = 'Đổi loại khối · '+type;
+                edit.replaceChildren(title);
+                const identity = document.createElement('div');
+                identity.className = 'catalog-item-identity';
+                identity.append(edit, changeType);
+                row.append(dragHandle(), identity);
+            } else {
+                row.append(dragHandle(), edit);
+            }
             const up = itemButton('Đưa lên · ' + label, '↑', () => moveItem(index, index - 1, false));
             const down = itemButton('Đưa xuống · ' + label, '↓', () => moveItem(index, index + 1, true));
             up.disabled = index === 0;
@@ -317,7 +461,7 @@
                 focusItem(index);
             });
             remove.className = 'remove-item';
-            row.append(dragHandle(), edit, up, down, remove);
+            row.append(up, down, remove);
             itemList.append(row);
         });
     }
@@ -327,28 +471,266 @@
         (row?.querySelector('.layer-name') ?? get('add-item')).focus();
     }
 
-    function editItem(section, index) {
+    const categoryPicker = get('category-picker');
+    const categorySearch = get('category-search');
+    let categoryRequest;
+    let categoryTimer;
+    let categoryPage = 1;
+    let chooseCategory;
+    let targetType = 'category';
+    let pickerMode = 'category';
+    let currentTarget = '';
+    const targetLabels = { category: 'danh mục', product: 'sản phẩm', article: 'bài viết', page: 'trang' };
+
+    function pickTarget(item) {
+        chooseCategory(item);
+        categoryPicker.close();
+    }
+
+    function showTargetType(type) {
+        clearTimeout(categoryTimer);
+        categoryRequest?.abort();
+        targetType = type;
+        categorySearch.value = '';
+        const external = type === 'external';
+        get('external-link-form').hidden = !external;
+        for (const id of ['link-search-label', 'category-search', 'category-results', 'category-status']) get(id).hidden = external;
+        get('category-pagination').hidden = external || type === 'page';
+        get('link-search-label').textContent = 'Tìm '+(targetLabels[type] ?? '');
+        for (const button of document.querySelectorAll('[data-link-type]')) {
+            button.setAttribute('aria-pressed', String(button.dataset.linkType === type));
+            button.hidden = pickerMode === 'internal' && button.dataset.linkType === 'external';
+        }
+        if (external) {
+            const url = get('external-link-url');
+            url.value = currentTarget.startsWith('https://') ? currentTarget : '';
+            url.setCustomValidity('');
+            url.focus();
+        } else {
+            categorySearch.focus();
+            searchCategories();
+        }
+    }
+
+    async function searchCategories(page = 1) {
+        categoryRequest?.abort();
+        const request = new AbortController();
+        categoryRequest = request;
+        const status = get('category-status');
+        const results = get('category-results');
+        const previous = get('category-previous');
+        const next = get('category-next');
+        previous.disabled = next.disabled = true;
+        results.replaceChildren();
+        status.textContent = 'Đang tìm '+targetLabels[targetType]+'…';
+        const url = new URL(targetType === 'category' ? settings.categoryUrl
+            : settings.linkTargetsUrl.replace(/\/product$/, '/' + targetType), location.origin);
+        url.search = new URLSearchParams({ q: categorySearch.value, page });
+        try {
+            let data;
+            if (targetType === 'page') {
+                const anchors = settings.theme === 'forklift'
+                    ? { catalog: ['#parts', 'Danh mục trên trang chủ'], contact: ['#contact', 'Liên hệ trên trang chủ'], services: ['#service', 'Dịch vụ trên trang chủ'] }
+                    : {};
+                const pages = [
+                    ['/', 'Trang chủ'], ['/phu-tung', 'Tất cả phụ tùng'],
+                    ['/tin-tuc', 'Danh sách tin tức'], ['/gio-bao-gia', 'Giỏ báo giá'],
+                ];
+                for (const [type, [anchor, label]] of Object.entries(anchors)) {
+                    const section = draft.order.find(name => blockType(name) === type && !draft.sections[name]?.hidden);
+                    if (section) pages.push([section === type ? anchor : anchor+'--'+section, label]);
+                }
+                const query = categorySearch.value.trim().toLocaleLowerCase('vi');
+                data = { page: 1, lastPage: 1, items: pages
+                    .filter(([path, name]) => (name+' '+path).toLocaleLowerCase('vi').includes(query))
+                    .map(([path, name]) => ({ path, name })) };
+            } else {
+                const response = await fetch(url, { signal: request.signal, headers: { Accept: 'application/json' } });
+                if (!response.ok) throw new Error();
+                data = await response.json();
+            }
+            if (request.signal.aborted) return;
+            categoryPage = data.page;
+            get('category-page').textContent = `Trang ${data.page} / ${data.lastPage}`;
+            previous.disabled = data.page <= 1;
+            next.disabled = data.page >= data.lastPage;
+            status.textContent = data.items.length ? '' : 'Không tìm thấy '+targetLabels[targetType]+'.';
+            for (const item of data.items) {
+                const row = document.createElement('li');
+                const button = itemButton('Chọn '+item.name, '', () => pickTarget(item));
+                if (item.image) {
+                    const image = document.createElement('img');
+                    image.alt = '';
+                    image.loading = 'lazy';
+                    image.src = item.image;
+                    button.append(image);
+                }
+                const text = document.createElement('span');
+                const title = document.createElement('strong');
+                title.textContent = item.name;
+                const detail = document.createElement('small');
+                detail.textContent = item.count === undefined
+                    ? (item.detail || item.path) : [item.parent, `${item.count} sản phẩm trực tiếp`].filter(Boolean).join(' · ');
+                text.append(title, detail);
+                button.append(text);
+                row.append(button);
+                results.append(row);
+            }
+        } catch {
+            if (!request.signal.aborted) status.textContent = 'Không tải được danh sách. Thử tìm lại.';
+        }
+    }
+
+    function openCategoryPicker(onChoose, mode = 'category', path = '') {
+        chooseCategory = onChoose;
+        pickerMode = mode;
+        currentTarget = path;
+        get('link-types').hidden = !['all', 'internal'].includes(mode);
+        get('category-picker-title').textContent = mode === 'category' ? 'Chọn danh mục' : 'Chọn đích liên kết';
+        get('category-page').textContent = '';
+        categoryPicker.showModal();
+        const initial = mode === 'category' ? 'category'
+            : mode === 'external' || (mode === 'all' && path.startsWith('https://')) ? 'external'
+            : path.startsWith('/san-pham/') ? 'product' : path.startsWith('/tin-tuc/') ? 'article'
+            : path && !path.startsWith('/danh-muc/') ? 'page' : 'category';
+        showTargetType(initial);
+    }
+
+    document.querySelectorAll('[data-link-type]').forEach(button => {
+        button.addEventListener('click', () => showTargetType(button.dataset.linkType));
+    });
+    get('external-link-url').addEventListener('input', event => event.target.setCustomValidity(''));
+    get('external-link-form').addEventListener('submit', event => {
+        event.preventDefault();
+        const input = get('external-link-url');
+        const path = input.value.trim();
+        if (!/^https:\/\/[^\s\\]+$/.test(path) || !URL.canParse(path)) {
+            input.setCustomValidity('Nhập liên kết bắt đầu bằng https://.');
+            input.reportValidity();
+            return;
+        }
+        pickTarget({ path });
+    });
+
+    categorySearch.addEventListener('input', () => {
+        categoryRequest?.abort();
+        clearTimeout(categoryTimer);
+        categoryTimer = setTimeout(searchCategories, 220);
+    });
+    get('category-previous').addEventListener('click', () => searchCategories(categoryPage - 1));
+    get('category-next').addEventListener('click', () => searchCategories(categoryPage + 1));
+    categoryPicker.addEventListener('close', () => {
+        clearTimeout(categoryTimer);
+        categoryRequest?.abort();
+    });
+
+    function editItem(section, index, focusType = false) {
         const definition = settings.itemLists[blockType(section)];
         const item = itemsFor(section)[index];
         editingItem = { section, index };
         get('item-dialog-title').textContent = (item ? 'Sửa ' : 'Thêm ') + definition.label.toLowerCase();
         const fields = get('item-fields');
         fields.replaceChildren();
+        let refreshCatalogFields;
+        let refreshItemLink;
+        const options = definition.options ?? {};
         for (const [key, [label, type, required = true]] of Object.entries(definition.fields)) {
             const wrapper = document.createElement('div');
             const caption = document.createElement('label');
             caption.textContent = label;
             caption.htmlFor = 'item-field-' + key;
-            const control = document.createElement(key === 'description' || key === 'quote' ? 'textarea' : 'input');
+            const control = document.createElement(type === 'catalog-source' || options[type] ? 'select'
+                : (key === 'description' || key === 'quote' ? 'textarea' : 'input'));
             control.id = caption.htmlFor;
             control.name = key;
             control.required = required;
+            if (options[type]) {
+                control.add(new Option('Chọn '+label.toLowerCase(), ''));
+                for (const [value, caption] of Object.entries(options[type])) control.add(new Option(caption, value));
+            }
+            if (type === 'catalog-source') {
+                control.add(new Option('Chọn loại khối', ''));
+                for (const [source, name] of Object.entries(definition.sources)) control.add(new Option(name, source));
+                const selectedCategory = item?.source?.startsWith('category-') ? item.source : '';
+                control.value = selectedCategory ? 'category' : (item?.source ?? '');
+                const categoryField = document.createElement('div');
+                const categoryLabel = document.createElement('label');
+                categoryLabel.htmlFor = 'item-field-category';
+                categoryLabel.textContent = 'Danh mục';
+                const category = document.createElement('input');
+                category.id = categoryLabel.htmlFor;
+                category.name = 'category';
+                category.type = 'hidden';
+                category.value = selectedCategory;
+                const categoryButton = itemButton('Chọn danh mục', '', () => openCategoryPicker(option => {
+                    category.value = 'category-'+option.id;
+                    definition.categories[category.value] = { name: option.name, label: [option.parent, option.name].filter(Boolean).join(' › ') };
+                    refreshCatalogFields(true);
+                }));
+                categoryButton.id = 'item-category-choice';
+                categoryLabel.htmlFor = categoryButton.id;
+                categoryField.append(categoryLabel, category, categoryButton);
+                wrapper.append(caption, control);
+                fields.append(wrapper, categoryField);
+                const titleForSource = () => control.value === 'category'
+                    ? (definition.categories[category.value]?.name ?? '')
+                    : (definition.sources[control.value] ?? '');
+                let suggestedTitle = titleForSource();
+                refreshCatalogFields = (suggestTitle = false) => {
+                    const isCategory = control.value === 'category';
+                    categoryField.hidden = category.disabled = !isCategory;
+                    categoryButton.textContent = definition.categories[category.value]?.label
+                        ?? (category.value ? 'Danh mục đã gỡ · Chọn lại' : 'Tìm và chọn danh mục');
+                    const eyebrow = fields.querySelector('[data-catalog-eyebrow]');
+                    eyebrow.hidden = eyebrow.querySelector('input').disabled = control.value !== 'promotion';
+                    const title = itemForm.elements.namedItem('title');
+                    const nextTitle = titleForSource();
+                    if (suggestTitle && (!title.value.trim() || title.value === suggestedTitle)) {
+                        title.value = nextTitle;
+                        title.setCustomValidity('');
+                    }
+                    suggestedTitle = nextTitle;
+                };
+                control.addEventListener('change', () => refreshCatalogFields(true));
+                continue;
+            }
             control.maxLength = type === 'text' ? 500 : 2048;
             control.inputMode = type === 'phone' ? 'tel' : (type === 'text' ? 'text' : 'url');
+            if (key === 'eyebrow') {
+                wrapper.dataset.catalogEyebrow = '';
+            }
             control.value = item?.[key] ?? '';
             control.addEventListener('input', () => control.setCustomValidity(''));
             wrapper.append(caption);
-            if (['image', 'video'].includes(type)) {
+            if (type === 'url') {
+                control.type = 'hidden';
+                const linkType = itemForm.elements.namedItem('link_type');
+                const pick = itemButton('Chọn đích liên kết', '', () => openCategoryPicker(target => {
+                    control.value = target.path;
+                    refreshItemLink();
+                }, linkType?.value ?? 'all', control.value));
+                pick.id = 'item-field-url-choice';
+                pick.className = 'link-choice';
+                caption.htmlFor = pick.id;
+                const reset = itemButton('Dùng liên kết mặc định', 'Dùng mặc định', () => {
+                    control.value = '';
+                    refreshItemLink();
+                });
+                const actions = document.createElement('div');
+                actions.className = 'item-link-actions';
+                actions.append(pick, reset);
+                wrapper.append(control, actions);
+                refreshItemLink = (changed = false) => {
+                    const mode = linkType?.value;
+                    control.required = linkType ? ['external', 'internal'].includes(mode) : required;
+                    wrapper.hidden = control.disabled = Boolean(linkType && !control.required);
+                    if (changed && control.required && control.value
+                        && (mode === 'external') !== control.value.startsWith('https://')) control.value = '';
+                    pick.textContent = control.value || (mode === 'external' ? 'Nhập liên kết ngoài' : 'Chọn đích liên kết');
+                    reset.hidden = control.required || !control.value;
+                };
+                linkType?.addEventListener('change', () => refreshItemLink(true));
+            } else if (['image', 'video'].includes(type)) {
                 const media = document.createElement('div');
                 media.className = 'media-field';
                 const text = type === 'video' ? 'Chọn video' : 'Chọn ảnh';
@@ -370,7 +752,10 @@
                 refreshImage();
             }
         }
+        refreshItemLink?.();
+        refreshCatalogFields?.();
         itemDialog.showModal();
+        if (focusType) itemForm.elements.namedItem('source').focus();
         selectSlide(section, index);
     }
 
@@ -379,18 +764,36 @@
     itemForm.addEventListener('submit', event => {
         event.preventDefault();
         const { section, index } = editingItem;
-        const fields = settings.itemLists[blockType(section)].fields;
+        const definition = settings.itemLists[blockType(section)];
+        const fields = definition.fields;
         const item = {};
         for (const [key, [, type, required = true]] of Object.entries(fields)) {
             const control = itemForm.elements.namedItem(key);
-            const value = control.value.trim();
+            if (control.disabled) continue;
+            const value = type === 'catalog-source' && control.value === 'category'
+                ? itemForm.elements.namedItem('category').value : control.value.trim();
             const assetPattern = type === 'image' ? /^\/themes\/forklift\/[a-z0-9_-]+\.(?:webp|png|jpe?g|avif)$/i
                 : /^\/themes\/forklift\/[a-z0-9_-]+\.(?:mp4|webm)$/i;
             const https = /^https:\/\/[^\s\\]+$/.test(value) && URL.canParse(value);
+            const internal = /^\/(?![/\\])[^\s\\]*$|^#[a-z][a-z0-9_-]*$/i.test(value);
+            const linkType = fields.link_type ? itemForm.elements.namedItem('link_type').value : '';
+            const link = linkType === 'external' ? https : linkType === 'internal' ? internal : https || internal;
+            if (type === 'url' && (value ? !link : control.required)) {
+                get('item-field-url-choice').click();
+                return;
+            }
             const valid = (!value && !required) || (value && (type === 'text'
+                || (definition.options?.[type] && Object.hasOwn(definition.options[type], value))
+                || (type === 'catalog-source' && (control.value === 'category'
+                    ? /^category-[1-9][0-9]{0,17}$/.test(value) : Object.hasOwn(definition.sources, value)))
+                || (type === 'url' && link)
                 || (type === 'phone' && /^\+?\d[\d ()-]{7,19}$/.test(value) && value.replace(/\D/g, '').length >= 8)
                 || (['image', 'video'].includes(type) && (https || assetPattern.test(value)))));
             if (!valid) {
+                if (type === 'catalog-source' && control.value === 'category') {
+                    get('item-category-choice').click();
+                    return;
+                }
                 control.setCustomValidity(type === 'phone' ? 'Nhập số điện thoại hợp lệ.' : (type === 'text' ? 'Vui lòng nhập nội dung.' : 'Nhập URL HTTPS hoặc đường dẫn tệp có sẵn.'));
                 control.reportValidity();
                 return;
@@ -416,11 +819,20 @@
         const items = itemsFor(section);
         const type = blockType(section);
         for (const container of doc.querySelectorAll(`[data-item-list="${section}"]`)) {
+            if (type === 'catalog') {
+                renderPreviewCatalog(container, items);
+                continue;
+            }
             const template = get(`item-template-${container.hasAttribute('data-phone-footer') ? 'phone-footer' : type}`);
             container.replaceChildren(...items.map((item, position) => {
                 const node = doc.importNode(template.content.firstElementChild, true);
                 node.dataset.previewItem = position;
-                if (node.matches('a')) node.tabIndex = -1;
+                if (type === 'services') {
+                    node.querySelector('.service-card-icon').dataset.i = item.icon;
+                    node.tabIndex = 0;
+                    node.title = 'Sửa thẻ dịch vụ';
+                    node.setAttribute('aria-label', 'Sửa '+item.title);
+                } else if (node.matches('a')) node.tabIndex = -1;
                 for (const el of node.querySelectorAll('[data-item-text]')) el.textContent = item[el.dataset.itemText] ?? '';
                 for (const el of node.querySelectorAll('[data-item-alt]')) el.alt = item[el.dataset.itemAlt];
                 for (const el of node.querySelectorAll('[data-item-media]')) el.src = item[el.dataset.itemMedia];
@@ -434,6 +846,105 @@
             for (const el of doc.querySelectorAll('[data-primary-phone]')) el.textContent = items[0]?.[el.dataset.primaryPhone] ?? '';
         }
         selectSlide(section, index);
+    }
+
+    function renderPreviewCatalog(container, items) {
+        const doc = container.ownerDocument;
+        const definition = settings.itemLists.catalog;
+        function toolbar(actions, index, title) {
+            const group = doc.createElement('div');
+            group.className = 'preview-section-toolbar preview-catalog-actions';
+            group.setAttribute('role', 'group');
+            group.setAttribute('aria-label', 'Thao tác khối con '+title);
+            for (const [action, caption, disabled = false, label = caption] of actions) {
+                const button = doc.createElement('button');
+                button.type = 'button';
+                button.dataset.catalogEdit = action;
+                button.dataset.itemIndex = index;
+                button.textContent = caption;
+                button.setAttribute('aria-label', label);
+                button.title = label+' · '+title;
+                button.disabled = disabled;
+                group.append(button);
+            }
+            return group;
+        }
+        container.replaceChildren(...items.map((item, index) => {
+            const template = doc.getElementById(`catalog-item-${item.source}`) ?? doc.getElementById('catalog-item-empty');
+            const node = template.content.firstElementChild.cloneNode(true);
+            node.dataset.previewCatalogItem = '';
+            for (const field of node.querySelectorAll('[data-item-text]')) field.textContent = item[field.dataset.itemText] ?? '';
+            const link = node.querySelector('[data-catalog-link]');
+            link.dataset.catalogEdit = 'link';
+            link.dataset.itemIndex = index;
+            link.title = 'Chọn đích liên kết';
+            if (item.action) link.querySelector('span').textContent = item.action;
+            if (item.url) {
+                link.href = item.url;
+                link.removeAttribute('data-catalog-expand');
+            }
+            const heading = node.querySelector('[data-catalog-heading]');
+            heading.dataset.previewItem = index;
+            heading.tabIndex = 0;
+            heading.title = 'Sửa khối con';
+            heading.addEventListener('keydown', event => {
+                if (!['Enter', ' '].includes(event.key)) return;
+                event.preventDefault();
+                heading.click();
+            });
+            const actions = toolbar([
+                ['edit', 'Sửa khối con'],
+                ['type', 'Đổi loại', false, 'Đổi loại khối · '+catalogTypeLabel(definition, item.source)],
+                ['up', '↑', index === 0, 'Đưa lên'],
+                ['down', '↓', index === items.length - 1, 'Đưa xuống'],
+                ['remove', 'Xóa khối con'],
+            ], index, item.title);
+            const row = link.closest('.row');
+            if (row) row.append(actions);
+            else node.prepend(actions);
+            if (/^category-[1-9][0-9]{0,17}$/.test(item.source)) loadCategoryPreview(node, item);
+            return node;
+        }));
+    }
+
+    function loadCategoryPreview(node, item) {
+        const grid = node.querySelector('.grid');
+        const status = grid.querySelector('.catalog-empty');
+        status.textContent = 'Đang tải sản phẩm…';
+        const id = item.source.slice('category-'.length);
+        if (!categoryFragments.has(id)) {
+            const pending = fetch(`${settings.categoryUrl}/${id}/preview`).then(async response => {
+                if (!response.ok) throw new Error();
+                const fragment = new DOMParser().parseFromString(await response.text(), 'text/html');
+                const result = fragment.querySelector('[data-category-group]');
+                if (!result) throw new Error();
+                return result;
+            }).catch(error => {
+                if (categoryFragments.get(id) === pending) categoryFragments.delete(id);
+                throw error;
+            });
+            categoryFragments.set(id, pending);
+        }
+        categoryFragments.get(id).then(result => {
+            if (!node.isConnected) return;
+            node.dataset.categoryGroup = result.dataset.categoryGroup;
+            if (!item.url) node.querySelector('[data-catalog-link]').href = result.dataset.categoryUrl;
+            grid.replaceChildren(...[...result.querySelector('.grid').children].map(child => {
+                const card = node.ownerDocument.importNode(child, true);
+                for (const link of card.querySelectorAll('a:not([data-home-record])')) link.tabIndex = -1;
+                return card;
+            }));
+        }).catch(() => {
+            if (!node.isConnected) return;
+            status.textContent = 'Không tải được sản phẩm danh mục.';
+            const retry = itemButton('Thử tải lại danh mục', 'Thử lại', event => {
+                event.stopPropagation();
+                retry.remove();
+                loadCategoryPreview(node, item);
+            });
+            retry.dataset.categoryRetry = '';
+            grid.append(retry);
+        });
     }
 
     function updateItems(section, items, index) {
@@ -451,7 +962,7 @@
         refreshActions();
     }
 
-    function moveItem(source, target, after) {
+    function moveItem(source, target, after, preview = false) {
         const items = [...itemsFor(selectedBlock)];
         if (source === target || target < 0 || target >= items.length) return;
         const position = target - Number(source < target) + Number(after);
@@ -459,7 +970,18 @@
         const [item] = items.splice(source, 1);
         items.splice(position, 0, item);
         updateItems(selectedBlock, items, position);
-        focusItem(position);
+        if (blockType(selectedBlock) === 'catalog') {
+            const container = blocks.get(selectedBlock).surface.querySelector('[data-item-list]');
+            const node = container.querySelectorAll('[data-preview-catalog-item]')[position];
+            if (preview) {
+                const action = after ? 'down' : 'up';
+                (node.querySelector(`[data-catalog-edit="${action}"]:enabled`)
+                    ?? node.querySelector('[data-catalog-edit="edit"]')).focus({ preventScroll: true });
+            }
+            scrollToMovedBlock(node);
+        }
+        if (!preview) focusItem(position);
+        refreshActions(`Đã chuyển “${item.title ?? item.name}” đến vị trí ${position + 1}.`);
     }
 
     function openRecord(type, id = '') {
@@ -469,15 +991,53 @@
             url.searchParams.set('tableAction', 'edit');
             url.searchParams.set('tableActionRecord', id);
         }
+        openRecordDialog(label, url);
+    }
+
+    const sidebarEditSelector = '[data-sidebar-edit], [data-sidebar-category]';
+
+    function openSidebarItem(item) {
+        if (item.dataset.sidebarEdit) {
+            const url = new URL(settings.menuUrl, window.location.origin);
+            url.searchParams.set('action', 'editSidebarItem');
+            url.searchParams.set('actionArguments[item]', item.dataset.sidebarEdit);
+            url.hash = 'category-sidebar';
+            openRecordDialog('Sửa mục trong Danh mục phụ tùng', url);
+        } else {
+            const [, path] = settings.resources.categories;
+            openRecordDialog('Sửa danh mục', new URL(`${path}/${item.dataset.sidebarCategory}/edit`, window.location.origin));
+        }
+    }
+
+    function openRecordDialog(label, url) {
+        if (recordDialog.open) return;
+        recordNotice = '';
         get('record-title').textContent = label;
         get('record-frame').src = url.href;
         recordDialog.showModal();
     }
 
+    get('record-frame').addEventListener('load', event => {
+        recordObserver?.disconnect();
+        if (!recordDialog.open) return;
+        const doc = event.target.contentDocument;
+        if (!doc?.body) return;
+        const readNotice = () => {
+            const notices = doc.querySelectorAll('.fi-no-notification:has(.fi-no-notification-icon.fi-color-success) .fi-no-notification-title');
+            if (notices.length) recordNotice = notices[notices.length - 1].textContent.trim();
+        };
+        recordObserver = new MutationObserver(readNotice);
+        recordObserver.observe(doc.body, { childList: true, subtree: true });
+        readNotice();
+    });
+
     for (const button of document.querySelectorAll('button[data-record-type]')) {
         button.addEventListener('click', () => openRecord(button.dataset.recordType));
     }
     recordDialog.addEventListener('close', () => {
+        recordObserver?.disconnect();
+        categoryFragments.clear();
+        previewReloadNotice = recordNotice;
         get('record-frame').removeAttribute('src');
         previewScroll = frame.contentWindow.scrollY;
         root = null;
@@ -619,7 +1179,20 @@
     }
     get('remove-section').addEventListener('click', () => removeSection(selectedBlock));
 
-    function moveBlock(name, target, after, preview = false) {
+    function scrollToMovedBlock(element) {
+        if (!element?.getClientRects().length) return;
+        const view = element.ownerDocument.defaultView;
+        view.scrollTo({ top: view.scrollY + element.getBoundingClientRect().top - 12, behavior: 'instant' });
+    }
+
+    function adjacentPreviewBlock(name, offset) {
+        const visible = draft.order.filter(section => !draft.sections[section]?.hidden);
+        const position = visible.indexOf(name);
+        return position === -1 ? undefined : visible[position + offset];
+    }
+
+    function moveBlock(name, target, after, previewAction = '') {
+        if (!target || target === name || !draft.order.includes(target)) return;
         const order = draft.order.filter(section => section !== name);
         order.splice(order.indexOf(target) + Number(after), 0, name);
         if (order.every((section, index) => section === draft.order[index])) return;
@@ -630,10 +1203,15 @@
         if (after) reference.after(element);
         else reference.before(element);
         renderList();
-        activate(name, '', !preview);
-        if (preview) blocks.get(name).handle.focus({ preventScroll: true });
-        else focusSection(name);
+        activate(name, selectedBlock === name ? selectedField : '');
         refreshActions(`Đã chuyển “${blockLabel(name)}” đến vị trí ${order.indexOf(name) + 1}.`);
+        if (previewAction) {
+            const nextFocus = element.querySelector(`[data-preview-section-action="${previewAction}"]:enabled`)
+                ?? blocks.get(name).handle;
+            nextFocus.focus({ preventScroll: true });
+        }
+        else focusSection(name);
+        scrollToMovedBlock(element);
     }
 
     function dragHandle() {
@@ -748,7 +1326,7 @@
             marker.hidden = true;
             source.removeAttribute('data-preview-dragging');
             if (handle.hasPointerCapture(pointer)) handle.releasePointerCapture(pointer);
-            if (drop) moveBlock(source.dataset.homeBlock, drop.target.dataset.homeBlock, drop.after, true);
+            if (drop) moveBlock(source.dataset.homeBlock, drop.target.dataset.homeBlock, drop.after, 'handle');
         }
 
         container.addEventListener('pointerdown', event => {
@@ -792,13 +1370,8 @@
             if (!event.target.matches('.preview-section-handle') || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
             event.preventDefault();
             const after = event.key === 'ArrowDown';
-            const source = event.target.closest('[data-home-block]');
-            const sections = visibleSections();
-            const target = sections[sections.indexOf(source) + (after ? 1 : -1)];
-            if (target) {
-                moveBlock(source.dataset.homeBlock, target.dataset.homeBlock, after, true);
-                event.target.scrollIntoView({ block: 'nearest' });
-            }
+            const name = event.target.closest('[data-home-block]').dataset.homeBlock;
+            moveBlock(name, adjacentPreviewBlock(name, after ? 1 : -1), after, 'handle');
         });
     }
 
@@ -810,7 +1383,7 @@
         else delete target[key];
         applyColors(selectedBlock);
         refreshColors();
-        refreshActions();
+        refreshActions(undefined, `color:${selectedBlock}:${selectedField}:${id}`);
     }
     for (const id of colorInputs) {
         get(id).addEventListener('input', event => setColor(id, event.target.value));
@@ -845,6 +1418,8 @@
         element.querySelector(':scope > .preview-section-toolbar')?.remove();
         const toolbar = doc.createElement('div');
         toolbar.className = 'preview-section-toolbar';
+        const isCatalog = blockType(name) === 'catalog' && settings.itemLists.catalog;
+        if (isCatalog || blockType(name) === 'services') toolbar.classList.add('preview-nested-parent-toolbar');
         toolbar.setAttribute('role', 'group');
         toolbar.setAttribute('aria-label', 'Thao tác khối '+settings.sections[blockType(name)][0]);
         const handle = doc.createElement('button');
@@ -854,22 +1429,32 @@
         handle.title = 'Kéo để đổi thứ tự khối';
         handle.setAttribute('aria-label', 'Đổi vị trí khối '+settings.sections[blockType(name)][0]);
         handle.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown');
-        for (const [action, label, caption] of [
-            ['before', 'Thêm khối phía trên', '+ Trên'],
-            ['after', 'Thêm khối phía dưới', '+ Dưới'],
-            ['duplicate', 'Nhân bản khối', 'Nhân bản'],
-            ['hide', 'Ẩn khối', 'Ẩn'],
-            ['remove', 'Xóa khối', 'Xóa'],
+        for (const [groupLabel, actions] of [
+            ['Di chuyển', [['up', 'Di chuyển lên', '↑'], ['down', 'Di chuyển xuống', '↓']]],
+            ['Thêm khối', [
+                ['before', 'Thêm khối phía trên', '+ Trên'],
+                ['after', 'Thêm khối phía dưới', '+ Dưới'],
+                ...(blockType(name) === 'catalog' && settings.itemLists.catalog ? [['add-child', 'Thêm khối con', '+ Khối con']] : []),
+            ]],
+            ['Tùy chọn khối', [['duplicate', 'Nhân bản khối', 'Nhân bản'], ['hide', 'Ẩn khối', 'Ẩn khối'], ['remove', 'Xóa khối', 'Xóa khối']]],
+            ...(['hero', 'image'].includes(blockType(name)) ? [['Media', [['image', 'Đổi ảnh từ thư viện', 'Đổi ảnh']]]] : []),
         ]) {
-            const button = doc.createElement('button');
-            button.type = 'button';
-            button.dataset.previewSectionAction = action;
-            button.textContent = caption;
-            button.title = label;
-            button.setAttribute('aria-label', label);
-            toolbar.append(button);
+            const group = doc.createElement('div');
+            group.className = 'preview-toolbar-group';
+            group.setAttribute('role', 'group');
+            group.setAttribute('aria-label', groupLabel);
+            if (groupLabel === 'Di chuyển') group.append(handle);
+            for (const [action, label, caption] of actions) {
+                const button = doc.createElement('button');
+                button.type = 'button';
+                button.dataset.previewSectionAction = action;
+                button.textContent = caption;
+                button.title = label;
+                button.setAttribute('aria-label', label);
+                group.append(button);
+            }
+            toolbar.append(group);
         }
-        toolbar.append(handle);
         element.append(toolbar);
         blocks.set(name, { element, surface, fields, handle });
         for (const [key, node] of fields) {
@@ -890,7 +1475,7 @@
                 if (value === node.dataset.homeDefault) delete text[key];
                 else text[key] = value;
                 refreshColors();
-                refreshActions();
+                refreshActions(undefined, `text:${name}:${key}`);
             });
             node.addEventListener('blur', () => {
                 const value = node.textContent.trim();
@@ -948,10 +1533,79 @@
 
         blocks.clear();
         dataNodes.clear();
+        categoryFragments.clear();
+        for (const item of doc.querySelectorAll('[data-category-id]')) {
+            categoryFragments.set(item.dataset.categoryId, Promise.resolve(item));
+        }
         for (const node of doc.querySelectorAll('[data-home-data]')) registerData(node);
         for (const element of container.children) registerBlock(element);
 
+        const primaryPhone = doc.querySelector('header [data-primary-phone]')?.closest('button');
+        if (primaryPhone) {
+            primaryPhone.dataset.editPrimaryPhone = '';
+            primaryPhone.title = 'Sửa tư vấn viên và số điện thoại';
+            primaryPhone.setAttribute('aria-label', primaryPhone.title);
+            primaryPhone.removeAttribute('aria-expanded');
+            primaryPhone.removeAttribute('aria-controls');
+        }
+
+        function editSidebar(event) {
+            const item = event.target.closest(sidebarEditSelector);
+            if (!item || saving || !root) return;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            openSidebarItem(item);
+        }
+        doc.addEventListener('dblclick', editSidebar, true);
+        doc.addEventListener('keydown', event => {
+            if (event.key === 'Enter') editSidebar(event);
+        }, true);
         doc.addEventListener('click', event => {
+            if (event.target.closest('button[data-edit-primary-phone]')) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                editPrimaryPhone();
+                return;
+            }
+            if (event.target.closest('[data-category-retry]')) return;
+            if (event.target.closest('[data-directory] > summary')) return;
+            const sidebarItem = event.target.closest(sidebarEditSelector);
+            if (sidebarItem) {
+                if (!sidebarItem.matches('summary')) event.preventDefault();
+                return;
+            }
+            const catalogControl = event.target.closest('[data-catalog-edit]');
+            if (catalogControl) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                if (catalogControl.disabled || saving || !root) return;
+                const section = catalogControl.closest('[data-item-list]').dataset.itemList;
+                const index = Number(catalogControl.dataset.itemIndex);
+                activate(section);
+                switch (catalogControl.dataset.catalogEdit) {
+                    case 'link':
+                        editItem(section, index);
+                        get('item-field-url-choice').click();
+                        break;
+                    case 'edit':
+                        editItem(section, index);
+                        break;
+                    case 'type':
+                        editItem(section, index, true);
+                        break;
+                    case 'up':
+                        moveItem(index, index - 1, false, true);
+                        break;
+                    case 'down':
+                        moveItem(index, index + 1, true, true);
+                        break;
+                    case 'remove':
+                        updateItems(section, itemsFor(section).filter((_, position) => position !== index), Math.max(0, index - 1));
+                        focusItem(index);
+                        break;
+                }
+                return;
+            }
             const control = event.target.closest('[data-preview-section-action]');
             if (control) {
                 event.preventDefault();
@@ -959,6 +1613,24 @@
                 if (control.disabled || saving || !root) return;
                 const name = control.closest('[data-home-block]').dataset.homeBlock;
                 switch (control.dataset.previewSectionAction) {
+                    case 'image': {
+                        const block = blocks.get(name);
+                        const picture = block.surface.querySelector('[data-hero-slide]:not([hidden])');
+                        const mobile = get('stage').dataset.viewport === 'mobile';
+                        const field = picture?.querySelector(mobile ? 'source' : 'img')?.dataset.homeData ?? 'image';
+                        openBlockImage(name, field);
+                        break;
+                    }
+                    case 'add-child':
+                        activate(name);
+                        editItem(name, itemsFor(name).length, true);
+                        break;
+                    case 'up':
+                        moveBlock(name, adjacentPreviewBlock(name, -1), false, 'up');
+                        break;
+                    case 'down':
+                        moveBlock(name, adjacentPreviewBlock(name, 1), true, 'down');
+                        break;
                     case 'before':
                     case 'after':
                         openSectionPicker(name, control.dataset.previewSectionAction, true);
@@ -980,7 +1652,7 @@
             if (item) {
                 event.preventDefault();
                 event.stopImmediatePropagation();
-                const section = item.parentElement.dataset.itemList;
+                const section = item.closest('[data-item-list]').dataset.itemList;
                 activate(section);
                 editItem(section, Number(item.dataset.previewItem));
                 return;
@@ -994,11 +1666,16 @@
             }
             const block = event.target.closest('[data-home-block]');
             const data = event.target.closest('[data-home-data]');
-            if (block) activate(block.dataset.homeBlock, field?.dataset.homeText ?? '');
+            if (event.target.closest('[data-hero-step]')) return;
+            if (block) {
+                activate(block.dataset.homeBlock, field?.dataset.homeText ?? '');
+                showPanel('inspector');
+            }
             if (data && !field && !settings.itemLists[data.dataset.homeDataSection]) {
                 activate(data.dataset.homeDataSection);
                 dataField.value = data.dataset.homeData;
                 refreshDataField();
+                if (!get('pick-data-link').hidden) get('pick-data-link').click();
             }
             if (event.target.closest('a, button, summary, form')) {
                 event.preventDefault();
@@ -1012,9 +1689,11 @@
             event.stopImmediatePropagation();
         }, true);
         for (const control of doc.querySelectorAll('a, button, input, textarea, select')) {
-            if (!control.matches('[data-home-record], .preview-section-toolbar button')) control.setAttribute('tabindex', '-1');
+            if (control === primaryPhone) continue;
+            if (control.closest('header')) control.inert = true;
+            if (!control.matches(sidebarEditSelector + ', [data-home-record], [data-catalog-edit], .preview-section-toolbar button')) control.setAttribute('tabindex', '-1');
         }
-        doc.querySelectorAll('header, footer, input, textarea, select').forEach(element => { element.inert = true; });
+        doc.querySelectorAll('footer, input, textarea, select').forEach(element => { element.inert = true; });
 
         root = container;
         applyDraft();
@@ -1029,10 +1708,13 @@
             previewScroll = null;
         }
         const justPublished = status.textContent === 'Đã xuất bản trang chủ.' && !hasChanges();
-        refreshActions(justPublished ? status.textContent : undefined);
+        refreshActions(previewReloadNotice || (restored ? 'Đã khôi phục bản nháp trên trình duyệt này.' : (justPublished ? status.textContent : undefined)));
+        restored = false;
+        previewReloadNotice = '';
     }
 
     function applyDraft() {
+        applyDock();
         for (const [name, block] of blocks) {
             if (name !== blockType(name) && !draft.order.includes(name)) removePreviewBlock(name);
             else block.element.hidden = !draft.order.includes(name) || Boolean(draft.sections[name]?.hidden);
@@ -1053,8 +1735,56 @@
         }
     }
 
-    discardButton.addEventListener('click', () => {
-        draft = structuredClone(published);
+    function applyDock() {
+        const dock = frame.contentDocument?.querySelector('.dock[data-dock-side]');
+        if (!dock || !get('dock-controls')) return;
+        const values = { ...settings.dockDefaults, ...draft.dock };
+        for (const key of ['side', 'first', 'offset']) get('dock-'+key).value = values[key];
+        dock.dataset.dockSide = values.side;
+        dock.dataset.dockFirst = values.first;
+        dock.style.setProperty('--dock-offset', values.offset+'px');
+        const first = dock.querySelector(`button[data-i="${values.first}"]`);
+        if (first && first !== dock.firstElementChild) dock.prepend(first);
+    }
+
+    for (const key of ['side', 'first', 'offset']) {
+        get('dock-'+key)?.addEventListener('change', event => {
+            if (!root) return;
+            const input = event.target;
+            if (!input.checkValidity()) {
+                input.reportValidity();
+                return;
+            }
+            const value = key === 'offset' ? Number(input.value) : input.value;
+            const current = { ...draft.dock };
+            if (value === settings.dockDefaults[key]) delete current[key];
+            else current[key] = value;
+            if (Object.keys(current).length) draft.dock = current;
+            else delete draft.dock;
+            applyDock();
+            refreshActions();
+        });
+    }
+
+    function editPrimaryPhone(scroll = false) {
+        if (!root || saving) return;
+        if (!draft.order.includes('phones')) {
+            if (draft.order.length >= settings.sectionLimit) {
+                report('Trang chủ đã đạt giới hạn số khối.', true);
+                return;
+            }
+            insertSection('phones', { anchor: draft.order.find(name => blockType(name) === 'hero') });
+        }
+        activate('phones', '', scroll);
+        editItem('phones', 0);
+    }
+
+    get('edit-hotlines')?.addEventListener('click', () => editPrimaryPhone(true));
+
+    function restoreLayout(layout, message) {
+        draft = layout;
+        lastSnapshot = JSON.stringify(layout);
+        lastGroup = undefined;
         applyDraft();
         renderList();
         const available = draft.order.includes(selectedBlock);
@@ -1062,7 +1792,22 @@
         const field = available ? selectedField : '';
         selectedBlock = null;
         activate(section, field);
-        refreshActions('Đã hoàn tác các thay đổi chưa xuất bản.');
+        storeDraft();
+        refreshActions(message);
+    }
+
+    function stepHistory(source, destination, message) {
+        if (!root || saving || !source.length) return;
+        destination.push(lastSnapshot);
+        restoreLayout(JSON.parse(source.pop()), message);
+    }
+
+    undoButton.addEventListener('click', () => stepHistory(undoHistory, redoHistory, 'Đã hoàn tác một bước.'));
+    redoButton.addEventListener('click', () => stepHistory(redoHistory, undoHistory, 'Đã làm lại một bước.'));
+    discardButton.addEventListener('click', () => {
+        if (!confirm('Bỏ toàn bộ thay đổi chưa xuất bản?')) return;
+        undoHistory.length = redoHistory.length = 0;
+        restoreLayout(structuredClone(published), 'Đã bỏ bản nháp và quay về bản đã xuất bản.');
     });
 
     publishButton.addEventListener('click', async () => {
@@ -1098,9 +1843,18 @@
                     : (Object.values(problem.errors ?? {}).flat()[0] ?? 'Chưa xuất bản được. Các thay đổi vẫn còn trong bản nháp.');
                 throw new Error(message);
             }
-            revision = (await response.json()).revision;
+            const nextRevision = (await response.json()).revision;
+            const currentRevision = revision;
+            try {
+                if (JSON.parse(localStorage.getItem(draftKey))?.revision === currentRevision) localStorage.removeItem(draftKey);
+            } catch {
+                // Publishing does not depend on browser storage.
+            }
+            revision = nextRevision;
             knownRevisions.add(revision);
             published = layout;
+            undoHistory.length = redoHistory.length = 0;
+            lastGroup = undefined;
             message = 'Đã xuất bản trang chủ.';
         } catch (error) {
             failed = true;
@@ -1126,10 +1880,12 @@
     });
     function guardUnload(event) {
         if (hasChanges()) {
+            storeDraft();
             event.preventDefault();
             event.returnValue = '';
         }
     }
+    window.addEventListener('pagehide', storeDraft);
     window.addEventListener('beforeunload', guardUnload);
     frame.addEventListener('load', prepareFrame);
     if (frame.contentDocument?.readyState === 'complete') prepareFrame();

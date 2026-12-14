@@ -76,11 +76,12 @@
                 </header>
                 <ul class="operations-products">
                     @forelse ($recentProducts as $product)
-                        <li>
+                        <li class="operations-media-row">
+                            <button type="button" class="operations-product-image" data-media-preview
+                                data-media-title="{{ $product->name }}" aria-label="Phóng to ảnh {{ $product->name }}">
+                                <img src="{{ $product->imageUrl() ?? app(Storefront::class)->productFallbackUrl() }}" alt="" width="40" height="40" loading="lazy">
+                            </button>
                             <a href="{{ ProductResource::getUrl(parameters: ['search' => $product->sku ?: $product->name]) }}" wire:navigate>
-                                <span class="operations-product-image">
-                                    <img src="{{ $product->imageUrl() ?? app(Storefront::class)->productFallbackUrl() }}" alt="" width="40" height="40" loading="lazy">
-                                </span>
                                 <span class="operations-product-copy">
                                     <strong>{{ $product->name }}</strong>
                                     <span>{{ $product->category->name }}</span>

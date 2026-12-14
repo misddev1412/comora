@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Filament\Pages\StorefrontAppearance;
+use App\Models\Category;
 use App\Models\StorefrontHomeLayout;
 use App\Storefront\HomeLayout;
 use App\Storefront\Storefront;
+use App\Storefront\StorefrontMenus;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -37,6 +40,73 @@ class StorefrontLiveEditorController extends Controller
             ->header('X-Frame-Options', 'SAMEORIGIN');
     }
 
+    public function categories(Request $request, Storefront $storefront)
+    {
+        $this->authorizeAdmin($request);
+        $data = $request->validate(['q' => ['nullable', 'string', 'max:100'], 'page' => ['nullable', 'integer', 'min:1']]);
+        $term = trim($data['q'] ?? '');
+        $pattern = '%'.addcslashes($term, '\\%_').'%';
+        $page = Category::query()->with('parent')
+            ->withCount(['products as published_count' => fn ($query) => $query->published()])
+            ->with(['products' => fn ($query) => $query->published()->orderByDesc('is_featured')->orderBy('id')->limit(1)])
+            ->when($term !== '', fn ($query) => $query->where(fn ($query) => $query
+                ->whereLike('name', $pattern)->orWhereLike('slug', $pattern)))
+            ->orderBy('name')->orderBy('id')->paginate(8);
+
+        return response()->json([
+            'items' => $page->getCollection()->map(fn (Category $category): array => [
+                'id' => $category->id,
+                'name' => $category->name,
+                'parent' => $category->parent?->name,
+                'path' => '/danh-muc/'.rawurlencode($category->slug),
+                'count' => $category->published_count,
+                'image' => $category->products->first()?->imageUrl() ?? $storefront->productFallbackUrl(),
+            ]),
+            'page' => $page->currentPage(),
+            'lastPage' => $page->lastPage(),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function categoryPreview(Request $request, Category $category, CatalogController $catalog)
+    {
+        $this->authorizeAdmin($request);
+
+        return response()->view('store.themes.forklift.home-items.catalog', $catalog->categoryPreviewData($category))
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function linkTargets(Request $request, string $type)
+    {
+        $this->authorizeAdmin($request);
+        abort_unless(in_array($type, ['product', 'article'], true), 404);
+        $data = $request->validate(['q' => ['nullable', 'string', 'max:100'], 'page' => ['nullable', 'integer', 'min:1']]);
+        $name = StorefrontMenus::TARGETS[$type]['name'];
+        $prefix = StorefrontMenus::TARGETS[$type]['path'];
+        $term = trim($data['q'] ?? '');
+        $pattern = '%'.addcslashes($term, '\\%_').'%';
+        $query = StorefrontMenus::targetQuery($type);
+        if ($type === 'product') {
+            $query->with('category');
+        }
+        $page = $query
+            ->when($term !== '', fn ($query) => $query->where(fn ($query) => $query
+                ->whereLike($name, $pattern)->orWhereLike('slug', $pattern)
+                ->when($type === 'product', fn ($query) => $query->orWhereLike('sku', $pattern))))
+            ->orderBy($name)->orderBy('id')->paginate(8);
+
+        return response()->json([
+            'items' => $page->getCollection()->map(fn (Model $record): array => [
+                'id' => $record->getKey(),
+                'name' => $record->{$name},
+                'path' => $prefix.rawurlencode($record->slug),
+                'detail' => $type === 'product' ? $record->category?->name : null,
+                'image' => $type === 'product' ? $record->imageUrl() : null,
+            ]),
+            'page' => $page->currentPage(),
+            'lastPage' => $page->lastPage(),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
     public function themePreview(Request $request, string $theme, Storefront $storefront, CatalogController $catalog)
     {
         $this->authorizeAdmin($request);
@@ -49,6 +119,9 @@ class StorefrontLiveEditorController extends Controller
             $draft = json_decode($draft, true);
             abort_unless(is_array($draft), 422);
 
+            $slides = $draft['hero_slides'] ?? [];
+            $slides = is_array($slides) ? array_slice(array_values($slides), 0, 6) : [];
+
             $options['themes'][$theme] = array_replace($options['themes'][$theme] ?? [], [
                 'name' => $this->previewText($draft['name'] ?? null, 100),
                 'logo_url' => $this->previewImage($draft['logo_url'] ?? null),
@@ -56,6 +129,13 @@ class StorefrontLiveEditorController extends Controller
                 'hero_accent' => $this->previewText($draft['hero_accent'] ?? null, 100),
                 'hero_description' => $this->previewText($draft['hero_description'] ?? null, 250),
                 'hero_url' => $this->previewImage($draft['hero_url'] ?? null),
+                'hero_mobile_url' => $this->previewImage($draft['hero_mobile_url'] ?? null),
+                'hero_mode' => ($draft['hero_mode'] ?? null) === 'slides' ? 'slides' : 'single',
+                'hero_full_width' => is_bool($draft['hero_full_width'] ?? null) ? $draft['hero_full_width'] : $theme === 'classic',
+                'hero_slides' => array_map(fn ($slide): array => [
+                    'desktop' => is_array($slide) ? $this->previewImage($slide['desktop'] ?? null) : null,
+                    'mobile' => is_array($slide) ? $this->previewImage($slide['mobile'] ?? null) : null,
+                ], $slides),
             ]);
 
             $placeholder = $draft['product_placeholder'] ?? [];

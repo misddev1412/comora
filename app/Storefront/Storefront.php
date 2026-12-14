@@ -39,6 +39,31 @@ class Storefront
         return array_replace($this->options, $this->options['themes'][$theme] ?? []);
     }
 
+    public function heroIsFullWidth(): bool
+    {
+        return (bool) ($this->optionsForTheme($this->theme)['hero_full_width'] ?? $this->theme === 'classic');
+    }
+
+    public function heroImages(): array
+    {
+        $options = $this->optionsForTheme($this->theme);
+        $single = [[
+            'desktop' => $options['hero_url'] ?? null,
+            'mobile' => $options['hero_mobile_url'] ?? null,
+        ]];
+
+        if (($options['hero_mode'] ?? null) !== 'slides') {
+            return $single;
+        }
+
+        $slides = collect($options['hero_slides'] ?? [])
+            ->filter(fn ($slide): bool => is_array($slide) && filled($slide['desktop'] ?? null))
+            ->map(fn (array $slide): array => ['desktop' => $slide['desktop'], 'mobile' => $slide['mobile'] ?? null])
+            ->take(6)->values()->all();
+
+        return count($slides) >= 2 ? $slides : $single;
+    }
+
     public function productFallbackUrl(): string
     {
         return self::resolveProductFallbackUrl($this->theme, $this->options['product_placeholders'][$this->theme] ?? []);
@@ -71,7 +96,7 @@ class Storefront
             'storefront' => $this,
             'storeName' => $this->option('name', 'MGA Forklift'),
             'storeLogo' => $logo,
-            'storeMenus' => StorefrontMenus::forTheme($this->theme),
+            'storeMenus' => StorefrontMenus::linksForTheme($this->theme, (bool) ($data['homePreview'] ?? false)),
         ]);
     }
 

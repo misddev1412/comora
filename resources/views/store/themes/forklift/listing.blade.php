@@ -12,7 +12,6 @@
 <x-store.breadcrumbs :links="$crumbs" :current="$pageTitle" />
 
 <div class="layout mga-listing">
-    @include('store.themes.forklift.sidebar')
     <section class="content" id="parts" aria-label="Danh sách phụ tùng">
         <div class="row mga-listing-heading">
             <h1><i data-i="box"></i><span class="sectionName">{{ $pageTitle }}</span></h1>
@@ -25,10 +24,9 @@
         <p class="mga-listing-note"><strong>{{ number_format($products->total(), 0, ',', '.') }}</strong> phụ tùng @if ($term !== '') cho <strong>“{{ $term }}”</strong>@endif</p>
         <div id="tabs" aria-label="Nhóm phụ tùng">
             <a href="{{ route('products.index', $term === '' ? [] : ['q' => $term]) }}" @class(['active' => !$category])>Tất cả</a>
-            @foreach (config('forklift.category_slugs') as $index => $slug)
-                @if ($categoryUrls->has($slug))
-                    <a href="{{ route('categories.show', ['category' => $slug] + ($term === '' ? [] : ['q' => $term])) }}" @class(['active' => $category?->slug === $slug])>{{ config('forklift.categories.'.($index + 1)) }}</a>
-                @endif
+            @foreach ($categories as $entry)
+                <a href="{{ route('categories.show', ['category' => $entry->slug] + ($term === '' ? [] : ['q' => $term])) }}"
+                    @class(['active' => $category?->is($entry)])>{{ $entry->name }}</a>
             @endforeach
         </div>
         @if ($products->isNotEmpty())

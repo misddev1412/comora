@@ -4,6 +4,8 @@
 @if ($includePanel ?? true)
     <link rel="stylesheet" href="{{ asset('themes/admin/panel.css') }}">
 @endif
+<link rel="stylesheet" href="{{ asset('themes/admin/media-preview.css') }}">
+<script src="{{ asset('themes/admin/media-preview.js') }}" defer></script>
 <style>
     :root {
     @foreach (\App\Admin\AdminAppearance::cssVariables($appearance->settings) as $key => $value)

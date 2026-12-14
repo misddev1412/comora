@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class ProductVariant extends Model
 {
-    protected $fillable = ['name', 'sku', 'price_vnd', 'stock_quantity', 'sort_order'];
+    protected $fillable = ['name', 'sku', 'price_vnd', 'stock_quantity', 'sort_order', 'option_values', 'combination_key'];
 
     protected function casts(): array
     {
@@ -14,6 +14,7 @@ class ProductVariant extends Model
             'price_vnd' => 'integer',
             'stock_quantity' => 'integer',
             'sort_order' => 'integer',
+            'option_values' => 'array',
         ];
     }
 

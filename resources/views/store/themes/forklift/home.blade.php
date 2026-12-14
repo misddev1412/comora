@@ -2,6 +2,15 @@
 
 @include('store.home-sections.assets')
 
+@php
+    $catalogCategories = $homePreview || $homeLayout->firstVisible('catalog') !== null
+        ? $homeLayout->catalogCategories()->keyBy(fn ($category) => 'category-'.$category->id)
+        : collect();
+    $catalogProducts = $homeCategoryGroups->mapWithKeys(fn ($group) => [
+        'category-'.$group['category']->id => $group['products'],
+    ]);
+@endphp
+
 @section('content')
 <div class=rails aria-hidden=true>
 <img src="{{ asset('themes/forklift/left.jpg') }}" alt="">
@@ -19,5 +28,12 @@
 @section('theme-data')
 @if ($homePreview || $homeLayout->firstVisible('catalog') !== null)
     <script type="application/json" id="forklift-products">{!! json_encode($demoProducts->values(), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) !!}</script>
+@endif
+@if ($homePreview)
+    @foreach (['browse', 'promotion', 'latest', 'featured', 'empty'] as $source)
+        <template id="catalog-item-{{ $source }}">
+            @include('store.themes.forklift.home-items.catalog', ['item' => ['source' => $source, 'title' => '']])
+        </template>
+    @endforeach
 @endif
 @endsection

@@ -30,10 +30,4 @@ return [
     'categories' => ['Tất cả', 'Động cơ', 'Thủy lực', 'Điện xe nâng', 'Truyền động', 'Bảo trì', 'Phụ kiện & lái'],
     'category_slugs' => ['dong-co', 'thuy-luc', 'dien-xe-nang', 'truyen-dong', 'bao-tri', 'phu-kien-va-lai'],
     'first' => ['16', 'a32', '21', '19', '0', '18'],
-    'sections' => [
-        ['Sản phẩm mới nhất', 'spark', ['2', 'a18', '0', 'a20'], null],
-        ['Động cơ xe nâng', 'gear', ['17', '15', '16', '14'], 'dong-co'],
-        ['Bộ phận điện', 'bolt', ['2', '0', '1', '3'], 'dien-xe-nang'],
-        ['Sản phẩm nổi bật', 'star', ['a32', '18', '19', '20'], null],
-    ],
 ];

@@ -7,6 +7,16 @@ use Illuminate\Support\Collection;
 
 class ForkliftCatalog
 {
+    public function homeRows(): array
+    {
+        $products = Product::published()->with('category.parent');
+
+        return [
+            'latest' => (clone $products)->orderByDesc('id')->limit(4)->get()->map($this->card(...)),
+            'featured' => $products->where('is_featured', true)->orderBy('id')->limit(4)->get()->map($this->card(...)),
+        ];
+    }
+
     public function products(): Collection
     {
         $priority = array_flip(config('forklift.first'));
@@ -15,7 +25,6 @@ class ForkliftCatalog
             ->with(['category.parent', 'brand', 'forkliftModels.brand'])
             ->orderByDesc('is_featured')->orderBy('id')->limit(72)->get()
             ->map(fn (Product $product) => $this->card($product) + [
-                'recordId' => $product->getKey(),
                 'add' => $product->variants_enabled ? null : route('quote.add', $product->slug),
                 'search' => collect([$product->sku, $product->brand?->name])
                     ->merge($product->forkliftModels->map(fn ($model) => $model->brand->name.' '.$model->code))->filter()->join(' '),
@@ -35,13 +44,14 @@ class ForkliftCatalog
         ];
 
         return [
+            'recordId' => $product->getKey(),
             'id' => (string) $id,
             'name' => $product->name,
             'url' => route('products.show', $product->slug),
             'image' => $product->imageUrl(),
             'group' => $group,
             'category' => $category->name,
-            'price' => $product->price_vnd,
+            'price' => $product->variants_enabled ? null : $product->price_vnd,
             'priceLabel' => $product->priceLabel(),
         ];
     }

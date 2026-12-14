@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\ProductResource\Pages;
 
 use App\Filament\Resources\ProductResource;
+use App\Models\Product;
 use Filament\Resources\Pages\EditRecord;
 use Filament\Schemas\Components\Component;
 
@@ -15,6 +16,11 @@ class EditProduct extends EditRecord
     protected static ?string $title = 'Chỉnh sửa sản phẩm';
 
     protected ?bool $hasDatabaseTransactions = true;
+
+    protected function beforeValidate(): void
+    {
+        Product::query()->whereKey($this->getRecord()->getKey())->lockForUpdate()->firstOrFail();
+    }
 
     public function getHeading(): string
     {

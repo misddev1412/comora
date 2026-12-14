@@ -35,26 +35,21 @@
                 @endphp
 
                 <li wire:key="media-file-{{ $file->id }}">
-                    <button
-                        class="media-picker-tile"
-                        type="button"
-                        aria-pressed="{{ in_array($file->id, $selectedIds, true) ? 'true' : 'false' }}"
-                        x-bind:aria-pressed="selectedIds.includes(@js($file->id))"
-                        x-on:click="toggleFile(@js($file->id), @js($file->original_name))"
-                    >
-                        <span class="media-picker-preview">
-                            <x-filament::icon :icon="$isVideo ? 'heroicon-o-film' : 'heroicon-o-photo'" />
+                    <div class="media-picker-tile" x-bind:data-selected="selectedIds.includes(@js($file->id))">
+                        <button type="button" class="media-picker-preview" data-media-preview="{{ $url }}"
+                            data-media-type="{{ $isVideo ? 'video' : 'image' }}" data-media-title="{{ $file->original_name }}"
+                            aria-label="{{ $previewLabel }} {{ $file->original_name }}" @disabled(! $url)>
+                            <x-filament::icon :icon="$isVideo ? 'heroicon-o-play-circle' : 'heroicon-o-photo'" />
                             @if ($url && ! $isVideo)
                                 <img src="{{ $url }}" alt="" loading="lazy" decoding="async" x-on:error="$el.hidden = true">
                             @endif
-                            <span class="media-picker-check" aria-hidden="true"><x-filament::icon icon="heroicon-m-check" /></span>
-                        </span>
-                        <span class="media-picker-name" title="{{ $file->original_name }}">{{ $file->original_name }}</span>
-                    </button>
-                    @if ($url)
-                        <a class="media-picker-open" href="{{ $url }}" target="_blank" rel="noopener noreferrer"
-                            aria-label="{{ $previewLabel }} {{ $file->original_name }}">{{ $previewLabel }}</a>
-                    @endif
+                        </button>
+                        <button type="button" class="media-picker-name" title="{{ $file->original_name }}"
+                            aria-pressed="{{ in_array($file->id, $selectedIds, true) ? 'true' : 'false' }}"
+                            x-bind:aria-pressed="selectedIds.includes(@js($file->id))"
+                            x-on:click="toggleFile(@js($file->id), @js($file->original_name))">{{ $file->original_name }}</button>
+                        <span class="media-picker-check" aria-hidden="true"><x-filament::icon icon="heroicon-m-check" /></span>
+                    </div>
                 </li>
             @endforeach
         </ul>

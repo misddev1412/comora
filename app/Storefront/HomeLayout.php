@@ -2,7 +2,10 @@
 
 namespace App\Storefront;
 
+use App\Models\Category;
 use App\Models\StorefrontHomeLayout;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class HomeLayout
@@ -13,6 +16,8 @@ class HomeLayout
 
     public const SECTION_LIMIT = 60;
 
+    public const DOCK_DEFAULTS = ['side' => 'right', 'first' => 'cart', 'offset' => 0];
+
     public readonly array $sections;
 
     public readonly array $layout;
@@ -22,6 +27,8 @@ class HomeLayout
     public readonly array $itemLists;
 
     public readonly ?string $revision;
+
+    private ?Collection $catalogCategories = null;
 
     public function __construct(string $theme)
     {
@@ -43,6 +50,23 @@ class HomeLayout
     {
         return in_array($section, $this->layout['order'], true)
             && ! ($this->layout['sections'][$section]['hidden'] ?? false);
+    }
+
+    public function dock(): array
+    {
+        return ($this->layout['dock'] ?? []) + self::DOCK_DEFAULTS;
+    }
+
+    public function heroImages(string $section, array $defaults): array
+    {
+        return array_map(function (array $image, int $index) use ($section): array {
+            $suffix = $index === 0 ? '' : '-'.($index + 1);
+
+            return [
+                'desktop' => $this->value($section, 'image'.$suffix, $image['desktop']),
+                'mobile' => $this->value($section, 'image-mobile'.$suffix, $image['mobile']),
+            ];
+        }, $defaults, array_keys($defaults));
     }
 
     public function firstVisible(string $type): ?string
@@ -104,7 +128,27 @@ class HomeLayout
             return $this->layout['sections'][$section]['items'];
         }
 
-        $defaults = $this->itemLists[$this->sectionType($section)]['defaults'];
+        $type = $this->sectionType($section);
+        $defaults = $this->itemLists[$type]['defaults'];
+        if ($type === 'services') {
+            foreach (['parts', 'repair', 'rental'] as $index => $field) {
+                $defaults[$index]['title'] = $this->text($section, $field, $defaults[$index]['title']);
+                $defaults[$index]['description'] = $this->text($section, $field.'-detail', $defaults[$index]['description']);
+            }
+
+            return $defaults;
+        }
+        if ($type === 'catalog') {
+            $defaults = $this->catalogDefaults();
+            $defaults[0]['title'] = $this->text($section, 'title', $defaults[0]['title']);
+            $defaults[0]['action'] = $this->text($section, 'browse', $defaults[0]['action']);
+            $defaults[1]['title'] = $this->text($section, 'promotion-title', $defaults[1]['title']);
+            $defaults[1]['action'] = $this->text($section, 'promotion-action', $defaults[1]['action']);
+            $defaults[1]['eyebrow'] = $this->text($section, 'promotion-label', $defaults[1]['eyebrow']);
+            $defaults[1]['url'] = $this->value($section, 'promotion-url', $defaults[1]['url']);
+
+            return $defaults;
+        }
 
         return array_map(function (array $item, int $index) use ($section): array {
             foreach ($item as $field => $default) {
@@ -125,9 +169,45 @@ class HomeLayout
                 'items' => $this->items($section),
                 'defaults' => $definition['defaults'],
             ];
+            if (isset($definition['options'])) {
+                $lists[$section]['options'] = $definition['options'];
+            }
+            if ($section === 'catalog') {
+                $lists[$section]['defaults'] = $this->catalogDefaults();
+                $lists[$section]['sources'] = [
+                    'browse' => 'Tra cứu phụ tùng',
+                    'latest' => 'Sản phẩm mới nhất',
+                    'featured' => 'Sản phẩm nổi bật',
+                    'promotion' => 'Khuyến mãi',
+                    'category' => 'Sản phẩm theo danh mục',
+                ];
+                $lists[$section]['categories'] = $this->catalogCategories()->mapWithKeys(fn (Category $category): array => [
+                    'category-'.$category->id => [
+                        'name' => $category->name,
+                        'label' => $category->parent ? $category->parent->name.' › '.$category->name : $category->name,
+                    ],
+                ])->all();
+            }
         }
 
         return $lists;
+    }
+
+    public function catalogCategories(): Collection
+    {
+        return $this->catalogCategories ??= Category::query()->with('parent')->inTreeOrder()->get()
+            ->sortBy(fn (Category $category): array => [
+                ($category->parent ?? $category)->sort_order, $category->parent_id ?? $category->id,
+                $category->parent_id !== null, $category->sort_order, $category->id,
+            ]);
+    }
+
+    private function catalogDefaults(): array
+    {
+        $defaults = $this->itemLists['catalog']['defaults'];
+
+        return [...$defaults, ...$this->catalogCategories()->where('show_on_home', true)->take(self::ITEM_LIMIT - count($defaults))
+            ->map(fn (Category $category): array => ['source' => 'category-'.$category->id, 'title' => $category->name])->values()->all()];
     }
 
     public function color(string $section, string $property, ?string $field = null): ?string
@@ -148,10 +228,14 @@ class HomeLayout
         }
         $sections = array_keys($typesById);
         $rules = [
-            'layout' => ['required', 'array:order,sections'],
+            'layout' => ['required', 'array:order,sections,dock'],
             'layout.order' => ['present', 'array', 'list', 'max:'.self::SECTION_LIMIT],
             'layout.order.*' => ['required', 'string', 'distinct', Rule::in($sections)],
             'layout.sections' => ['present', 'array:'.implode(',', $sections)],
+            'layout.dock' => ['sometimes', 'array:side,first,offset'],
+            'layout.dock.side' => ['sometimes', Rule::in(['left', 'right'])],
+            'layout.dock.first' => ['sometimes', Rule::in(['phone', 'cart'])],
+            'layout.dock.offset' => ['sometimes', 'integer', 'min:0', 'max:160'],
         ];
 
         foreach ($typesById as $section => $type) {
@@ -194,7 +278,10 @@ class HomeLayout
                         'string',
                         'max:'.($type === 'text' ? 500 : 2048),
                         match ($type) {
+                            'service-icon', 'service-link' => Rule::in(array_keys($this->itemLists['services']['options'][$type])),
                             'phone' => 'regex:/^\+?(?=(?:[^0-9]*[0-9]){8})[0-9][0-9 ()-]{7,19}$/D',
+                            'catalog-source' => 'regex:/^(?:browse|promotion|latest|featured|category-[1-9][0-9]{0,17})$/D',
+                            'url' => 'regex:~^(?:https://[a-z0-9][^\s\\\\]*|/(?![/\\\\])[^\s\\\\]*|#[a-zA-Z][a-zA-Z0-9_-]*)$~iD',
                             'image', 'video' => function (string $attribute, string $value, \Closure $fail) use ($type): void {
                                 $extension = $type === 'image' ? 'webp|png|jpe?g|avif' : 'mp4|webm';
                                 $bundledAsset = preg_match("~^/themes/forklift/[a-z0-9_-]+\.(?:{$extension})$~iD", $value);
@@ -203,6 +290,20 @@ class HomeLayout
                                 }
                             },
                             default => 'string',
+                        },
+                    ];
+                }
+                if (isset($itemFields['link_type'])) {
+                    $rules["{$path}.items.*.url"] = [
+                        "required_if:{$path}.items.*.link_type,external,internal", 'nullable', 'string', 'max:2048',
+                        function (string $attribute, string $value, \Closure $fail) use ($path): void {
+                            $linkType = request()->input(Str::beforeLast($attribute, '.').'.link_type');
+                            $external = str_starts_with($value, 'https://') && filter_var($value, FILTER_VALIDATE_URL);
+                            $internal = preg_match('~^(?:/(?![/\\\\])[^\s\\\\]*|#[a-z][a-z0-9_-]*)$~iD', $value);
+                            if (preg_match('~[\x00-\x20\\\\]~', $value)
+                                || ($linkType === 'external' ? ! $external : ($linkType === 'internal' ? ! $internal : ! ($external || $internal)))) {
+                                $fail('Nhập đường dẫn phù hợp với loại liên kết đã chọn.');
+                            }
                         },
                     ];
                 }

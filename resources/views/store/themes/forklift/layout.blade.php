@@ -3,8 +3,8 @@
 <head>
     @include('store.metadata')
     <link rel="stylesheet" href="{{ asset('catalog/product-image.css') }}">
-    <link rel="stylesheet" href="{{ asset('themes/forklift/style.css') }}">
-    <link rel="stylesheet" href="{{ asset('themes/forklift/storefront.css') }}">
+    <link rel="stylesheet" href="{{ asset('themes/forklift/style.css') }}?v={{ sha1_file(public_path('themes/forklift/style.css')) }}">
+    <link rel="stylesheet" href="{{ asset('themes/forklift/storefront.css') }}?v={{ sha1_file(public_path('themes/forklift/storefront.css')) }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @if (($productPreview ?? false) || request()->routeIs('products.*', 'categories.*', 'quote.*', 'articles.*'))
         <link rel="stylesheet" href="{{ asset('catalog/subpages.css') }}">
@@ -25,7 +25,7 @@
     @yield('content')
     @include('store.themes.forklift.footer')
     @yield('theme-data')
-    <script src="{{ asset('themes/forklift/storefront.js') }}" defer></script>
+    <script src="{{ asset('themes/forklift/storefront.js') }}?v={{ sha1_file(public_path('themes/forklift/storefront.js')) }}" defer></script>
 @stack('store-scripts')
 </body>
 </html>

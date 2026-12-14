@@ -2,6 +2,44 @@
 
 return [
     'forklift' => [
+        'services' => [
+            'label' => 'Thẻ dịch vụ',
+            'fields' => [
+                'title' => ['Tiêu đề', 'text'],
+                'description' => ['Mô tả', 'text', false],
+                'icon' => ['Biểu tượng', 'service-icon'],
+                'link_type' => ['Loại liên kết', 'service-link'],
+                'url' => ['Đường dẫn', 'url', false],
+            ],
+            'defaults' => [
+                ['title' => 'Phụ tùng xe nâng', 'description' => 'Tra cứu theo bộ phận', 'icon' => 'gear', 'link_type' => 'directory'],
+                ['title' => 'Dịch vụ bảo trì', 'description' => 'Đặt lịch kiểm tra và sửa chữa', 'icon' => 'tool', 'link_type' => 'consult'],
+                ['title' => 'Cho thuê xe nâng', 'description' => 'Tư vấn tải trọng và thời gian thuê', 'icon' => 'lift', 'link_type' => 'consult'],
+            ],
+            'options' => [
+                'service-icon' => ['gear' => 'Bánh răng', 'tool' => 'Dụng cụ', 'lift' => 'Xe nâng', 'box' => 'Kiện hàng',
+                    'phone' => 'Điện thoại', 'document' => 'Tài liệu', 'shield' => 'Bảo hành', 'bolt' => 'Điện', 'star' => 'Ngôi sao'],
+                'service-link' => ['directory' => 'Mở danh mục phụ tùng', 'consult' => 'Mở hộp thoại tư vấn',
+                    'internal' => 'Đường dẫn trong cửa hàng', 'external' => 'Liên kết ngoài'],
+            ],
+        ],
+        'catalog' => [
+            'label' => 'Khối con',
+            'fields' => [
+                'source' => ['Loại khối', 'catalog-source'],
+                'title' => ['Tiêu đề', 'text'],
+                'action' => ['Nhãn nút', 'text', false],
+                'url' => ['Đường dẫn nút', 'url', false],
+                'eyebrow' => ['Nhãn phía trên tiêu đề khuyến mãi', 'text', false],
+            ],
+            'defaults' => [
+                ['source' => 'browse', 'title' => 'Phụ tùng xe nâng', 'action' => 'Xem tất cả'],
+                ['source' => 'promotion', 'title' => 'Khuyến mãi phụ tùng xe nâng', 'action' => 'Xem khuyến mãi',
+                    'url' => 'https://phutungxenangvn.net/products?filter=sale', 'eyebrow' => 'MGA FORKLIFT'],
+                ['source' => 'latest', 'title' => 'Sản phẩm mới nhất'],
+                ['source' => 'featured', 'title' => 'Sản phẩm nổi bật'],
+            ],
+        ],
         'phones' => [
             'label' => 'Tư vấn viên',
             'fields' => ['name' => ['Tên tư vấn viên', 'text'], 'number' => ['Số điện thoại', 'phone']],

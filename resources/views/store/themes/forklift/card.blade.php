@@ -1,5 +1,5 @@
 <article>
-    <a class="part-link" href="{{ $entry['url'] }}" data-part="{{ $entry['id'] }}"
+    <a class="part-link" href="{{ $entry['url'] }}" @if ($quickPreview ?? true) data-part="{{ $entry['id'] }}" @endif
         @if ($homePreview ?? false) data-home-record="products" data-record-id="{{ $entry['recordId'] }}" @endif>
         <x-store.product-image :src="$entry['image']" :alt="$entry['name']" />
         <div><small>{{ $entry['category'] }}</small><h3>{{ $entry['name'] }}</h3></div>

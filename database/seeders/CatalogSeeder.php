@@ -22,7 +22,10 @@ class CatalogSeeder extends Seeder
                 'bao-tri' => 'Phụ tùng bảo trì',
                 'phu-kien-va-lai' => 'Phụ kiện & hệ thống lái',
             ] as $slug => $name) {
-                $categories[$slug] = Category::firstOrCreate(['slug' => $slug], ['name' => $name]);
+                $categories[$slug] = Category::firstOrCreate(['slug' => $slug], [
+                    'name' => $name,
+                    'show_on_home' => in_array($slug, ['dong-co', 'dien-xe-nang'], true),
+                ]);
             }
 
             $categories['cum-dong-co'] = Category::firstOrCreate(

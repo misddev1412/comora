@@ -58,12 +58,18 @@
 </div>
 </footer>
 
-<div class=dock>
-<button data-i="cart" aria-label="Mở giỏ hàng" onclick="basket()">
-<b id=dockCount>{{ array_sum(session('quote.cart', [])) }}</b>
-</button>
-<button aria-label="Gọi tư vấn" data-i="phone" onclick="consult('Liên hệ tư vấn')">
-</button>
+@php($dock = $homeLayout->dock())
+<div class="dock" data-dock-side="{{ $dock['side'] }}" data-dock-first="{{ $dock['first'] }}"
+    style="--dock-offset: {{ (int) $dock['offset'] }}px">
+@foreach ($dock['first'] === 'phone' ? ['phone', 'cart'] : ['cart', 'phone'] as $icon)
+    @if ($icon === 'cart')
+        <button data-i="cart" aria-label="Mở giỏ hàng" onclick="basket()">
+            <b id="dockCount">{{ array_sum(session('quote.cart', [])) }}</b>
+        </button>
+    @else
+        <button aria-label="Gọi tư vấn" data-i="phone" onclick="consult('Liên hệ tư vấn')"></button>
+    @endif
+@endforeach
 </div>
 <dialog>
 <button class=close aria-label="Đóng" onclick="this.parentNode.close()">×</button>

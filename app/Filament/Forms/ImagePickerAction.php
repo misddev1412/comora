@@ -2,6 +2,7 @@
 
 namespace App\Filament\Forms;
 
+use App\Filament\ActionIcons;
 use App\Media\MediaStorage;
 use App\Models\MediaFile;
 use Closure;
@@ -11,7 +12,6 @@ use Filament\Forms\Components\ToggleButtons;
 use Filament\Forms\Components\ViewField;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Get;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Gate;
 
 class ImagePickerAction
@@ -23,7 +23,7 @@ class ImagePickerAction
 
         return Action::make($name)
             ->label('Chọn ảnh')
-            ->icon(Heroicon::OutlinedPhoto)
+            ->icon(ActionIcons::IMAGE)
             ->authorize(fn (): bool => Gate::forUser(Filament::auth()->user())->allows('viewAny', MediaFile::class))
             ->modalHeading('Ảnh của tôi')
             ->modalWidth('5xl')
@@ -33,7 +33,7 @@ class ImagePickerAction
             ->schema([
                 ToggleButtons::make('source')->label('Nguồn ảnh')->hiddenLabel()
                     ->options(['library' => 'Ảnh của tôi', 'upload' => 'Tải ảnh lên'])
-                    ->icons(['library' => Heroicon::OutlinedPhoto, 'upload' => Heroicon::OutlinedArrowUpTray])
+                    ->icons(['library' => ActionIcons::IMAGE, 'upload' => ActionIcons::UPLOAD])
                     ->default('library')->grouped()->live()->required()->in(['library', 'upload'])
                     ->visible($canUpload),
                 ViewField::make('image_id')

@@ -9,7 +9,14 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Category extends Model
 {
-    protected $fillable = ['parent_id', 'name', 'slug', 'description'];
+    protected $fillable = ['parent_id', 'name', 'slug', 'description', 'show_on_home', 'show_in_sidebar'];
+
+    protected $attributes = ['show_on_home' => false, 'show_in_sidebar' => true];
+
+    protected function casts(): array
+    {
+        return ['show_on_home' => 'boolean', 'show_in_sidebar' => 'boolean'];
+    }
 
     public function scopeInTreeOrder(Builder $query): Builder
     {

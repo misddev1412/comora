@@ -15,7 +15,7 @@ class Product extends Model
         'category_id', 'brand_id', 'name', 'slug', 'sku', 'description', 'specifications',
         'image_path', 'price_vnd', 'is_published', 'is_featured', 'legacy_id', 'description_html',
         'summary', 'gallery', 'stock_quantity', 'compare_at_price_vnd', 'seo_title', 'seo_description',
-        'variants_enabled', 'created_at', 'updated_at',
+        'variants_enabled', 'variant_axes', 'created_at', 'updated_at',
     ];
 
     protected function casts(): array
@@ -29,6 +29,7 @@ class Product extends Model
             'is_published' => 'boolean',
             'is_featured' => 'boolean',
             'variants_enabled' => 'boolean',
+            'variant_axes' => 'array',
         ];
     }
 
@@ -86,7 +87,7 @@ class Product extends Model
 
     public function priceLabel(): string
     {
-        return static::formatPrice($this->price_vnd);
+        return $this->variants_enabled ? 'Xem giá theo biến thể' : static::formatPrice($this->price_vnd);
     }
 
     public static function formatPrice(?int $price): string

@@ -17,7 +17,7 @@
     <div class="product-media-preview">
         @if ($src)
             <x-admin.image-preview :src="$src" :variant="$cover ? 'product-cover' : 'product-tile'" :video="(bool) $isVideo"
-                :label="$isVideo ? 'Xem video' : 'Xem ảnh'" :preview-key="$getStatePath()" :fallback="$fallback" />
+                :label="$cover ? 'Ảnh đại diện' : ($name ?: 'Tệp media')" :preview-key="$getStatePath()" :fallback="$fallback" />
         @else
             @include('filament.forms.product-media-empty', ['tile' => true])
         @endif

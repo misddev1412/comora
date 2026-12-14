@@ -9,6 +9,13 @@
             $wire.moveCategory(id, target, position);
         },
     }" x-on:dragend="dragged = target = null">
+        <p class="category-tree-hint">
+            @if ($usesCustomSidebar)
+                <strong>Sidebar đang dùng menu riêng.</strong> Sắp xếp trong <strong>Sidebar cửa hàng</strong>.
+            @else
+                <strong>Sidebar đang dùng cây danh mục này.</strong> Vào <strong>Sửa nhanh</strong> để bật hoặc tắt từng mục.
+            @endif
+        </p>
         <div class="category-tree-toolbar">
             <x-filament::input.wrapper>
                 <x-filament::input type="search" wire:model.live.debounce.300ms="search" maxlength="120"
@@ -33,9 +40,13 @@
         @forelse ($roots as $root)
             <section class="category-tree-branch" wire:key="root-{{ $root->id }}" aria-label="{{ $root->name }}">
                 @include('filament.pages.category-tree-row', ['category' => $root, 'previous' => $roots->getCollection()->get($loop->index - 1), 'next' => $roots->getCollection()->get($loop->index + 1)])
-                @foreach ($root->children as $child)
-                    @include('filament.pages.category-tree-row', ['category' => $child, 'previous' => $root->children->get($loop->index - 1), 'next' => $root->children->get($loop->index + 1)])
-                @endforeach
+                <div id="category-children-{{ $root->id }}" @if (! $root->relationLoaded('children')) hidden @endif>
+                    @if ($root->relationLoaded('children'))
+                        @foreach ($root->children as $child)
+                            @include('filament.pages.category-tree-row', ['category' => $child, 'parent' => $root, 'previous' => $root->children->get($loop->index - 1), 'next' => $root->children->get($loop->index + 1)])
+                        @endforeach
+                    @endif
+                </div>
                 @if ($reorderEnabled)
                     <div class="category-tree-drop" x-show="dragged !== null && dragged !== {{ $root->id }}" x-cloak
                         :data-active="target === 'inside-{{ $root->id }}'"
@@ -59,14 +70,14 @@
             <span>{{ $roots->total() }} danh mục gốc</span>
             @if ($roots->hasPages())
                 <nav aria-label="Phân trang danh mục gốc" class="category-tree-toolbar">
-                    <x-filament::icon-button icon="heroicon-m-chevron-double-left" label="Trang đầu" color="gray"
+                    <x-filament::icon-button :icon="\App\Filament\ActionIcons::FIRST" label="Trang đầu" color="gray"
                         wire:click="gotoPage(1)" :disabled="$roots->onFirstPage()" />
-                    <x-filament::icon-button icon="heroicon-m-chevron-left" label="Trang trước" color="gray"
+                    <x-filament::icon-button :icon="\App\Filament\ActionIcons::PREVIOUS" label="Trang trước" color="gray"
                         wire:click="previousPage" :disabled="$roots->onFirstPage()" />
                     <span aria-current="page">Trang {{ $roots->currentPage() }} / {{ $roots->lastPage() }}</span>
-                    <x-filament::icon-button icon="heroicon-m-chevron-right" label="Trang sau" color="gray"
+                    <x-filament::icon-button :icon="\App\Filament\ActionIcons::NEXT" label="Trang sau" color="gray"
                         wire:click="nextPage" :disabled="! $roots->hasMorePages()" />
-                    <x-filament::icon-button icon="heroicon-m-chevron-double-right" label="Trang cuối" color="gray"
+                    <x-filament::icon-button :icon="\App\Filament\ActionIcons::LAST" label="Trang cuối" color="gray"
                         wire:click="gotoPage({{ $roots->lastPage() }})" :disabled="! $roots->hasMorePages()" />
                 </nav>
             @endif

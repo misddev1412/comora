@@ -39,6 +39,13 @@ function consult(title) {
     openPanel(title, '<p>Gọi trực tiếp cho đội ngũ MGA để được tư vấn và báo giá.</p><div class=phones>' + contacts() + '</div>', true)
 }
 
+document.addEventListener('click', event => {
+    const button = event.target.closest('button[data-service-action]')
+    if (!button) return
+    if (button.dataset.serviceAction === 'directory') directory()
+    if (button.dataset.serviceAction === 'consult') consult(button.querySelector('[data-item-text="title"]').textContent)
+})
+
 function escapeHtml(value) {
     const element = document.createElement('span')
     element.textContent = value ?? ''
@@ -298,17 +305,20 @@ const catalogSelector = '[data-home-section="catalog"], [data-home-section^="cat
 const catalogControllers = new WeakMap()
 
 function primaryCatalog() {
-    return $(catalogSelector)
+    return [...document.querySelectorAll(catalogSelector)]
+        .find(section => !section.closest('[hidden]') && section.querySelector('[data-catalog-browse]'))
 }
 
 function catalogFor(section) {
+    if (!section) return null
     if (catalogControllers.has(section)) return catalogControllers.get(section)
 
-    const parts = section.querySelector('[data-home-element="parts"]')
+    const parts = section
     const tabs = section.querySelector('[data-home-element="tabs"]')
     const grid = section.querySelector('[data-home-element="grid"]')
-    const browse = parts.querySelector('.row button')
-    const browseLabel = browse.querySelector('.home-editable-text')
+    const browse = parts.querySelector('[data-catalog-expand]')
+    const browseLabel = browse?.querySelector('span')
+    const collapsedLabel = browseLabel?.textContent
     let category = 0
     let query = ''
     let limit = 8
@@ -325,8 +335,7 @@ function catalogFor(section) {
             `<button type="button" class="${index === category ? 'active' : ''}" onclick="selectCat(${index}, this)">${name}</button>`).join('')
         grid.innerHTML = list.slice(0, limit).map(card).join('')
             || `<div style="grid-column:1/-1"><p>Chưa tìm thấy mã này trong danh sách mẫu.</p><button class=cta onclick="consult('Tìm phụ tùng')">Nhờ MGA tra mã</button></div>`
-        browse.replaceChildren(limit === 8 ? (browseLabel ?? 'Xem tất cả') : 'Thu gọn')
-        browse.insertAdjacentHTML('beforeend', icon('arrow'))
+        if (browseLabel) browseLabel.textContent = limit === 8 ? collapsedLabel : 'Thu gọn'
     }
 
     function filter(index, term, count) {
@@ -336,11 +345,12 @@ function catalogFor(section) {
         render()
     }
 
-    browse.onclick = () => {
-        if (section === primaryCatalog()) search.value = ''
+    browse?.addEventListener('click', event => {
+        event.preventDefault()
+        if (section === primaryCatalog()?.querySelector('[data-catalog-browse]')) search.value = ''
         filter(0, '', limit === 8 ? Infinity : 8)
         parts.scrollIntoView()
-    }
+    })
     const controller = {parts, filter, matchingProducts}
     catalogControllers.set(section, controller)
     render()
@@ -349,9 +359,10 @@ function catalogFor(section) {
 
 function selectCat(index, element) {
     if (dialog.open) dialog.close()
-    const section = element.closest(catalogSelector) ?? primaryCatalog()
-    if (section === primaryCatalog()) search.value = ''
+    const section = element.closest('[data-catalog-browse]')
+    if (section === primaryCatalog()?.querySelector('[data-catalog-browse]')) search.value = ''
     const catalog = catalogFor(section)
+    if (!catalog) return
     catalog.filter(index, '', index ? Infinity : 8)
     catalog.parts.scrollIntoView()
 }
@@ -364,49 +375,28 @@ function showAll() {
     }
     if (dialog.open) dialog.close()
     search.value = ''
-    const catalog = catalogFor(section)
+    const catalog = catalogFor(section.querySelector('[data-catalog-browse]'))
     catalog.filter(0, '', Infinity)
     catalog.parts.scrollIntoView()
 }
 
-function choose(element) {
-    const name = element.dataset.catalogLabel ?? element.firstChild.textContent
-    const alias = {
-        'Hệ Thống Làm Mát Động Cơ': 'Quạt làm mát',
-        'Truyền Động Thủy Lực': 'Bơm thủy lực',
-        'Trục Lái Xe Nâng': 'lái',
-        'Phụ Tùng Bảo Trì': 'lọc gió',
-        'Động Cơ Xe Nâng': 'Động cơ',
-    }
-    const query = alias[name] || name
-    if (products.some(part => normalize(part.name).includes(normalize(query)))) {
-        dialog.close()
-        const section = element.closest(catalogSelector) ?? primaryCatalog()
-        if (section === primaryCatalog()) search.value = query
-        const catalog = catalogFor(section)
-        catalog.filter(0, query, Infinity)
-        catalog.parts.scrollIntoView()
-    } else {
-        openPanel(name, '<p>Liên hệ MGA để tra mã theo model xe.</p><div class="phones">' + contacts() + '</div>')
-    }
-}
-
 function directory() {
-    const sidebar = primaryCatalog()?.querySelector('[data-home-element="sidebar"]') || $('#sidebar') || $('#catalog-categories')
-    if (matchMedia('(min-width: 961px)').matches) {
-        if (sidebar) sidebar.scrollIntoView({ block: 'start' })
-        else window.location.assign(search.form.action)
-        return
-    }
-
-    const navigation = Array.from(document.querySelectorAll('.menu nav a')).map(link => link.outerHTML).join('')
-    const tree = sidebar?.querySelector('[data-home-element="tree"]')
-    const categories = sidebar?.querySelector('ul')
-    const catalog = tree?.innerHTML || categories?.outerHTML
-        || '<a href="' + escapeHtml(search.form.action) + '">Xem danh mục phụ tùng ↗</a>'
-    openPanel('Danh mục', '<div class="mobileLinks">' + navigation + '</div><div class="tree">' + catalog + '</div>')
-    document.querySelectorAll('.mobileLinks a').forEach(link => link.onclick = () => dialog.close())
+    directoryMenu.open = true
+    directoryMenu.querySelector('summary').focus()
+    directoryMenu.scrollIntoView({block: 'nearest'})
 }
+
+const directoryMenu = $('[data-directory]')
+document.addEventListener('click', event => {
+    if (!directoryMenu.contains(event.target) && !event.target.closest('[data-service-action="directory"]')) {
+        directoryMenu.open = false
+    }
+})
+directoryMenu.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !directoryMenu.open) return
+    directoryMenu.open = false
+    directoryMenu.querySelector('summary').focus()
+})
 
 if (catalogScript) {
     document.addEventListener('click', event => {
@@ -415,30 +405,33 @@ if (catalogScript) {
         event.preventDefault()
         detail(link.dataset.part)
     })
-    document.querySelectorAll(catalogSelector).forEach(catalogFor)
+    document.querySelectorAll('[data-catalog-browse]').forEach(catalogFor)
+    document.addEventListener('home-items-change', event => {
+        event.target.querySelectorAll('[data-catalog-browse]').forEach(catalogFor)
+        event.target.querySelectorAll('[data-catalog-item] [data-i]:empty').forEach(el => {
+            el.insertAdjacentHTML('afterbegin', icon(el.dataset.i))
+        })
+    })
     search.addEventListener('input', () => {
-        catalogFor(primaryCatalog()).filter(0, search.value, Infinity)
+        catalogFor(primaryCatalog()?.querySelector('[data-catalog-browse]'))?.filter(0, search.value, Infinity)
     })
     search.form.addEventListener('submit', event => {
-        const catalog = catalogFor(primaryCatalog())
+        const catalog = catalogFor(primaryCatalog()?.querySelector('[data-catalog-browse]'))
         // Results outside the homepage selection are available on the full catalog.
-        if (products.length >= 72 || !catalog.matchingProducts().length) return
+        if (!catalog || products.length >= 72 || !catalog.matchingProducts().length) return
         event.preventDefault()
         search.blur()
         catalog.parts.scrollIntoView()
     })
 
-    document.querySelectorAll('main .row h2').forEach(title => {
-        const category = title.closest('[data-home-element="more"] section')
-        const index = category ? [...category.parentElement.children].indexOf(category) : -1
-        const symbol = title.closest('[data-home-element="parts"]') ? 'box' : (['spark', 'gear', 'bolt', 'star', 'tool'][index] ?? 'document')
+    document.querySelectorAll('main .row h2:not([data-catalog-heading])').forEach(title => {
         if (!title.querySelector('.sectionName')) {
             const label = document.createElement('span')
             label.className = 'sectionName'
             label.append(...title.childNodes)
             title.append(label)
         }
-        title.insertAdjacentHTML('afterbegin', '<i>' + icon(symbol) + '</i>')
+        title.insertAdjacentHTML('afterbegin', '<i>' + icon('document') + '</i>')
         title.insertAdjacentHTML('afterend', '<span class="rule"></span>')
     })
 }
@@ -454,6 +447,9 @@ function carouselFor(section) {
 document.querySelectorAll(carouselSections).forEach(carouselFor)
 document.addEventListener('home-items-change', event => {
     if (event.target.matches(carouselSections)) carouselFor(event.target).refresh(event.detail.index)
+    if (event.target.matches('.services')) {
+        event.target.querySelectorAll('[data-i]:empty').forEach(el => el.insertAdjacentHTML('afterbegin', icon(el.dataset.i)))
+    }
 })
 document.addEventListener('visibilitychange', () => {
     document.querySelectorAll(carouselSections).forEach(section => carouselFor(section).onVisibility())

@@ -3,18 +3,21 @@
 namespace App\Providers\Filament;
 
 use App\Admin\AdminAppearance;
+use App\Filament\ActionIcons;
 use App\Filament\AvatarProviders\InitialsAvatar;
 use App\Filament\Pages\AdminThemeBuilder;
 use App\Filament\Pages\AdminThemePreview;
 use App\Filament\Pages\ManageStorefrontMenus;
 use App\Filament\Pages\OperationsDashboard;
 use App\Filament\Pages\StorefrontAppearance;
+use Filament\Actions\Action;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Panel;
 use Filament\PanelProvider;
+use Filament\Tables\Table;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -25,6 +28,23 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
 {
+    public function boot(): void
+    {
+        ActionIcons::register();
+
+        Table::configureUsing(function (Table $table): void {
+            $table->modifyUngroupedRecordActionsUsing(function (Action $action): void {
+                if ($action->isLink()) {
+                    $action->button()->outlined();
+                }
+
+                if (in_array($action->getName(), ['edit', 'view', 'download'], true)) {
+                    $action->defaultColor('gray');
+                }
+            });
+        });
+    }
+
     public function panel(Panel $panel): Panel
     {
         return $panel

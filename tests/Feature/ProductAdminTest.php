@@ -105,6 +105,50 @@ class ProductAdminTest extends AdminTestCase
         $this->assertSame(2, $product->variants()->count());
     }
 
+    public function test_variant_matrix_generates_combinations_and_retains_existing_variant_ids(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $category = Category::create(['name' => 'Bánh xe', 'slug' => 'banh-xe-matrix']);
+        $product = Product::create([
+            'name' => 'Bánh xe PU', 'slug' => 'banh-xe-matrix', 'category_id' => $category->id,
+            'price_vnd' => 90000, 'stock_quantity' => 15,
+        ]);
+        $generate = TestAction::make('generateVariantMatrix')->schemaComponent('productVariantActions');
+        $bulk = TestAction::make('bulkVariantPrices')->schemaComponent('productVariantActions');
+        $axes = [
+            ['name' => 'Kích thước', 'values' => ['80 mm', '100 mm']],
+            ['name' => 'Màu', 'values' => ['Đỏ', 'Xanh']],
+        ];
+
+        Livewire::test(EditProduct::class, ['record' => $product->id])
+            ->set('data.variants_enabled', true)
+            ->set('data.variant_axes', $axes)
+            ->set('data.price_vnd', 12)
+            ->set('data.stock_quantity', 2)
+            ->callAction($generate)
+            ->callAction($bulk, ['price_vnd' => 120000])
+            ->call('save')->assertHasNoFormErrors();
+
+        $rows = $product->variants()->orderBy('sort_order')->get();
+        $this->assertSame(['80 mm / Đỏ', '80 mm / Xanh', '100 mm / Đỏ', '100 mm / Xanh'], $rows->pluck('name')->all());
+        $this->assertSame([120000, 120000, 120000, 120000], $rows->pluck('price_vnd')->all());
+        $this->assertEquals(['Kích thước' => '80 mm', 'Màu' => 'Đỏ'], $rows[0]->option_values);
+        $this->assertSame(90000, $product->fresh()->price_vnd);
+        $this->assertSame(15, $product->fresh()->stock_quantity);
+
+        $axes[0]['values'] = ['80 mm', '125 mm'];
+        Livewire::test(EditProduct::class, ['record' => $product->id])
+            ->set('data.variant_axes', $axes)
+            ->call('save')->assertHasFormErrors(['variants'])
+            ->callAction($generate)
+            ->call('save')->assertHasNoFormErrors();
+
+        $this->assertSame(4, $product->variants()->count());
+        $this->assertSame(120000, $rows[0]->fresh()->price_vnd);
+        $this->assertNull($rows[2]->fresh());
+        $this->assertTrue($product->variants()->where('name', '125 mm / Đỏ')->exists());
+    }
+
     public function test_products_can_manage_compatibility_and_multi_media_from_the_form(): void
     {
         $admin = User::factory()->create(['is_admin' => true]);

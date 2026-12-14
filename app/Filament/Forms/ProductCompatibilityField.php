@@ -2,6 +2,7 @@
 
 namespace App\Filament\Forms;
 
+use App\Filament\ActionIcons;
 use App\Filament\Resources\ForkliftModelResource;
 use App\Models\ForkliftModel;
 use Filament\Actions\Action;
@@ -9,7 +10,6 @@ use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 
 use function Livewire\store;
@@ -35,7 +35,7 @@ class ProductCompatibilityField
     private static function editAction(): Action
     {
         return Action::make('editForkliftModel')
-            ->label('Sửa model')->icon(Heroicon::OutlinedPencilSquare)->iconButton()
+            ->label('Sửa model')->icon(ActionIcons::QUICK_EDIT)->iconButton()
             ->authorize(fn (): bool => ForkliftModelResource::canAccess())
             ->modalHeading('Sửa model tương thích')
             ->modalDescription('Thông tin model được dùng chung cho các sản phẩm đang liên kết.')

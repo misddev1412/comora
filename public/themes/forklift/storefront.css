@@ -46,3 +46,67 @@ article:focus-within {
 [data-hide-empty][hidden] {
     display: none !important;
 }
+.home-category-products { margin-block-start: clamp(1.5rem, 4vw, 2.5rem); }
+.catalog-home-items { display: grid; gap: clamp(1rem, 3vw, 2rem); }
+.catalog-home-items > [data-catalog-item] { margin-block-start: 0; }
+.catalog-empty { grid-column: 1 / -1; color: #54657a; }
+.menu nav { overflow: visible; }
+.menu .directory { position: relative; flex-shrink: 0; }
+.menu .directory > summary {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 15px clamp(10px, 1.4vw, 22px);
+    background: var(--y);
+    color: var(--n);
+    font-weight: 700;
+    text-transform: uppercase;
+    cursor: pointer;
+    list-style: none;
+}
+.menu .directory summary::-webkit-details-marker { display: none; }
+.menu .directory[open] > summary, .menu .directory > summary:hover { background: #ffdc5a; }
+.directory-panel {
+    position: absolute;
+    inset: 100% auto auto 0;
+    z-index: 5;
+    width: min(24rem, 92vw);
+    max-height: min(60vh, 32rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+    white-space: normal;
+    background: white;
+    border: 1px solid #dce2e9;
+    border-radius: 0 0 12px 12px;
+    box-shadow: 0 10px 28px #10264226;
+}
+.menu nav .directory-panel :is(a, summary) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 16px;
+    border-bottom: 1px solid #eef1f5;
+    text-transform: none;
+    font-weight: 600;
+    line-height: 1.4;
+}
+.directory-tree summary { list-style: none; cursor: pointer; }
+.directory-tree summary::after { content: '+'; }
+.directory-tree details[open] > summary::after { content: '−'; }
+.directory-tree details > :not(summary) { margin-inline-start: 12px; }
+.directory-tree [aria-current="page"], .directory-tree summary:hover { background: #fff4cb; }
+.directory-navigation { display: none; }
+.directory-tree > a:last-child { color: #254366; }
+
+@media (max-width: 960px) {
+    .menu nav { position: relative; }
+    .menu .directory { position: static; }
+    .directory-navigation { display: block; border-top: 2px solid #dce2e9; }
+}
+.service-card-icon { flex: none; }
+.service-card small:empty { display: none; }
+.dock[data-dock-side="left"] { inset-inline-start: 16px; inset-inline-end: auto; }
+@media (max-width: 760px) {
+    .dock[data-dock-side="left"] { inset-inline-start: 9px; }
+}

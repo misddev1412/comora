@@ -2,13 +2,13 @@
 
 namespace App\Filament\Forms;
 
+use App\Filament\ActionIcons;
 use App\Models\MediaFile;
 use App\Support\EditorialHtml;
 use Filament\Actions\Action;
 use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\RichEditor\EditorCommand;
 use Filament\Forms\Components\RichEditor\RichEditorTool;
-use Filament\Support\Icons\Heroicon;
 
 class EditorialField
 {
@@ -17,7 +17,7 @@ class EditorialField
         $field = RichEditor::make($name)
             ->fileAttachments(false)
             ->tools([
-                RichEditorTool::make('insertLibraryImage')->label('Chèn ảnh')->icon(Heroicon::OutlinedPhoto)->action(),
+                RichEditorTool::make('insertLibraryImage')->label('Chèn ảnh')->icon(ActionIcons::IMAGE)->action(),
             ])
             ->registerActions([
                 ImagePickerAction::make('insertLibraryImage', $mediaDirectory, function (MediaFile $file, Action $action, array $arguments): void {

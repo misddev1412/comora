@@ -1,11 +1,20 @@
-<div class="wrap" @if ($homePreview) data-home-block="{{ $section }}" @endif>
-<section class=hero @include('store.home-sections.attributes', ['root' => false])>
-@php($heroImage = $homeLayout->value($section, 'image', $storefront->option('hero_url')))
-<div class="photo{{ $heroImage ? ' custom-photo' : '' }}" @include('store.home-sections.data-attributes', ['field' => 'image', 'property' => 'hero-image', 'default' => $storefront->option('hero_url')])>
-    @if ($heroImage)
-        <img src="{{ $heroImage }}" alt="" fetchpriority="high">
+@php
+    $fullWidth = $storefront->heroIsFullWidth();
+    $heroFallback = asset('themes/forklift/fleet.jpg');
+    $savedImages = $storefront->heroImages();
+    $heroImages = $homeLayout->heroImages($section, $savedImages);
+    $hasCoverMedia = $fullWidth || filled($heroImages[0]['desktop']) || filled($heroImages[0]['mobile']);
+@endphp
+<div @class(['wrap' => ! $fullWidth, 'store-hero-edge' => $fullWidth]) @if ($homePreview) data-home-block="{{ $section }}" @endif>
+<section @class(['hero', 'store-hero-full' => $fullWidth]) @include('store.home-sections.attributes', ['root' => false])>
+@if ($homePreview || $hasCoverMedia)
+    @if ($homePreview && ! $fullWidth)
+        <div class="photo store-preview-theme-photo" aria-hidden="true"></div>
     @endif
-</div>
+    @include('store.home-sections.hero-images')
+@else
+    <div class="photo" aria-hidden="true"></div>
+@endif
 <div class=copy>
 <label><x-store.home-text :$homeLayout :$section field="label" :default="$storefront->option('name', 'MGA FORKLIFT')" :preview="$homePreview" /></label>
 <h1><x-store.home-text :$homeLayout :$section field="title" :default="$storefront->option('hero_title', 'Phụ tùng xe nâng')" :preview="$homePreview" /><br>
@@ -21,5 +30,6 @@
 <a href="{{ !$homePreview && $contactUrl === '#contact' ? ($homeLayout->anchor('contact', 'contact') ?? route('quote.show').'#yeu-cau') : $contactUrl }}" @include('store.home-sections.data-attributes', ['field' => 'contact-url', 'property' => 'href', 'default' => '#contact'])><x-store.home-text :$homeLayout :$section field="contact" default="Liên hệ tư vấn" :preview="$homePreview" /></a>
 </div>
 </div>
+@include('store.home-sections.hero-controls')
 </section>
 </div>

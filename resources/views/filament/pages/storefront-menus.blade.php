@@ -13,9 +13,9 @@
     <form wire:submit="save" wire:key="menus-{{ $theme }}" class="admin-form">
         {{ $this->form }}
         <div class="admin-form-actions">
-            <x-filament::button type="button" color="gray" outlined wire:click="resetMenus"
+            <x-filament::button :icon="\App\Filament\ActionIcons::RESET" type="button" color="gray" outlined wire:click="resetMenus"
                 wire:confirm="Khôi phục menu mặc định của giao diện này?">Khôi phục menu mặc định</x-filament::button>
-            <x-filament::button type="submit">Lưu menu</x-filament::button>
+            <x-filament::button :icon="\App\Filament\ActionIcons::SAVE" type="submit">Lưu menu</x-filament::button>
         </div>
     </form>
 </x-filament-panels::page>

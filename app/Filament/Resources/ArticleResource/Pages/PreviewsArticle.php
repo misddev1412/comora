@@ -2,12 +2,12 @@
 
 namespace App\Filament\Resources\ArticleResource\Pages;
 
+use App\Filament\ActionIcons;
 use App\Models\Article;
 use App\Storefront\Storefront;
 use App\Support\EditorialHtml;
 use Filament\Actions\Action;
 use Filament\Schemas\Components\Component;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\View\View;
 
 trait PreviewsArticle
@@ -21,7 +21,7 @@ trait PreviewsArticle
     {
         return [
             Action::make('previewArticle')
-                ->label('Xem trước')->icon(Heroicon::OutlinedEye)->color('gray')
+                ->label('Xem trước')->icon(ActionIcons::VIEW)->color('gray')
                 ->modalHeading('Xem trước bài viết')->modalWidth('7xl')
                 ->modalSubmitAction(false)->modalCancelActionLabel('Quay lại chỉnh sửa')
                 ->modalContent(fn (): View => view('filament.forms.article-preview', ['preview' => $this->renderArticlePreview()])),

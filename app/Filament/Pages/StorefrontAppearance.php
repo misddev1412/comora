@@ -6,9 +6,11 @@ use App\Filament\Forms\ImageField;
 use App\Models\StorefrontSetting;
 use App\Storefront\Storefront;
 use BackedEnum;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
@@ -52,7 +54,9 @@ class StorefrontAppearance extends Page
         $storefront = app(Storefront::class);
         $options = $storefront->optionsForTheme($theme);
         $this->form->fill([
-            ...Arr::only($options, ['name', 'logo_url', 'hero_title', 'hero_accent', 'hero_description', 'hero_url']),
+            ...Arr::only($options, ['name', 'logo_url', 'hero_title', 'hero_accent', 'hero_description', 'hero_url', 'hero_mobile_url', 'hero_mode', 'hero_full_width', 'hero_slides']),
+            'hero_mode' => $options['hero_mode'] ?? 'single',
+            'hero_full_width' => $options['hero_full_width'] ?? $theme === 'classic',
             'admin_theme' => $storefront->option('admin_theme', Storefront::FOLLOW_STOREFRONT),
             'product_placeholder' => $storefront->options['product_placeholders'][$theme] ?? ['mode' => 'theme'],
         ]);
@@ -105,14 +109,42 @@ class StorefrontAppearance extends Page
                                 TextInput::make('hero_title')->label('Tiêu đề ảnh bìa')->maxLength(100),
                                 TextInput::make('hero_accent')->label('Dòng nhấn trên ảnh bìa')->maxLength(100),
                                 Textarea::make('hero_description')->label('Mô tả ngắn trên ảnh bìa')->rows(3)->maxLength(250)->columnSpanFull(),
-                                ImageField::make('hero_url', 'storefront', fn (): string => asset($theme === 'forklift'
-                                    ? 'themes/forklift/fleet.jpg'
-                                    : 'catalog/workshop.webp'), preview: 'banner')->label('Ảnh bìa')->placeholder('https://…')
-                                    ->url()->regex('~^https://~i')->columnSpanFull(),
                             ])->columns(['lg' => 2]),
+                        Section::make('Hình ảnh hiển thị')
+                            ->description('Nếu đã chỉnh ảnh bìa trong trình chỉnh sửa trực tiếp, ảnh đó sẽ thay ảnh máy tính đầu tiên.')
+                            ->schema($this->heroImageFields($theme)),
                     ]),
                 ]),
         ])->statePath('data');
+    }
+
+    private function heroImageFields(string $theme): array
+    {
+        $isSlider = fn (Get $get): bool => $get('hero_mode') === 'slides';
+        $imageField = fn (string $name, string $label, bool $mobile = false) => ImageField::make(
+            $name, 'storefront', preview: $mobile ? 'photo' : 'banner',
+            pickerLabel: $mobile ? 'Chọn hoặc tải ảnh điện thoại' : 'Chọn hoặc tải ảnh máy tính',
+        )->label($label)->url()->regex('~^https://~i')
+            ->helperText($mobile
+                ? 'Đề xuất 1080 × 1350 px (4:5). Có thể để trống để dùng ảnh máy tính.'
+                : 'Đề xuất 1920 × 800 px (12:5). Đặt chủ thể gần giữa để tránh bị cắt trên màn hình hẹp.');
+
+        return [
+            Select::make('hero_mode')->label('Kiểu ảnh bìa')->options([
+                'single' => 'Một ảnh',
+                'slides' => 'Trình chiếu',
+            ])->in(['single', 'slides'])->default('single')->required()->live(),
+            Toggle::make('hero_full_width')->label('Hiển thị toàn chiều ngang')->inline(false)
+                ->default($theme === 'classic'),
+            $imageField('hero_url', 'Ảnh máy tính')->hidden($isSlider),
+            $imageField('hero_mobile_url', 'Ảnh điện thoại', mobile: true)->hidden($isSlider),
+            Repeater::make('hero_slides')->label('Ảnh trình chiếu')->visible($isSlider)
+                ->defaultItems(2)->minItems(2)->maxItems(6)->reorderableWithButtons()
+                ->addActionLabel('Thêm ảnh trình chiếu')->columns(['lg' => 2])->schema([
+                    $imageField('desktop', 'Ảnh máy tính')->required(),
+                    $imageField('mobile', 'Ảnh điện thoại', mobile: true),
+                ]),
+        ];
     }
 
     private function productPlaceholderFields(string $theme): array
@@ -155,7 +187,10 @@ class StorefrontAppearance extends Page
             StorefrontSetting::firstOrCreate(['id' => 1], ['theme' => Storefront::DEFAULT_THEME]);
             $settings = StorefrontSetting::lockForUpdate()->findOrFail(1);
             $options = $settings->options ?? [];
-            $options['themes'][$theme] = Arr::except($state, ['admin_theme', 'product_placeholder']);
+            $options['themes'][$theme] = array_replace(
+                $options['themes'][$theme] ?? [],
+                Arr::except($state, ['admin_theme', 'product_placeholder']),
+            );
             $options['product_placeholders'][$theme] = $state['product_placeholder'];
 
             if ($settings->theme === $theme && isset($state['admin_theme'])) {

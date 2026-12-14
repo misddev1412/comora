@@ -22,8 +22,8 @@
             </label>
             {{ $this->form }}
             <div class="admin-form-actions">
-                <x-filament::button type="submit" color="gray" outlined>Lưu bản nháp</x-filament::button>
-                <x-filament::button type="button" wire:click="applyTheme">Lưu và áp dụng</x-filament::button>
+                <x-filament::button :icon="\App\Filament\ActionIcons::SAVE" type="submit" color="gray" outlined>Lưu bản nháp</x-filament::button>
+                <x-filament::button :icon="\App\Filament\ActionIcons::SAVE" type="button" wire:click="applyTheme">Lưu và áp dụng</x-filament::button>
             </div>
         </form>
         <section

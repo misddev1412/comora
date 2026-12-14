@@ -2,11 +2,13 @@
 
 namespace App\Filament\Resources\ProductResource\Schemas;
 
+use App\Filament\ActionIcons;
 use App\Filament\Forms\EditorialField;
 use App\Filament\Forms\ProductCompatibilityField;
 use App\Filament\Forms\ProductMediaField;
 use App\Filament\Forms\ProductVariants;
 use App\Filament\Resources\ProductResource\Pages\CreateProduct;
+use Filament\Actions\Action;
 use Filament\Forms\Components\KeyValue;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -52,20 +54,23 @@ class ProductForm
                             Select::make('category_id')->label('Danh mục chính')->relationship('category', 'name')->searchable()->required(),
                             Select::make('brand_id')->label('Thương hiệu')->relationship('brand', 'name', fn (Builder $query) => $query->where('is_partner', false))->searchable(),
                         ]),
-                        Section::make('Hiển thị trên cửa hàng')->schema([
-                            Toggle::make('is_published')->label('Hiển thị trên website')
+                        Section::make('Hiển thị trên cửa hàng')->columns(['sm' => 2])->schema([
+                            Toggle::make('is_published')->label('Hiển thị trên website')->inline(false)
                                 ->helperText('Tắt để lưu sản phẩm dưới dạng bản nháp.'),
-                            Toggle::make('is_featured')->label('Nổi bật ở trang chủ'),
+                            Toggle::make('is_featured')->label('Nổi bật ở trang chủ')->inline(false),
                         ]),
                     ]),
                     Tab::make('Giá và biến thể')->icon(Heroicon::OutlinedTag)->schema([
-                        Section::make('Giá và tồn kho')->columns(['sm' => 3])->schema([
+                        Section::make('Biến thể')->schema(ProductVariants::fields()),
+                        Section::make('Giá và tồn kho sản phẩm đơn')
+                            ->description(fn (Get $get): ?string => $get('variants_enabled') ? 'Đang sử dụng giá và tồn kho của từng biến thể.' : null)
+                            ->disabled(fn (Get $get): bool => (bool) $get('variants_enabled'))
+                            ->columns(['sm' => 3])->schema([
                             TextInput::make('price_vnd')->label('Giá (VND)')->integer()->minValue(0)->maxValue(999999999999)
                                 ->helperText('Để trống để hiển thị “Liên hệ báo giá”.'),
                             TextInput::make('compare_at_price_vnd')->label('Giá niêm yết (VND)')->integer()->minValue(0)->maxValue(999999999999),
                             TextInput::make('stock_quantity')->label('Tồn kho')->integer()->minValue(0)->maxValue(2147483647),
                         ]),
-                        Section::make('Biến thể')->schema(ProductVariants::fields()),
                     ]),
                     Tab::make('Hình ảnh và video')->icon(Heroicon::OutlinedPhoto)->schema([
                         Section::make('Hình ảnh và video')->schema(ProductMediaField::fields()),
@@ -74,7 +79,24 @@ class ProductForm
                         Section::make('Nội dung sản phẩm')->schema([
                             Textarea::make('summary')->label('Tóm tắt sản phẩm')->rows(3)->maxLength(500),
                             EditorialField::make('description_html', mediaDirectory: 'products')->label('Nội dung chi tiết'),
-                            KeyValue::make('specifications')->label('Thông số kỹ thuật')->keyLabel('Thông số')->valueLabel('Giá trị'),
+                        ]),
+                        Section::make('Thông số kỹ thuật')->schema([
+                            KeyValue::make('specifications')
+                                ->label('Thông số kỹ thuật')->hiddenLabel()
+                                ->keyLabel('Thông số')->keyPlaceholder('VD: Chất liệu')
+                                ->valueLabel('Giá trị')->valuePlaceholder('VD: Thép')
+                                ->addActionLabel('Thêm dòng')
+                                ->addAction(fn (Action $action): Action => $action->button()->outlined()->icon(ActionIcons::ADD))
+                                ->deleteActionLabel('Xóa dòng')
+                                ->extraAlpineAttributes([
+                                    'x-on:click' => <<<'JS'
+                                        if ($event.target.closest('.fi-fo-key-value-add-action-ctn button')) {
+                                            $nextTick(() => $el.querySelector('tbody tr:last-child input')?.focus())
+                                        }
+                                        JS,
+                                    'x-on:focusout' => 'if ($event.target.matches("input")) updateState()',
+                                ])
+                                ->extraAttributes(['class' => 'product-specifications']),
                         ]),
                         Section::make('Thông tin tìm kiếm (SEO)')->schema([
                             TextInput::make('seo_title')->label('Tiêu đề SEO')->maxLength(255),

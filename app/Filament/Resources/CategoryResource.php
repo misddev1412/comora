@@ -10,7 +10,9 @@ use App\Models\Category;
 use BackedEnum;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
@@ -39,6 +41,30 @@ class CategoryResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
+            ...static::identityFields(),
+            Select::make('parent_id')->label('Danh mục cha')
+                ->relationship('parent', 'name', fn (Builder $query, ?Category $record) => $query
+                    ->whereNull('parent_id')->when($record, fn (Builder $query) => $query->whereKeyNot($record->id)))
+                ->rule(fn (?Category $record) => Rule::exists('categories', 'id')->whereNull('parent_id')->whereNot('id', $record?->id ?? 0))
+                ->disabled(fn (?Category $record): bool => $record?->children()->exists() ?? false),
+            EditorialField::make('description', supportsPlainText: true, mediaDirectory: 'storefront')->label('Giới thiệu danh mục'),
+            static::placementSection(),
+        ]);
+    }
+
+    public static function placementSection(): Section
+    {
+        return Section::make('Hiển thị trên cửa hàng')->columns(['sm' => 2])->schema([
+            Toggle::make('show_on_home')->label('Nhóm sản phẩm trên trang chủ')->inline(false)->default(false)
+                ->helperText('Lấy tối đa 4 sản phẩm đã xuất bản từ danh mục này và các danh mục con.'),
+            Toggle::make('show_in_sidebar')->label('Danh mục ở sidebar')->inline(false)->default(true)
+                ->helperText('Sidebar tự động hiện cả danh mục chưa có sản phẩm. Tắt danh mục cha sẽ ẩn cả nhánh.'),
+        ]);
+    }
+
+    public static function identityFields(): array
+    {
+        return [
             TextInput::make('name')->label('Tên danh mục')->required()->maxLength(255)->columnSpanFull()
                 ->live(onBlur: true, condition: fn (string $operation): bool => $operation === 'create')
                 ->afterStateUpdated(function (Component $livewire, Get $get, Set $set, ?string $state): void {
@@ -47,17 +73,11 @@ class CategoryResource extends Resource
                     }
                 }),
             TextInput::make('slug')->label('Đường dẫn')->required()->maxLength(255)
-                ->regex('/^[a-z0-9]+(?:-[a-z0-9]+)*$/')->unique(ignoreRecord: true)
+                ->regex('/^[a-z0-9]+(?:-[a-z0-9]+)*$/')->unique(Category::class, ignoreRecord: true)
                 ->helperText(fn (string $operation): string => $operation === 'create'
                     ? 'Tự tạo từ tên danh mục. Bạn có thể chỉnh lại trước khi lưu.'
                     : 'Đường dẫn giữ nguyên khi bạn đổi tên danh mục.'),
-            Select::make('parent_id')->label('Danh mục cha')
-                ->relationship('parent', 'name', fn (Builder $query, ?Category $record) => $query
-                    ->whereNull('parent_id')->when($record, fn (Builder $query) => $query->whereKeyNot($record->id)))
-                ->rule(fn (?Category $record) => Rule::exists('categories', 'id')->whereNull('parent_id')->whereNot('id', $record?->id ?? 0))
-                ->disabled(fn (?Category $record): bool => $record?->children()->exists() ?? false),
-            EditorialField::make('description', supportsPlainText: true, mediaDirectory: 'storefront')->label('Giới thiệu danh mục'),
-        ]);
+        ];
     }
 
     public static function getPages(): array

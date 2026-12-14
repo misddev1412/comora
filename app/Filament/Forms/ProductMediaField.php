@@ -2,6 +2,7 @@
 
 namespace App\Filament\Forms;
 
+use App\Filament\ActionIcons;
 use App\Media\MediaStorage;
 use App\Models\MediaFile;
 use Closure;
@@ -18,7 +19,6 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -48,7 +48,7 @@ class ProductMediaField
                                 $action->getSchemaComponent()->makeSetUtility()('image_path', $file->publicUrl());
                             })->label('Chọn ảnh')->color('gray'),
                             static::linkAction(cover: true),
-                            Action::make('resetCover')->label('Dùng ảnh mặc định')->link()->color('gray')
+                            Action::make('resetCover')->label('Dùng ảnh mặc định')->icon(ActionIcons::RESET)->button()->color('gray')
                                 ->visible(fn (Get $get): bool => filled($get('image_path')))
                                 ->action(fn (Set $set) => $set('image_path', null)),
                         ])->extraAttributes(['class' => 'product-media-cover-actions'])),
@@ -80,7 +80,7 @@ class ProductMediaField
     {
         $label = $item ? 'Sửa đường dẫn' : ($cover ? 'Nhập URL' : 'Thêm bằng URL');
         $action = Action::make($item ? 'editMediaUrl' : ($cover ? 'setCoverUrl' : 'addMediaUrl'))
-            ->label($label)->icon($item ? Heroicon::OutlinedPencilSquare : Heroicon::OutlinedLink)->color('gray')
+            ->label($label)->icon($item ? ActionIcons::QUICK_EDIT : ActionIcons::LINK)->color('gray')
             ->modalHeading($cover ? 'Đường dẫn ảnh đại diện' : $label)->modalWidth('md')
             ->modalSubmitActionLabel($cover || $item ? 'Áp dụng' : 'Thêm vào sản phẩm')
             ->schema([
@@ -127,7 +127,7 @@ class ProductMediaField
             ->label(fn (array $arguments, Repeater $component, Get $get): string => $imageUrl($arguments, $component) === $get('image_path')
                 ? 'Ảnh đại diện'
                 : 'Đặt làm ảnh đại diện')
-            ->icon(Heroicon::OutlinedPhoto)
+            ->icon(ActionIcons::IMAGE)
             ->iconButton()->color('gray')
             ->extraAttributes(['class' => 'product-media-set-cover'])
             ->visible(fn (array $arguments, Repeater $component): bool => $imageUrl($arguments, $component) !== null)
@@ -142,7 +142,7 @@ class ProductMediaField
     private static function libraryAction(): Action
     {
         return Action::make('attachMedia')
-            ->label('Chọn từ thư viện')->icon(Heroicon::OutlinedPhoto)->color('gray')
+            ->label('Chọn từ thư viện')->icon(ActionIcons::IMAGE)->color('gray')
             ->visible(fn (): bool => filled(config('filesystems.disks.s3.url')))
             ->authorize(fn (): bool => Gate::forUser(Filament::auth()->user())->allows('viewAny', MediaFile::class))
             ->modalHeading('Chọn ảnh và video từ thư viện')
@@ -177,7 +177,7 @@ class ProductMediaField
     private static function uploadAction(): Action
     {
         return Action::make('uploadMedia')
-            ->label('Tải tệp lên')->icon(Heroicon::OutlinedArrowUpTray)
+            ->label('Tải tệp lên')->icon(ActionIcons::UPLOAD)
             ->visible(fn (): bool => MediaStorage::enabled())
             ->authorize(fn (): bool => Gate::forUser(Filament::auth()->user())->allows('create', MediaFile::class))
             ->modalSubmitActionLabel('Tải lên và thêm')

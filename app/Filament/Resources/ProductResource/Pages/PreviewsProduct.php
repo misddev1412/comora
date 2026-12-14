@@ -2,9 +2,9 @@
 
 namespace App\Filament\Resources\ProductResource\Pages;
 
+use App\Filament\ActionIcons;
 use App\Filament\Resources\ProductResource;
 use Filament\Actions\Action;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\View\View;
 
 trait PreviewsProduct
@@ -14,7 +14,7 @@ trait PreviewsProduct
         return [
             Action::make('previewProduct')
                 ->label('Xem trước')
-                ->icon(Heroicon::OutlinedEye)
+                ->icon(ActionIcons::VIEW)
                 ->color('gray')
                 ->authorize(fn (): bool => $this instanceof EditProduct
                     ? ProductResource::canEdit($this->getRecord())

@@ -11,6 +11,7 @@ use App\Models\StorefrontMenu;
 use App\Models\StorefrontSetting;
 use App\Models\User;
 use App\Storefront\Storefront;
+use Database\Seeders\RestoreDemoCategoriesSeeder;
 use Filament\Panel;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 
@@ -45,6 +46,64 @@ it('renders the storefront, product metadata and public links from the database'
     $this->product->update(['is_published' => false]);
     $this->get('/san-pham/loc-gio-sa-1026')->assertNotFound();
     expect($this->get('/sitemap.xml')->streamedContent())->not->toContain('/san-pham/loc-gio-sa-1026');
+});
+
+it('builds home product groups and the sidebar tree from independent category settings', function () {
+    $this->category->update(['show_on_home' => true, 'show_in_sidebar' => false]);
+    $child = Category::create([
+        'name' => 'Lõi lọc', 'slug' => 'loi-loc', 'parent_id' => $this->category->id,
+    ]);
+    $featured = Product::create([
+        'category_id' => $child->id, 'name' => 'Lõi lọc nổi bật', 'slug' => 'loi-loc-noi-bat',
+        'is_published' => true, 'is_featured' => true,
+    ]);
+    Product::create(['category_id' => $child->id, 'name' => 'Lõi lọc bản nháp', 'slug' => 'loi-loc-nhap']);
+    $sidebarOnly = Category::create(['name' => 'Thủy lực phụ', 'slug' => 'thuy-luc-phu']);
+    Product::create([
+        'category_id' => $sidebarOnly->id, 'name' => 'Bơm phụ', 'slug' => 'bom-phu', 'is_published' => true,
+    ]);
+
+    foreach (['forklift', 'classic'] as $theme) {
+        StorefrontSetting::updateOrCreate(['id' => 1], ['theme' => $theme]);
+        $this->app->forgetScopedInstances();
+        $this->get('/')->assertOk()
+            ->assertSee('data-category-group="loc-gio"', false)
+            ->assertDontSee('data-category-group="thuy-luc-phu"', false)
+            ->assertDontSee('Lõi lọc bản nháp')
+            ->assertViewHas('homeCategoryGroups', fn ($groups) => $groups->first()['products']->modelKeys()
+                === [$featured->id, $this->product->id])
+            ->assertViewHas('categories', fn ($categories) => $categories->modelKeys() === [$sidebarOnly->id]);
+    }
+
+    $this->category->update(['show_in_sidebar' => true]);
+    $child->update(['show_in_sidebar' => false]);
+    $this->get('/phu-tung')->assertOk()->assertViewHas('categories', fn ($categories) => $categories
+        ->firstWhere('id', $this->category->id)->children->isEmpty());
+    $this->get('/danh-muc/loi-loc')->assertOk()->assertSee('Lõi lọc nổi bật');
+});
+
+it('restores the demo category tree and sidebar without replacing existing records', function () {
+    $engine = Category::create(['name' => 'Động cơ đang bán', 'slug' => 'dong-co']);
+    $this->product->update(['category_id' => $engine->id]);
+    StorefrontMenu::create(['theme' => 'forklift', 'items' => [
+        'footer' => [['label' => 'Liên hệ', 'url' => '/lien-he']],
+    ]]);
+
+    $this->seed(RestoreDemoCategoriesSeeder::class);
+    $this->seed(RestoreDemoCategoriesSeeder::class);
+    $menu = StorefrontMenu::findOrFail('forklift');
+    $this->assertSame('/lien-he', $menu->items['footer'][0]['url']);
+    $directory = $menu->items['header'][0]['children'];
+    $this->assertSame($engine->id, $directory[0]['target_id']);
+    $this->assertSame('Động cơ đang bán', $engine->fresh()->name);
+    $this->assertSame($engine->id, $this->product->fresh()->category_id);
+    $this->assertCount(18, $directory);
+    $this->assertCount(21, $directory[0]['children']);
+
+    $child = Category::whereSlug('bo-dau-xy-lanh')->sole();
+    $this->assertSame($engine->id, $child->parent_id);
+    $this->get('/')->assertOk()->assertSeeInOrder(['Động cơ đang bán', 'Bộ đầu xy-lanh', 'Mâm bánh xe', 'Xe nâng pallet điện']);
+    $this->get('/danh-muc/bo-dau-xy-lanh')->assertOk();
 });
 
 it('renders an ordered product gallery with legacy images and playable video', function () {
@@ -209,7 +268,7 @@ it('finds products by category and uses the MGA catalog component in search', fu
         ->assertOk()
         ->assertSee('Kết quả tìm kiếm')
         ->assertSee('class="part-link"', false)
-        ->assertSee('id="sidebar"', false)
+        ->assertSee('data-directory', false)
         ->assertSee($this->product->name);
 });
 

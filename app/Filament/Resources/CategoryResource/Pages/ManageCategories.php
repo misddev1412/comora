@@ -2,8 +2,12 @@
 
 namespace App\Filament\Resources\CategoryResource\Pages;
 
+use App\Filament\ActionIcons;
+use App\Filament\Pages\ManageStorefrontMenus;
 use App\Filament\Resources\CategoryResource;
 use App\Models\Category;
+use App\Storefront\Storefront;
+use App\Storefront\StorefrontMenus;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\Select;
@@ -11,10 +15,10 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Page;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Components\Attributes\Exposed;
-use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use Livewire\WithPagination;
 
 class ManageCategories extends Page
@@ -31,33 +35,72 @@ class ManageCategories extends Page
 
     public int $perPage = 15;
 
+    #[Locked]
+    public array $expandedCategories = [];
+
     public function updatedSearch(): void
     {
+        $this->expandedCategories = [];
         $this->resetPage();
     }
 
     public function updatedPerPage(): void
     {
+        $this->expandedCategories = [];
         $this->resetPage();
     }
 
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()->label('Thêm danh mục')];
+        return [
+            Action::make('manageSidebar')->label('Menu danh mục phụ tùng')->icon(ActionIcons::OPEN)
+                ->color('gray')->outlined()
+                ->visible(fn (): bool => app(Storefront::class)->theme === 'forklift' && ManageStorefrontMenus::canAccess())
+                ->url(fn (): string => ManageStorefrontMenus::getUrl().'#category-sidebar'),
+            CreateAction::make()->label('Thêm danh mục'),
+        ];
     }
 
     protected function getViewData(): array
     {
         $search = trim($this->search);
         $term = '%'.addcslashes(mb_substr($search, 0, 120), '\\%_').'%';
-        $roots = Category::query()->whereNull('parent_id')->withCount('products')
-            ->with(['children' => fn ($query) => $query->inTreeOrder()->withCount('products')])
+        $roots = Category::query()->whereNull('parent_id')->withCount(['products', 'children'])
             ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
                 ->whereLike('name', $term)
                 ->orWhereHas('children', fn (Builder $query) => $query->whereLike('name', $term))))
             ->inTreeOrder()->paginate($this->pageSize());
 
-        return ['roots' => $roots, 'reorderEnabled' => $search === ''];
+        $expandedRoots = $roots->getCollection()
+            ->filter(fn (Category $category): bool => isset($this->expandedCategories[$category->id]) && $category->children_count > 0);
+
+        if ($expandedRoots->isNotEmpty()) {
+            $expandedRoots->load(['children' => fn ($query) => $query->inTreeOrder()->withCount('products')]);
+        }
+
+        $theme = app(Storefront::class)->theme;
+
+        return [
+            'roots' => $roots,
+            'reorderEnabled' => $search === '',
+            'usesCustomSidebar' => $theme === 'forklift' && array_key_exists('sidebar', StorefrontMenus::forTheme($theme)),
+        ];
+    }
+
+    #[Exposed]
+    public function toggleCategory(int $id): void
+    {
+        abort_unless(CategoryResource::canAccess(), 403);
+
+        if (isset($this->expandedCategories[$id])) {
+            unset($this->expandedCategories[$id]);
+
+            return;
+        }
+
+        if (Category::query()->whereKey($id)->whereNull('parent_id')->has('children')->exists()) {
+            $this->expandedCategories[$id] = true;
+        }
     }
 
     private function pageSize(): int
@@ -65,10 +108,26 @@ class ManageCategories extends Page
         return in_array($this->perPage, [10, 15, 25, 50], true) ? $this->perPage : 15;
     }
 
+    public function quickEditCategoryAction(): Action
+    {
+        return Action::make('quickEditCategory')
+            ->label('Sửa nhanh')->icon(ActionIcons::QUICK_EDIT)
+            ->modalHeading('Sửa nhanh danh mục')
+            ->modalWidth('lg')
+            ->record(fn (array $arguments): ?Category => isset($arguments['id']) ? Category::find((int) $arguments['id']) : null)
+            ->authorize(fn (?Category $record): bool => $record !== null && CategoryResource::canEdit($record))
+            ->fillForm(fn (Category $record): array => $record->only(['name', 'slug', 'show_on_home', 'show_in_sidebar']))
+            ->schema([...CategoryResource::identityFields(), CategoryResource::placementSection()])
+            ->action(function (array $data, Category $record): void {
+                $record->update($data);
+                Notification::make()->title('Đã lưu danh mục')->success()->send();
+            });
+    }
+
     public function moveCategoryToAction(): Action
     {
         return Action::make('moveCategoryTo')
-            ->label('Di chuyển')->icon(Heroicon::OutlinedArrowsUpDown)->iconButton()->color('gray')
+            ->label('Di chuyển')->icon(ActionIcons::MOVE)->iconButton()->color('gray')
             ->modalHeading('Di chuyển danh mục')->modalSubmitActionLabel('Di chuyển')
             ->authorize(fn (array $arguments): bool => ($category = Category::find($arguments['id'] ?? null))
                 && CategoryResource::canEdit($category))

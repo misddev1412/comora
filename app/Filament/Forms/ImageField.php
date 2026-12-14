@@ -15,6 +15,7 @@ class ImageField
         string $directory,
         ?Closure $fallback = null,
         string $preview = 'photo',
+        ?string $pickerLabel = null,
     ): TextInput {
         $field = TextInput::make($name)->maxLength(2048)->live(debounce: 500);
         $previewContent = function (TextInput $component, Get $get) use ($fallback, $preview) {
@@ -40,6 +41,11 @@ class ImageField
             $component = $action->getSchemaComponent();
             $component->makeSetUtility()($component, $file->publicUrl(), shouldCallUpdatedHooks: true);
         });
+
+        if ($pickerLabel !== null) {
+            return $field->aboveContent($previewContent)
+                ->belowContent($picker->label($pickerLabel)->button()->color('gray'));
+        }
 
         return $field->suffixAction($picker)->belowContent($previewContent);
     }

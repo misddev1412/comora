@@ -4,6 +4,8 @@ namespace App\Filament\Resources;
 
 use App\Filament\Forms\EditorialField;
 use App\Filament\Forms\ImageField;
+use App\Filament\Resources\BrandResource\Pages\CreateBrand;
+use App\Filament\Resources\BrandResource\Pages\EditBrand;
 use App\Filament\Resources\BrandResource\Pages\ManageBrands;
 use App\Models\Brand;
 use BackedEnum;
@@ -11,6 +13,8 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -36,12 +40,22 @@ class BrandResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            TextInput::make('name')->label('Tên thương hiệu')->required()->maxLength(255)->unique(ignoreRecord: true)->columnSpanFull(),
-            Toggle::make('is_partner')->label('Đối tác'),
-            TextInput::make('website')->label('Website')->url()->maxLength(2048),
-            ImageField::make('logo_url', 'brands', preview: 'logo')->label('Đường dẫn logo')
-                ->regex('~^(?:https://[^\s]+|/themes/forklift/a[0-9]+\.webp)$~i')->columnSpanFull(),
-            EditorialField::make('description', supportsPlainText: true, mediaDirectory: 'brands')->label('Giới thiệu thương hiệu'),
+            Tabs::make('Biên tập thương hiệu')->columnSpanFull()->tabs([
+                Tab::make('Thông tin chung')->icon(Heroicon::OutlinedTag)->columns(['sm' => 2])->schema([
+                    TextInput::make('name')->label('Tên thương hiệu')->required()->maxLength(255)->unique(ignoreRecord: true)->columnSpanFull(),
+                    TextInput::make('website')->label('Website')->url()->maxLength(2048),
+                    Toggle::make('is_partner')->label('Đối tác')->inline(false)
+                        ->helperText('Bật cho đối tác, tắt cho nhà sản xuất.'),
+                ]),
+                Tab::make('Logo')->icon(Heroicon::OutlinedPhoto)->schema([
+                    ImageField::make('logo_url', 'brands', preview: 'logo', pickerLabel: 'Chọn hoặc tải logo')
+                        ->label('Logo thương hiệu')->placeholder('Hoặc dán URL logo')
+                        ->regex('~^(?:https://[^\s]+|/themes/forklift/a[0-9]+\.webp)$~i'),
+                ]),
+                Tab::make('Giới thiệu')->icon(Heroicon::OutlinedDocumentText)->schema([
+                    EditorialField::make('description', supportsPlainText: true, mediaDirectory: 'brands')->label('Giới thiệu thương hiệu'),
+                ]),
+            ]),
         ]);
     }
 
@@ -51,11 +65,15 @@ class BrandResource extends Resource
             TextColumn::make('name')->label('Tên')->searchable()->sortable(),
             TextColumn::make('is_partner')->label('Loại')->badge()
                 ->formatStateUsing(fn (bool $state) => $state ? 'Đối tác' : 'Nhà sản xuất'),
-        ])->recordActions([EditAction::make()]);
+        ])->recordActions([EditAction::make()->label('Chỉnh sửa')]);
     }
 
     public static function getPages(): array
     {
-        return ['index' => ManageBrands::route('/')];
+        return [
+            'index' => ManageBrands::route('/'),
+            'create' => CreateBrand::route('/create'),
+            'edit' => EditBrand::route('/{record}/edit'),
+        ];
     }
 }
