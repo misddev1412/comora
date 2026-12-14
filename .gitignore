@@ -29,3 +29,13 @@ Homestead.json
 .env.production
 .phpactor.json
 auth.json
+
+# Local environment overrides
+.env.*
+!.env.example
+!.env.testing.example
+
+# Published Filament assets
+/public/css/filament/
+/public/fonts/filament/
+/public/js/filament/

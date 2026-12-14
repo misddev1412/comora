@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="vi">
+<head>
+    @include('store.metadata')
+    <link rel="stylesheet" href="{{ asset('catalog/product-image.css') }}">
+    <link rel="stylesheet" href="{{ asset('catalog/store.css') }}">
+    @if (($productPreview ?? false) || request()->routeIs('products.*', 'categories.*', 'quote.*', 'articles.*'))
+        <link rel="stylesheet" href="{{ asset('catalog/subpages.css') }}">
+    @endif
+    @if (($productPreview ?? false) || request()->routeIs('products.show', 'categories.show', 'articles.*'))
+        <link rel="stylesheet" href="{{ asset('catalog/editorial.css') }}">
+    @endif
+    @stack('store-styles')
+</head>
+<body data-theme="classic">
+@if ($themePreview ?? false)
+    @include('store.theme-preview-bar')
+@endif
+<a class="skip" href="#main">Đi đến nội dung</a>
+<div class="utility"><div class="wrap">
+    <span>Phụ tùng &amp; dịch vụ xe nâng</span>
+    <a href="tel:+84938302308">Tư vấn kỹ thuật <strong>0938 302 308</strong></a>
+</div></div>
+<header class="header">
+    <div class="wrap head">
+        <a class="wordmark" href="{{ route('home') }}" aria-label="{{ $storeName }} · Trang chủ">
+            @if ($storeLogo)<img src="{{ $storeLogo }}" alt="{{ $storeName }}" style="max-width:160px;max-height:50px">
+            @elseif ($storeName === 'MGA Forklift')<strong>MGA</strong><span>FORKLIFT</span>
+            @else<strong>{{ $storeName }}</strong>
+            @endif
+        </a>
+        <form class="search" action="{{ route('products.index') }}" method="get" role="search">
+            <input name="q" type="search" maxlength="100" value="{{ $term ?? '' }}" aria-label="Tìm mã phụ tùng hoặc model" placeholder="Tìm phụ tùng, mã hoặc model xe…">
+            <button type="submit">Tìm kiếm</button>
+        </form>
+        <a class="cart-link" href="{{ route('quote.show') }}">Giỏ báo giá <span>{{ array_sum(session('quote.cart', [])) }}</span></a>
+    </div>
+    <nav class="navigation" aria-label="Điều hướng chính">
+        <div class="wrap nav-links">
+            <a class="catalog-link" href="{{ route('products.index') }}" @if(request()->routeIs('products.index', 'categories.show')) aria-current="page" @endif>☰ &nbsp; Danh mục phụ tùng</a>
+            @foreach ($storeMenus['header'] as $item)
+                <a href="{{ $item['url'] }}" @if ($item['url'] === '/' && request()->routeIs('home')) aria-current="page" @endif>{{ $item['label'] }}</a>
+            @endforeach
+        </div>
+    </nav>
+</header>
+<main id="main">
+    @yield('content')
+</main>
+<footer class="footer">
+    <div class="wrap footer-inner">
+        <a class="wordmark" href="{{ route('home') }}">@if ($storeLogo)<img src="{{ $storeLogo }}" alt="{{ $storeName }}" style="max-width:160px;max-height:50px">
+            @elseif ($storeName === 'MGA Forklift')<strong>MGA</strong><span>FORKLIFT</span>
+            @else<strong>{{ $storeName }}</strong>
+            @endif</a>
+        <div><strong>Hỗ trợ tìm đúng phụ tùng</strong><a href="tel:+84938302308">0938 302 308</a></div>
+        @foreach ($storeMenus['footer'] as $item)
+            <a href="{{ $item['url'] }}">{{ $item['label'] }} <span aria-hidden="true">↗</span></a>
+        @endforeach
+    </div>
+</footer>
+@stack('store-scripts')
+</body>
+</html>

@@ -1,0 +1,86 @@
+name: comora
+
+x-laravel-environment: &laravel-environment
+  APP_ENV: local
+  APP_KEY: "${COMORA_APP_KEY:?Set COMORA_APP_KEY in .env.docker}"
+  DB_CONNECTION: pgsql
+  DB_HOST: postgres
+  DB_DATABASE: comora
+  DB_USERNAME: postgres
+  DB_PASSWORD: "${COMORA_DB_PASSWORD:?Set COMORA_DB_PASSWORD in .env.docker}"
+  CACHE_STORE: redis
+  REDIS_HOST: redis
+
+x-app-image: &app-image
+  image: comora-app:local
+  build:
+    context: .
+    target: app
+
+services:
+  app:
+    <<: *app-image
+    environment:
+      <<: *laravel-environment
+      APP_URL: "${COMORA_APP_URL:-http://127.0.0.1:18473}"
+    ports:
+      - "127.0.0.1:18473:18473"
+    depends_on: &web-dependencies
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  admin:
+    image: comora-admin:local
+    build:
+      context: .
+      target: admin
+    environment:
+      <<: *laravel-environment
+      APP_URL: "${COMORA_ADMIN_URL:-http://127.0.0.1:18474}"
+      STOREFRONT_URL: "${COMORA_APP_URL:-http://127.0.0.1:18473}"
+      S3_ENDPOINT: "${S3_ENDPOINT:-}"
+      S3_REGION: "${S3_REGION:-us-east-1}"
+      S3_BUCKET: "${S3_BUCKET:-}"
+      S3_ACCESS_KEY_ID: "${S3_ACCESS_KEY_ID:-}"
+      S3_SECRET_ACCESS_KEY: "${S3_SECRET_ACCESS_KEY:-}"
+      S3_PUBLIC_URL: "${S3_PUBLIC_URL:-}"
+      S3_USE_PATH_STYLE_ENDPOINT: "${S3_USE_PATH_STYLE_ENDPOINT:-true}"
+    ports:
+      - "127.0.0.1:18474:18474"
+    depends_on: *web-dependencies
+
+  migrate:
+    <<: *app-image
+    environment: *laravel-environment
+    command: ["php", "artisan", "migrate", "--no-interaction"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: comora
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "${COMORA_DB_PASSWORD:?Set COMORA_DB_PASSWORD in .env.docker}"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "comora"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - postgres-data:/var/lib/postgresql
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  postgres-data:

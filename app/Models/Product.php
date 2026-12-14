@@ -1,0 +1,96 @@
+<?php
+
+namespace App\Models;
+
+use App\Media\MediaStorage;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Product extends Model
+{
+    protected $fillable = [
+        'category_id', 'brand_id', 'name', 'slug', 'sku', 'description', 'specifications',
+        'image_path', 'price_vnd', 'is_published', 'is_featured', 'legacy_id', 'description_html',
+        'summary', 'gallery', 'stock_quantity', 'compare_at_price_vnd', 'seo_title', 'seo_description',
+        'variants_enabled', 'created_at', 'updated_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'specifications' => 'array',
+            'gallery' => 'array',
+            'stock_quantity' => 'integer',
+            'compare_at_price_vnd' => 'integer',
+            'price_vnd' => 'integer',
+            'is_published' => 'boolean',
+            'is_featured' => 'boolean',
+            'variants_enabled' => 'boolean',
+        ];
+    }
+
+    public function scopePublished(Builder $query): Builder
+    {
+        return $query->where('is_published', true);
+    }
+
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
+    }
+
+    public function brand(): BelongsTo
+    {
+        return $this->belongsTo(Brand::class);
+    }
+
+    public function forkliftModels(): BelongsToMany
+    {
+        return $this->belongsToMany(ForkliftModel::class);
+    }
+
+    public function variants(): HasMany
+    {
+        return $this->hasMany(ProductVariant::class);
+    }
+
+    public function imageUrl(): ?string
+    {
+        if (blank($this->image_path)) {
+            return null;
+        }
+
+        return str_starts_with($this->image_path, 'https://')
+            ? $this->image_path
+            : asset(ltrim($this->image_path, '/'));
+    }
+
+    public function galleryUrls(): array
+    {
+        return collect($this->gallery ?? [])->filter(fn (string $path) => parse_url($path, PHP_URL_HOST) !== 'cdn.captreonuisam.com')
+            ->map(fn (string $path) => asset($path))
+            ->reject(fn (string $url) => $url === $this->imageUrl())
+            ->values()->all();
+    }
+
+    public function galleryMedia(): array
+    {
+        return array_map(fn (string $url): array => [
+            'url' => $url,
+            'is_video' => MediaStorage::isVideoUrl($url),
+        ], $this->galleryUrls());
+    }
+
+    public function priceLabel(): string
+    {
+        return static::formatPrice($this->price_vnd);
+    }
+
+    public static function formatPrice(?int $price): string
+    {
+        return $price === null ? 'Liên hệ báo giá' : number_format($price, 0, ',', '.').' ₫';
+    }
+}

@@ -1,0 +1,130 @@
+[data-home-block] {
+    outline: 1px dashed transparent;
+    outline-offset: -1px;
+}
+
+[data-home-block]:hover {
+    outline-color: #467bdf;
+}
+
+[data-home-block][data-selected] {
+    outline: 2px solid #174ec7;
+    outline-offset: -2px;
+}
+
+[data-home-text] {
+    cursor: text;
+    outline: 1px dashed transparent;
+    outline-offset: 3px;
+}
+
+[data-home-text]:hover, [data-home-text]:focus, [data-home-text][data-selected] {
+    outline-color: #2392ee;
+}
+
+[data-home-record] { cursor: pointer; }
+[data-home-record]:hover { outline: 2px dashed #2392ee; outline-offset: 2px; }
+
+[data-preview-item] { cursor: pointer; }
+[data-preview-item]:hover { outline: 2px dashed #2392ee; outline-offset: -2px; }
+
+[data-home-block][hidden] {
+    display: none !important;
+}
+
+[data-home-block] {
+    position: relative;
+    min-block-size: 42px;
+}
+
+.preview-section-toolbar {
+    position: absolute;
+    z-index: 2;
+    inset-block-start: 8px;
+    inset-inline-end: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 3px;
+    max-inline-size: calc(100% - 20px);
+    pointer-events: none;
+}
+
+.preview-section-toolbar button {
+    display: grid;
+    place-items: center;
+    min-height: 32px;
+    padding: 0 6px;
+    border: 1px solid #b0c5ef;
+    border-radius: 6px;
+    background: #fff;
+    color: #174ec7;
+    font: 600 12px/1 system-ui, sans-serif;
+    white-space: nowrap;
+    cursor: pointer;
+    opacity: 0;
+}
+
+.preview-section-toolbar button[data-preview-section-action="remove"] {
+    color: #a21d25;
+}
+
+.preview-section-toolbar button:hover:not(:disabled) {
+    background: #eaf1ff;
+}
+
+.preview-section-toolbar button:disabled {
+    color: #626d7e;
+    cursor: default;
+}
+
+.preview-section-toolbar .preview-section-handle {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    padding: 0;
+    font: 20px/1 system-ui, sans-serif;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+[data-home-block]:hover > .preview-section-toolbar button,
+[data-home-block][data-selected] > .preview-section-toolbar button,
+.preview-section-toolbar:focus-within button {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.preview-section-toolbar button:focus-visible {
+    outline: 2px solid #174ec7;
+    outline-offset: 2px;
+}
+
+[data-preview-dragging] {
+    opacity: .55;
+}
+
+[data-preview-dragging] .preview-section-handle {
+    cursor: grabbing;
+}
+
+.preview-drop-marker {
+    position: fixed;
+    z-index: 30;
+    height: 3px;
+    border-radius: 2px;
+    background: #174ec7;
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+
+@media (any-hover: none) {
+    .preview-section-toolbar .preview-section-handle {
+        opacity: 1;
+        width: 40px;
+        pointer-events: auto;
+    }
+
+    .preview-section-toolbar button { min-height: 36px; }
+}

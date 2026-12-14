@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Filament\Resources\ProductResource\Schemas;
+
+use App\Filament\Forms\EditorialField;
+use App\Filament\Forms\ProductCompatibilityField;
+use App\Filament\Forms\ProductMediaField;
+use App\Filament\Forms\ProductVariants;
+use App\Filament\Resources\ProductResource\Pages\CreateProduct;
+use Filament\Forms\Components\KeyValue;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Builder;
+use Livewire\Component;
+
+class ProductForm
+{
+    public static function configure(Schema $schema): Schema
+    {
+        return $schema->components([
+            Tabs::make('Các mục của sản phẩm')
+                ->vertical()
+                ->scrollable()
+                ->contained(false)
+                ->columnSpanFull()
+                ->extraAttributes(['class' => 'product-editor-tabs'])
+                ->tabs([
+                    Tab::make('Thông tin chung')->icon(Heroicon::OutlinedCube)->schema([
+                        Section::make('Thông tin sản phẩm')->columns(['sm' => 2])->schema([
+                            TextInput::make('name')->label('Tên sản phẩm')->required()->maxLength(255)->columnSpanFull()
+                                ->live(onBlur: true, condition: fn (string $operation): bool => $operation === 'create')
+                                ->afterStateUpdated(function (Component $livewire, Get $get, Set $set, ?string $state): void {
+                                    if ($livewire instanceof CreateProduct && $livewire->usesGeneratedSlug($get('slug'))) {
+                                        $set('slug', $livewire->generateSlug($state));
+                                    }
+                                }),
+                            TextInput::make('sku')->label('Mã sản phẩm (SKU)')->maxLength(255)->unique(ignoreRecord: true),
+                            TextInput::make('slug')->label('Đường dẫn')->required()->maxLength(255)
+                                ->regex('/^[a-z0-9]+(?:-[a-z0-9]+)*$/')->unique(ignoreRecord: true)
+                                ->helperText(fn (string $operation): ?string => $operation === 'create'
+                                    ? 'Tự tạo từ tên sản phẩm. Bạn có thể chỉnh lại trước khi lưu.'
+                                    : null),
+                            Select::make('category_id')->label('Danh mục chính')->relationship('category', 'name')->searchable()->required(),
+                            Select::make('brand_id')->label('Thương hiệu')->relationship('brand', 'name', fn (Builder $query) => $query->where('is_partner', false))->searchable(),
+                        ]),
+                        Section::make('Hiển thị trên cửa hàng')->schema([
+                            Toggle::make('is_published')->label('Hiển thị trên website')
+                                ->helperText('Tắt để lưu sản phẩm dưới dạng bản nháp.'),
+                            Toggle::make('is_featured')->label('Nổi bật ở trang chủ'),
+                        ]),
+                    ]),
+                    Tab::make('Giá và biến thể')->icon(Heroicon::OutlinedTag)->schema([
+                        Section::make('Giá và tồn kho')->columns(['sm' => 3])->schema([
+                            TextInput::make('price_vnd')->label('Giá (VND)')->integer()->minValue(0)->maxValue(999999999999)
+                                ->helperText('Để trống để hiển thị “Liên hệ báo giá”.'),
+                            TextInput::make('compare_at_price_vnd')->label('Giá niêm yết (VND)')->integer()->minValue(0)->maxValue(999999999999),
+                            TextInput::make('stock_quantity')->label('Tồn kho')->integer()->minValue(0)->maxValue(2147483647),
+                        ]),
+                        Section::make('Biến thể')->schema(ProductVariants::fields()),
+                    ]),
+                    Tab::make('Hình ảnh và video')->icon(Heroicon::OutlinedPhoto)->schema([
+                        Section::make('Hình ảnh và video')->schema(ProductMediaField::fields()),
+                    ]),
+                    Tab::make('Nội dung và SEO')->icon(Heroicon::OutlinedDocumentText)->schema([
+                        Section::make('Nội dung sản phẩm')->schema([
+                            Textarea::make('summary')->label('Tóm tắt sản phẩm')->rows(3)->maxLength(500),
+                            EditorialField::make('description_html', mediaDirectory: 'products')->label('Nội dung chi tiết'),
+                            KeyValue::make('specifications')->label('Thông số kỹ thuật')->keyLabel('Thông số')->valueLabel('Giá trị'),
+                        ]),
+                        Section::make('Thông tin tìm kiếm (SEO)')->schema([
+                            TextInput::make('seo_title')->label('Tiêu đề SEO')->maxLength(255),
+                            Textarea::make('seo_description')->label('Mô tả SEO')->rows(3)->maxLength(500),
+                        ]),
+                    ]),
+                    Tab::make('Model tương thích')->icon(Heroicon::OutlinedRectangleGroup)->schema([
+                        Section::make('Model tương thích')->schema([
+                            ProductCompatibilityField::make(),
+                        ]),
+                    ]),
+                ]),
+        ]);
+    }
+}

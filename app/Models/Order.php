@@ -1,0 +1,36 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Order extends Model
+{
+    public const STATUSES = [
+        'pending' => 'Chờ xác nhận', 'confirmed' => 'Đã xác nhận', 'processing' => 'Đang xử lý',
+        'shipped' => 'Đang giao', 'delivered' => 'Đã giao', 'cancelled' => 'Đã hủy',
+        'returned' => 'Đã trả hàng', 'refunded' => 'Đã hoàn tiền',
+    ];
+
+    public const PAYMENT_STATUSES = [
+        'pending' => 'Chưa thanh toán', 'paid' => 'Đã thanh toán', 'partially_paid' => 'Thanh toán một phần',
+        'failed' => 'Thất bại', 'refunded' => 'Đã hoàn tiền', 'cancelled' => 'Đã hủy',
+    ];
+
+    protected $fillable = [
+        'legacy_id', 'number', 'customer_name', 'email', 'phone', 'shipping_address', 'notes',
+        'status', 'payment_status', 'subtotal_vnd', 'discount_vnd', 'shipping_vnd', 'tax_vnd',
+        'total_vnd', 'paid_vnd', 'ordered_at', 'created_at', 'updated_at',
+    ];
+
+    protected function casts(): array
+    {
+        return ['ordered_at' => 'immutable_datetime'];
+    }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(OrderItem::class);
+    }
+}

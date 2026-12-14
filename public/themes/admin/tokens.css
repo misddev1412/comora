@@ -1,0 +1,52 @@
+:root {
+    --admin-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --admin-text-xs: .75rem;
+    --admin-text-sm: .875rem;
+    --admin-text-base: 1rem;
+    --admin-text-page: clamp(1.5rem, 2.25vw, 1.875rem);
+    --admin-text-metric: clamp(1.5rem, 3vw, 2rem);
+
+    --admin-space-1: .25rem;
+    --admin-space-2: .5rem;
+    --admin-space-3: .75rem;
+    --admin-space-4: 1rem;
+    --admin-space-5: 1.25rem;
+    --admin-space-6: 1.5rem;
+    --admin-space-8: 2rem;
+
+    --admin-page-gutter: clamp(var(--admin-space-4), 3vw, var(--admin-space-8));
+    --admin-section-padding: clamp(var(--admin-space-4), 2.5vw, var(--admin-space-6));
+    --admin-control-height: 2.5rem;
+    --admin-control-height-compact: 2rem;
+    --admin-control-radius: min(.5rem, var(--admin-radius, 10px));
+    --admin-panel-radius: var(--admin-radius, 10px);
+
+    /* Theme settings supply the accent, sidebar, canvas and corner radius. */
+    --admin-canvas: var(--admin-canvas-light, #f5f6f8);
+    --admin-surface: #fff;
+    --admin-ink: #172133;
+    --admin-muted: #556477;
+    --admin-line: #e1e6ed;
+    --admin-line-control: #c6ced9;
+    --admin-sidebar-line: color-mix(in srgb, var(--admin-sidebar-text) 16%, var(--admin-sidebar));
+    --admin-sidebar-muted: color-mix(in srgb, var(--admin-sidebar-text) 80%, var(--admin-sidebar));
+    --admin-sidebar-hover: color-mix(in srgb, var(--admin-sidebar-text) 12%, var(--admin-sidebar));
+    --admin-accent-text: color-mix(in srgb, var(--admin-accent) 25%, var(--admin-ink));
+    --admin-accent-hover: color-mix(in srgb, var(--admin-accent) 91%, var(--admin-accent-hover-mix));
+    --admin-active: color-mix(in srgb, var(--admin-accent) 14%, var(--admin-surface));
+    --admin-success: #166049;
+    --admin-success-bg: #e5f6ee;
+    --admin-danger: #a21d25;
+}
+
+:root.dark {
+    --admin-canvas: #121823;
+    --admin-surface: #1a2331;
+    --admin-ink: #eff3f9;
+    --admin-muted: #b0bfd0;
+    --admin-line: #313d4e;
+    --admin-line-control: #54647a;
+    --admin-success: #91e7bb;
+    --admin-success-bg: #1f4335;
+    --admin-danger: #fda4a9;
+}

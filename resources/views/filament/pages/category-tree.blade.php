@@ -1,0 +1,75 @@
+<x-filament-panels::page>
+    <div class="category-tree" x-data="{
+        dragged: null,
+        target: null,
+        move(target, position) {
+            if (this.dragged === null) return;
+            const id = this.dragged;
+            this.dragged = this.target = null;
+            $wire.moveCategory(id, target, position);
+        },
+    }" x-on:dragend="dragged = target = null">
+        <div class="category-tree-toolbar">
+            <x-filament::input.wrapper>
+                <x-filament::input type="search" wire:model.live.debounce.300ms="search" maxlength="120"
+                    aria-label="Tìm danh mục" placeholder="Tìm danh mục…" />
+            </x-filament::input.wrapper>
+            <label>
+                Danh mục gốc mỗi trang
+                <select wire:model.live="perPage">
+                    @foreach ([10, 15, 25, 50] as $size)
+                        <option value="{{ $size }}">{{ $size }}</option>
+                    @endforeach
+                </select>
+            </label>
+        </div>
+        <p class="category-tree-hint">
+            {{ $reorderEnabled ? 'Kéo vào một hàng để đổi thứ tự. Thả vào vùng danh mục con để chuyển sang nhóm khác.' : 'Xóa tìm kiếm để sắp xếp lại danh mục.' }}
+        </p>
+        @error('tree')
+            <p role="alert" class="category-tree-error">{{ $message }}</p>
+        @enderror
+
+        @forelse ($roots as $root)
+            <section class="category-tree-branch" wire:key="root-{{ $root->id }}" aria-label="{{ $root->name }}">
+                @include('filament.pages.category-tree-row', ['category' => $root, 'previous' => $roots->getCollection()->get($loop->index - 1), 'next' => $roots->getCollection()->get($loop->index + 1)])
+                @foreach ($root->children as $child)
+                    @include('filament.pages.category-tree-row', ['category' => $child, 'previous' => $root->children->get($loop->index - 1), 'next' => $root->children->get($loop->index + 1)])
+                @endforeach
+                @if ($reorderEnabled)
+                    <div class="category-tree-drop" x-show="dragged !== null && dragged !== {{ $root->id }}" x-cloak
+                        :data-active="target === 'inside-{{ $root->id }}'"
+                        x-on:dragover.prevent="target = 'inside-{{ $root->id }}'" x-on:drop.prevent="move({{ $root->id }}, 'inside')">
+                        Chuyển vào {{ $root->name }}
+                    </div>
+                @endif
+            </section>
+        @empty
+            <p class="category-tree-hint">Không tìm thấy danh mục.</p>
+        @endforelse
+
+        @if ($reorderEnabled)
+            <div class="category-tree-drop" x-show="dragged !== null" x-cloak :data-active="target === 'root'"
+                x-on:dragover.prevent="target = 'root'" x-on:drop.prevent="move(null, 'root')">
+                Chuyển xuống cuối cấp gốc
+            </div>
+        @endif
+
+        <div class="category-tree-pagination">
+            <span>{{ $roots->total() }} danh mục gốc</span>
+            @if ($roots->hasPages())
+                <nav aria-label="Phân trang danh mục gốc" class="category-tree-toolbar">
+                    <x-filament::icon-button icon="heroicon-m-chevron-double-left" label="Trang đầu" color="gray"
+                        wire:click="gotoPage(1)" :disabled="$roots->onFirstPage()" />
+                    <x-filament::icon-button icon="heroicon-m-chevron-left" label="Trang trước" color="gray"
+                        wire:click="previousPage" :disabled="$roots->onFirstPage()" />
+                    <span aria-current="page">Trang {{ $roots->currentPage() }} / {{ $roots->lastPage() }}</span>
+                    <x-filament::icon-button icon="heroicon-m-chevron-right" label="Trang sau" color="gray"
+                        wire:click="nextPage" :disabled="! $roots->hasMorePages()" />
+                    <x-filament::icon-button icon="heroicon-m-chevron-double-right" label="Trang cuối" color="gray"
+                        wire:click="gotoPage({{ $roots->lastPage() }})" :disabled="! $roots->hasMorePages()" />
+                </nav>
+            @endif
+        </div>
+    </div>
+</x-filament-panels::page>

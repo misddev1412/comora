@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: '5432'
+      DB_DATABASE: comora_testing
+      DB_USERNAME: postgres
+      DB_PASSWORD: ci-postgres
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: comora_testing
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d comora_testing"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@5ce7e2e576dd15b63ab967b972e95cf477a3a6a0 # Stable PHP 8.6 support
+        with:
+          php-version: '8.6'
+          extensions: pdo_pgsql, intl
+          tools: composer:v2
+          coverage: none
+
+      - name: Verify stable PHP runtime
+        run: >-
+          php -r 'exit(PHP_MAJOR_VERSION === 8 && PHP_MINOR_VERSION === 6 && PHP_EXTRA_VERSION === "" ? 0 : 1);'
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Prepare the testing database
+        run: |
+          cp .env.testing.example .env.testing
+          php artisan key:generate --env=testing
+          php artisan migrate --env=testing --no-interaction
+
+      - name: Run Pest
+        run: composer test
+
+      - name: Check formatting with Pint
+        run: composer lint

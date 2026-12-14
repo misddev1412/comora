@@ -1,0 +1,33 @@
+.home-editable-text {
+    color: var(--home-field-color, var(--home-section-color, inherit)) !important;
+}
+
+[data-home-section][style*="--home-section-color:"] :is(h1, h2, h3, h4, p, small, label, strong, a, button, li, blockquote, figcaption, .sectionName, .job) {
+    color: var(--home-section-color) !important;
+}
+
+[data-home-section][style*="--home-background:"] {
+    background: var(--home-background) !important;
+}
+
+[data-home-element="stories"] > [hidden] {
+    display: none;
+}
+
+:is([data-theme="classic"] .hero, .wideHelp)[style*="--home-background:"]::after {
+    background: linear-gradient(90deg, var(--home-background) 30%, transparent 100%);
+}
+
+.home-content-section {
+    padding-block: 32px;
+    margin-block: 24px;
+    overflow-wrap: anywhere;
+}
+
+.home-content-section img {
+    display: block;
+    width: 100%;
+    max-height: 580px;
+    object-fit: contain;
+    margin-block: 12px;
+}

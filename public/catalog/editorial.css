@@ -1,0 +1,17 @@
+.editorial-content { max-width: 55rem; overflow-wrap: anywhere; font-size: 1rem; line-height: 1.65; }
+.editorial-content :is(h1,h2,h3,h4) { line-height: 1.25; }
+.editorial-content :is(p,ul,ol,figure,table) { margin-block: 0 1.15rem; }
+.editorial-content :is(img,video,table) { max-width: 100%; height: auto; }
+.editorial-content table { display: block; overflow-x: auto; border-collapse: collapse; }
+.editorial-content :is(th,td) { padding: .5rem .7rem; border: 1px solid #dbe2e9; }
+.editorial-content a { display: inline; text-decoration: underline; }
+.part-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; }
+.part-gallery img, .part-gallery video { width: 100%; max-height: 24rem; object-fit: contain; background: #fff; }
+.previous-price { color: #596475; font-size: .85rem; padding-left: .45rem; font-weight: 500; }
+
+
+.category-description { margin-block: 0 1.25rem; }
+.category-description > :last-child { margin-block-end: 0; }
+.category-description ul { list-style: disc; padding-inline-start: 1.5rem; }
+.category-description ol { list-style: decimal; padding-inline-start: 1.5rem; }
+.category-description blockquote { margin-inline: 0; padding-inline-start: 1rem; border-inline-start: 3px solid #dbe2e9; }

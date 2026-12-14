@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class QuoteRequest extends Model
+{
+    public const STATUSES = ['new' => 'Mới', 'contacted' => 'Đã liên hệ', 'closed' => 'Đã đóng'];
+
+    public const TOPICS = [
+        'parts' => 'Báo giá phụ tùng',
+        'sales' => 'Mua bán xe nâng',
+        'service' => 'Bảo trì, sửa chữa',
+        'rental' => 'Thuê xe nâng',
+        'other' => 'Tư vấn khác',
+        'compatibility' => 'Kiểm tra độ tương thích',
+    ];
+
+    protected $fillable = ['reference', 'customer_name', 'phone', 'email', 'address', 'topic', 'message', 'status', 'legacy_id', 'subject', 'created_at', 'updated_at'];
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(QuoteRequestItem::class);
+    }
+}

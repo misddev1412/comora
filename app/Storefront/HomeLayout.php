@@ -1,0 +1,214 @@
+<?php
+
+namespace App\Storefront;
+
+use App\Models\StorefrontHomeLayout;
+use Illuminate\Validation\Rule;
+
+class HomeLayout
+{
+    private const COLOR = 'regex:/^#[0-9a-f]{6}$/i';
+
+    public const ITEM_LIMIT = 60;
+
+    public const SECTION_LIMIT = 60;
+
+    public readonly array $sections;
+
+    public readonly array $layout;
+
+    public readonly array $dataFields;
+
+    public readonly array $itemLists;
+
+    public readonly ?string $revision;
+
+    public function __construct(string $theme)
+    {
+        $this->sections = config("storefront-home.{$theme}");
+        $this->dataFields = config("storefront-home-data.{$theme}", []);
+        $this->itemLists = config("storefront-home-items.{$theme}", []);
+        $saved = StorefrontHomeLayout::find($theme);
+        $this->revision = $saved?->revision;
+        $layout = $saved?->layout ?? [];
+        $defaultOrder = array_keys(array_filter($this->sections, fn (array $section): bool => $section[2] ?? true));
+        $layout['order'] = array_values(array_unique(array_filter(
+            $layout['order'] ?? $defaultOrder,
+            fn ($section): bool => $this->sectionType($section) !== null,
+        )));
+        $this->layout = $layout;
+    }
+
+    public function visible(string $section): bool
+    {
+        return in_array($section, $this->layout['order'], true)
+            && ! ($this->layout['sections'][$section]['hidden'] ?? false);
+    }
+
+    public function firstVisible(string $type): ?string
+    {
+        foreach ($this->layout['order'] as $section) {
+            if ($this->sectionType($section) === $type && $this->visible($section)) {
+                return $section;
+            }
+        }
+
+        return null;
+    }
+
+    public function anchor(string $type, string $id): ?string
+    {
+        $section = $this->firstVisible($type);
+
+        return $section === null ? null : '#'.$this->elementId($section, $id);
+    }
+
+    public function elementId(string $section, string $id): string
+    {
+        return $section === $this->sectionType($section) ? $id : $id.'--'.$section;
+    }
+
+    public function sectionType(mixed $section): ?string
+    {
+        if (! is_string($section)) {
+            return null;
+        }
+        if (isset($this->sections[$section])) {
+            return $section;
+        }
+
+        return preg_match('/^([a-z]+)--[0-9a-f]{12}$/D', $section, $matches)
+            && isset($this->sections[$matches[1]]) ? $matches[1] : null;
+    }
+
+    public function renderedSections(bool $preview): array
+    {
+        return $preview
+            ? array_values(array_unique([...$this->layout['order'], ...array_keys($this->sections)]))
+            : array_values(array_filter($this->layout['order'], $this->visible(...)));
+    }
+
+    public function text(string $section, string $field, string $default): string
+    {
+        return $this->layout['sections'][$section]['text'][$field] ?? $default;
+    }
+
+    public function value(string $section, string $field, ?string $default = null): ?string
+    {
+        return $this->layout['sections'][$section]['data'][$field] ?? $default;
+    }
+
+    public function items(string $section): array
+    {
+        if (isset($this->layout['sections'][$section]['items'])) {
+            return $this->layout['sections'][$section]['items'];
+        }
+
+        $defaults = $this->itemLists[$this->sectionType($section)]['defaults'];
+
+        return array_map(function (array $item, int $index) use ($section): array {
+            foreach ($item as $field => $default) {
+                $item[$field] = $this->value($section, $field.'-'.($index + 1), $default);
+            }
+
+            return $item;
+        }, $defaults, array_keys($defaults));
+    }
+
+    public function editorItemLists(): array
+    {
+        $lists = [];
+        foreach ($this->itemLists as $section => $definition) {
+            $lists[$section] = [
+                'label' => $definition['label'],
+                'fields' => $definition['fields'],
+                'items' => $this->items($section),
+                'defaults' => $definition['defaults'],
+            ];
+        }
+
+        return $lists;
+    }
+
+    public function color(string $section, string $property, ?string $field = null): ?string
+    {
+        $settings = $this->layout['sections'][$section] ?? [];
+        $value = $field === null ? ($settings[$property] ?? null) : ($settings['colors'][$field] ?? null);
+
+        return is_string($value) && preg_match('/^#[0-9a-f]{6}$/iD', $value) ? $value : null;
+    }
+
+    public function rules(mixed $order = []): array
+    {
+        $typesById = array_combine(array_keys($this->sections), array_keys($this->sections));
+        foreach (is_array($order) ? array_slice($order, 0, self::SECTION_LIMIT) : [] as $section) {
+            if (($type = $this->sectionType($section)) !== null) {
+                $typesById[$section] = $type;
+            }
+        }
+        $sections = array_keys($typesById);
+        $rules = [
+            'layout' => ['required', 'array:order,sections'],
+            'layout.order' => ['present', 'array', 'list', 'max:'.self::SECTION_LIMIT],
+            'layout.order.*' => ['required', 'string', 'distinct', Rule::in($sections)],
+            'layout.sections' => ['present', 'array:'.implode(',', $sections)],
+        ];
+
+        foreach ($typesById as $section => $type) {
+            [, $fields] = $this->sections[$type];
+            $path = "layout.sections.{$section}";
+            $itemFields = $this->itemLists[$type]['fields'] ?? [];
+            $rules[$path] = ['array:background,color,text,colors,data,hidden'.($itemFields ? ',items' : '')];
+            $rules["{$path}.hidden"] = ['boolean'];
+            $rules["{$path}.background"] = [$this::COLOR];
+            $rules["{$path}.color"] = [$this::COLOR];
+            $keys = implode(',', array_keys($fields));
+            $rules["{$path}.text"] = ['array:'.$keys];
+            $rules["{$path}.colors"] = ['array:'.$keys];
+
+            foreach ($fields as $field => $label) {
+                $rules["{$path}.text.{$field}"] = ['sometimes', 'required', 'string', 'max:300'];
+                $rules["{$path}.colors.{$field}"] = [$this::COLOR];
+            }
+
+            $dataFields = $this->dataFields[$type] ?? [];
+            $rules["{$path}.data"] = ['array:'.implode(',', array_keys($dataFields))];
+            foreach ($dataFields as $field => [, $type]) {
+                $rule = match ($type) {
+                    'phone' => 'regex:/^\+?(?=(?:[^0-9]*[0-9]){8})[0-9][0-9 ()-]{7,19}$/D',
+                    'image', 'video' => 'url:https',
+                    'url' => 'regex:~^(?:https://[a-z0-9][^\s\\\\]*|/(?![/\\\\])[^\s\\\\]*|#[a-zA-Z][a-zA-Z0-9_-]*)$~iD',
+                    default => 'string',
+                };
+                $rules["{$path}.data.{$field}"] = ['sometimes', 'required', 'string', 'max:'.($type === 'text' ? 500 : 2048), $rule];
+            }
+
+            if ($itemFields) {
+                $rules["{$path}.items"] = ['array', 'list', 'max:'.self::ITEM_LIMIT];
+                $rules["{$path}.items.*"] = ['required', 'array:'.implode(',', array_keys($itemFields))];
+                foreach ($itemFields as $field => $definition) {
+                    [, $type] = $definition;
+                    $rules["{$path}.items.*.{$field}"] = [
+                        'bail',
+                        ($definition[2] ?? true) ? 'required' : 'nullable',
+                        'string',
+                        'max:'.($type === 'text' ? 500 : 2048),
+                        match ($type) {
+                            'phone' => 'regex:/^\+?(?=(?:[^0-9]*[0-9]){8})[0-9][0-9 ()-]{7,19}$/D',
+                            'image', 'video' => function (string $attribute, string $value, \Closure $fail) use ($type): void {
+                                $extension = $type === 'image' ? 'webp|png|jpe?g|avif' : 'mp4|webm';
+                                $bundledAsset = preg_match("~^/themes/forklift/[a-z0-9_-]+\.(?:{$extension})$~iD", $value);
+                                if (! $bundledAsset && ! (str_starts_with($value, 'https://') && filter_var($value, FILTER_VALIDATE_URL))) {
+                                    $fail('URL ảnh hoặc video phải dùng HTTPS hoặc là tệp có sẵn của giao diện.');
+                                }
+                            },
+                            default => 'string',
+                        },
+                    ];
+                }
+            }
+        }
+
+        return $rules;
+    }
+}
