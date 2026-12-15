@@ -66,11 +66,11 @@ class ProductForm
                             ->description(fn (Get $get): ?string => $get('variants_enabled') ? 'Đang sử dụng giá và tồn kho của từng biến thể.' : null)
                             ->disabled(fn (Get $get): bool => (bool) $get('variants_enabled'))
                             ->columns(['sm' => 3])->schema([
-                            TextInput::make('price_vnd')->label('Giá (VND)')->integer()->minValue(0)->maxValue(999999999999)
-                                ->helperText('Để trống để hiển thị “Liên hệ báo giá”.'),
-                            TextInput::make('compare_at_price_vnd')->label('Giá niêm yết (VND)')->integer()->minValue(0)->maxValue(999999999999),
-                            TextInput::make('stock_quantity')->label('Tồn kho')->integer()->minValue(0)->maxValue(2147483647),
-                        ]),
+                                TextInput::make('price_vnd')->label('Giá (VND)')->integer()->minValue(0)->maxValue(999999999999)
+                                    ->helperText('Để trống để hiển thị “Liên hệ báo giá”.'),
+                                TextInput::make('compare_at_price_vnd')->label('Giá niêm yết (VND)')->integer()->minValue(0)->maxValue(999999999999),
+                                TextInput::make('stock_quantity')->label('Tồn kho')->integer()->minValue(0)->maxValue(2147483647),
+                            ]),
                     ]),
                     Tab::make('Hình ảnh và video')->icon(Heroicon::OutlinedPhoto)->schema([
                         Section::make('Hình ảnh và video')->schema(ProductMediaField::fields()),

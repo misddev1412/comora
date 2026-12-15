@@ -296,7 +296,7 @@ class HomeLayout
                 if (isset($itemFields['link_type'])) {
                     $rules["{$path}.items.*.url"] = [
                         "required_if:{$path}.items.*.link_type,external,internal", 'nullable', 'string', 'max:2048',
-                        function (string $attribute, string $value, \Closure $fail) use ($path): void {
+                        function (string $attribute, string $value, \Closure $fail): void {
                             $linkType = request()->input(Str::beforeLast($attribute, '.').'.link_type');
                             $external = str_starts_with($value, 'https://') && filter_var($value, FILTER_VALIDATE_URL);
                             $internal = preg_match('~^(?:/(?![/\\\\])[^\s\\\\]*|#[a-z][a-z0-9_-]*)$~iD', $value);

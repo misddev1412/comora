@@ -64,6 +64,7 @@ class VariantMatrix
                 'combination_key' => self::key($options),
             ];
         }
+
         return $result;
     }
 
