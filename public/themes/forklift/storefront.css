@@ -102,7 +102,12 @@ article:focus-within {
 @media (max-width: 960px) {
     .menu nav { position: relative; }
     .menu .directory { position: static; }
+    .directory-panel { width: min(24rem, 100%); }
     .directory-navigation { display: block; border-top: 2px solid #dce2e9; }
+}
+@media (max-width: 410px) {
+    .menu .directory, .menu nav > a:last-child { min-width: 0; flex-shrink: 1; }
+    .menu .directory > summary, .menu nav > a:last-child { white-space: normal; overflow-wrap: anywhere; }
 }
 .service-card-icon { flex: none; }
 .service-card small:empty { display: none; }

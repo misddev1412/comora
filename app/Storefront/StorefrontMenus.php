@@ -20,16 +20,6 @@ class StorefrontMenus
 
     public const SAFE_URL = '~^(?:/(?!/)|\#|https://[^/\x00-\x20\x5c]+)[^\x00-\x20\x5c]*$~D';
 
-    public const ICONS = [
-        'gear' => 'Bánh răng',
-        'lift' => 'Xe nâng',
-        'tool' => 'Dụng cụ',
-        'card' => 'Thanh toán',
-        'phone' => 'Điện thoại',
-        'box' => 'Kiện hàng',
-        'arrow' => 'Mũi tên',
-    ];
-
     public const TARGETS = [
         'product' => ['label' => 'Sản phẩm', 'model' => Product::class, 'name' => 'name', 'path' => '/san-pham/'],
         'category' => ['label' => 'Danh mục', 'model' => Category::class, 'name' => 'name', 'path' => '/danh-muc/'],
@@ -76,6 +66,7 @@ class StorefrontMenus
     {
         $directory = ($theme === 'forklift' ? $items['header'][0] : ($items['directory'] ?? [])) + [
             'label' => 'Danh mục phụ tùng',
+            'icon' => 'menu',
         ];
         $directory['placement'] = isset(self::PLACEMENTS[$directory['placement'] ?? ''])
             ? $directory['placement']

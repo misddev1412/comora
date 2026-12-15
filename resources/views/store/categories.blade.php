@@ -6,7 +6,7 @@
 <aside class="directory-sidebar" id="{{ isset($section) ? $homeLayout->elementId($section, 'catalog-categories') : 'catalog-categories' }}"
     data-home-element="catalog-categories">
     <details open>
-        <summary>{{ $directory['label'] }}</summary>
+        <summary><x-menu-label :icon="$directory['icon']">{{ $directory['label'] }}</x-menu-label></summary>
         <div class="directory-tree">
             @include('store.directory-items', ['items' => $directory['children']])
             <a href="{{ route('products.index', $search) }}" @if (!$activeCategory) aria-current="page" @endif>

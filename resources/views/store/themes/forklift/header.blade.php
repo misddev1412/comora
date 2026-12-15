@@ -52,10 +52,10 @@
     }, $headerLinks), fn (array $item): bool => $item['url'] !== null);
 @endphp
 @if ($useSidebarLink)
-    <a class="directory-sidebar-link" href="{{ $sidebarAnchor }}" data-i="menu">{{ $directory['label'] }}</a>
+    <a class="directory-sidebar-link" href="{{ $sidebarAnchor }}"><x-menu-label :icon="$directory['icon']">{{ $directory['label'] }}</x-menu-label></a>
 @endif
 <details @class(['directory', 'directory-mobile' => $useSidebarLink]) data-directory>
-    <summary data-i="menu">{{ $directory['label'] }}</summary>
+    <summary><x-menu-label :icon="$directory['icon']">{{ $directory['label'] }}</x-menu-label></summary>
     <div class="directory-panel">
         <div class="directory-tree">
             @include('store.directory-items', ['items' => $directory['children']])

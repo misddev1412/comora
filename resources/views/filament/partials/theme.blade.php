@@ -1,6 +1,7 @@
 @php($appearance = app(\App\Admin\AdminAppearance::class))
 <meta name="comora-admin-theme" content="{{ $appearance->activeTheme ? 'custom' : $appearance->preset }}">
 <link rel="stylesheet" href="{{ asset('themes/admin/tokens.css') }}">
+<link rel="stylesheet" href="{{ asset('catalog/menu-icons.css') }}?v={{ sha1_file(public_path('catalog/menu-icons.css')) }}">
 @if ($includePanel ?? true)
     <link rel="stylesheet" href="{{ asset('themes/admin/panel.css') }}">
 @endif

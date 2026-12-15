@@ -2,8 +2,13 @@
     use App\Filament\ActionIcons;
     use App\Storefront\Storefront;
     use App\Storefront\StorefrontMenus;
+    use Filament\Support\Icons\Heroicon;
 
-    $locations = ['directory' => 'Danh mục phụ tùng', 'header' => 'Thanh điều hướng', 'footer' => 'Chân trang'];
+    $locations = [
+        'directory' => ['Danh mục phụ tùng', Heroicon::OutlinedFolderOpen],
+        'header' => ['Thanh điều hướng', Heroicon::OutlinedBars3],
+        'footer' => ['Chân trang', Heroicon::OutlinedRectangleStack],
+    ];
     $active = array_key_exists($location, $locations) ? $location : 'directory';
 @endphp
 
@@ -56,19 +61,22 @@
             <p role="alert" class="category-tree-error">{{ $message }}</p>
         @enderror
 
-        <div class="menu-editor-workspace" wire:key="menus-{{ $theme }}">
-            <nav class="menu-editor-locations" aria-label="Vị trí menu">
-                @foreach ($locations as $key => $title)
-                    <button type="button" wire:click="$set('location', '{{ $key }}')" @if($active === $key) aria-current="true" @endif>
-                        {{ $title }}
-                    </button>
-                @endforeach
-            </nav>
+        <x-admin.section-workspace wire:key="menus-{{ $theme }}">
+            <x-slot:sidebar>
+                <x-admin.section-sidebar label="Vị trí menu">
+                    @foreach ($locations as $key => [$title, $icon])
+                        <x-admin.section-sidebar.item :$icon :active="$active === $key"
+                            aria-controls="category-sidebar" wire:click="$set('location', '{{ $key }}')">
+                            {{ $title }}
+                        </x-admin.section-sidebar.item>
+                    @endforeach
+                </x-admin.section-sidebar>
+            </x-slot:sidebar>
 
             <section class="menu-editor-tree" id="category-sidebar" aria-labelledby="menu-location-title" wire:key="location-{{ $theme }}-{{ $active }}">
                 <div class="menu-editor-heading">
                     <div>
-                        <h2 id="menu-location-title">{{ $locations[$active] }}</h2>
+                        <h2 id="menu-location-title">{{ $locations[$active][0] }}</h2>
                         <p>Kéo tay nắm để sắp xếp. Chọn tên mục để sửa liên kết.</p>
                     </div>
                     <x-filament::button :icon="ActionIcons::ADD" color="gray" outlined
@@ -83,7 +91,7 @@
                             :label="$expanded[0] ? 'Thu gọn cây danh mục' : 'Mở cây danh mục'" color="gray"
                             :aria-expanded="$expanded[0] ? 'true' : 'false'" aria-controls="menu-directory-items" wire:click="toggleBranch(0)" />
                         <button type="button" class="menu-tree-name" wire:click="mountAction('directorySettings')">
-                            <strong>{{ $draft['directory']['label'] }}</strong>
+                            <strong><x-menu-label :icon="$draft['directory']['icon'] ?? null">{{ $draft['directory']['label'] }}</x-menu-label></strong>
                             <span>{{ StorefrontMenus::PLACEMENTS[$draft['directory']['placement']] }}</span>
                         </button>
                         <x-filament::button :icon="ActionIcons::EDIT" color="gray" size="sm" outlined
@@ -101,6 +109,6 @@
                     @include('filament.pages.storefront-menu-rows', ['items' => $draft[$active], 'depth' => 0])
                 @endif
             </section>
-        </div>
+        </x-admin.section-workspace>
     </div>
 </x-filament-panels::page>

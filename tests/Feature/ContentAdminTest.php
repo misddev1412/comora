@@ -83,7 +83,7 @@ class ContentAdminTest extends AdminTestCase
 
         Livewire::test(ManageStorefrontMenus::class)->mountAction($edit)
             ->assertSet('mountedActions.0.data.label', 'Lọc dầu')
-            ->fillForm(['label' => 'Danh sách lọc dầu', 'link_type' => 'external', 'url' => 'https://example.com/loc-dau'])
+            ->fillForm(['label' => 'Danh sách lọc dầu', 'link_type' => 'external', 'url' => 'https://example.com/loc-dau', 'icon' => 'link'])
             ->callMountedAction()->assertHasNoFormErrors();
 
         $items = $menu->fresh()->items;
@@ -91,7 +91,7 @@ class ContentAdminTest extends AdminTestCase
         $directory = $items['header'][0];
         $this->assertSame('Phụ tùng', $directory['children'][0]['label']);
         $this->assertEquals([
-            'label' => 'Danh sách lọc dầu', 'link_type' => 'external', 'url' => 'https://example.com/loc-dau',
+            'label' => 'Danh sách lọc dầu', 'link_type' => 'external', 'url' => 'https://example.com/loc-dau', 'icon' => 'link',
         ], $directory['children'][0]['children'][0]);
         $this->assertSame('Lọc dầu', $category->fresh()->name);
     }
@@ -105,7 +105,8 @@ class ContentAdminTest extends AdminTestCase
                 ['label' => 'Mục A', 'link_type' => 'category', 'target_id' => $category->id],
                 ['label' => 'Mục B', 'url' => '/phu-tung'],
             ],
-            'header' => [['label' => 'Bài viết', 'url' => '/tin-tuc']],
+            'header' => [['label' => 'Bài viết', 'url' => '/tin-tuc', 'icon' => 'document']],
+            'footer' => [['label' => 'Hỗ trợ', 'url' => '/#contact', 'icon' => 'phone']],
         ]]);
 
         $editor = Livewire::test(ManageStorefrontMenus::class)->set('theme', 'forklift');
@@ -117,10 +118,10 @@ class ContentAdminTest extends AdminTestCase
             ->fillForm(['label' => 'Mục B', 'link_type' => 'external', 'url' => 'https://example.com/parts'])
             ->callMountedAction()->assertHasNoFormErrors();
         $editor->mountAction(TestAction::make('menuItem')->arguments(['location' => 'directory', 'parent' => $b]))
-            ->fillForm(['label' => 'Liên kết con', 'link_type' => 'custom', 'url' => '/lien-ket-con'])
+            ->fillForm(['label' => 'Liên kết con', 'link_type' => 'custom', 'url' => '/lien-ket-con', 'icon' => 'pin'])
             ->callMountedAction()->assertHasNoFormErrors();
         $editor->mountAction(TestAction::make('directorySettings'))
-            ->fillForm(['label' => 'Danh mục phụ tùng', 'placement' => 'both'])
+            ->fillForm(['label' => 'Danh mục phụ tùng', 'placement' => 'both', 'icon' => 'grid'])
             ->callMountedAction()->assertHasNoFormErrors();
         $editor->call('save')->assertHasNoErrors()->call('save')->assertHasNoErrors();
 
@@ -129,6 +130,7 @@ class ContentAdminTest extends AdminTestCase
         $this->assertSame(StorefrontMenus::DIRECTORY, $items['header'][0]['kind']);
         $this->assertSame('Bài viết', $items['header'][1]['label']);
         $this->assertSame('both', $items['header'][0]['placement']);
+        $this->assertSame('grid', $items['header'][0]['icon']);
         $this->assertSame('sidebar', StorefrontMenus::linksForTheme('classic')['directory']['placement']);
         $category->update(['slug' => 'danh-muc-cap-nhat']);
 
@@ -136,6 +138,10 @@ class ContentAdminTest extends AdminTestCase
             ->assertSeeInOrder(['data-directory', 'Danh mục phụ tùng', 'Mục B', 'Liên kết con', 'Mục A'], false)
             ->assertSee('href="https://example.com/parts"', false)
             ->assertSee('href="/danh-muc/danh-muc-cap-nhat"', false)
+            ->assertSee('data-menu-icon="grid"', false)
+            ->assertSee('data-menu-icon="pin"', false)
+            ->assertSee('data-menu-icon="document"', false)
+            ->assertSee('data-menu-icon="phone"', false)
             ->assertSee('class="directory-sidebar"', false);
     }
 

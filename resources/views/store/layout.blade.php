@@ -5,6 +5,7 @@
     <link rel="stylesheet" href="{{ asset('catalog/product-image.css') }}">
     <link rel="stylesheet" href="{{ asset('catalog/store.css') }}">
     <link rel="stylesheet" href="{{ asset('catalog/directory.css') }}?v={{ sha1_file(public_path('catalog/directory.css')) }}">
+    <link rel="stylesheet" href="{{ asset('catalog/menu-icons.css') }}?v={{ sha1_file(public_path('catalog/menu-icons.css')) }}">
     @if (($productPreview ?? false) || request()->routeIs('products.*', 'categories.*', 'quote.*', 'articles.*'))
         <link rel="stylesheet" href="{{ asset('catalog/subpages.css') }}">
     @endif
@@ -41,10 +42,12 @@
             @php($directory = $storeMenus['directory'])
             @if ($directory['placement'] === 'sidebar')
                 <a class="catalog-link" href="{{ request()->routeIs('products.index', 'categories.show') ? '#catalog-categories' : route('products.index') }}"
-                    @if(request()->routeIs('products.index', 'categories.show')) aria-current="page" @endif>☰ &nbsp; {{ $directory['label'] }}</a>
+                    @if(request()->routeIs('products.index', 'categories.show')) aria-current="page" @endif>
+                    <x-menu-label :icon="$directory['icon']">{{ $directory['label'] }}</x-menu-label>
+                </a>
             @else
                 <details class="classic-directory" data-directory>
-                    <summary class="catalog-link">☰ &nbsp; {{ $directory['label'] }}</summary>
+                    <summary class="catalog-link"><x-menu-label :icon="$directory['icon']">{{ $directory['label'] }}</x-menu-label></summary>
                     <div class="classic-directory-panel directory-tree">
                         @include('store.directory-items', ['items' => $directory['children']])
                         <a href="{{ route('products.index') }}">Xem tất cả phụ tùng <span aria-hidden="true">↗</span></a>
@@ -52,7 +55,9 @@
                 </details>
             @endif
             @foreach ($storeMenus['header'] as $item)
-                <a href="{{ $item['url'] }}" @if ($item['url'] === '/' && request()->routeIs('home')) aria-current="page" @endif>{{ $item['label'] }}</a>
+                <a href="{{ $item['url'] }}" @if ($item['url'] === '/' && request()->routeIs('home')) aria-current="page" @endif>
+                    <x-menu-label :icon="$item['icon'] ?? null">{{ $item['label'] }}</x-menu-label>
+                </a>
             @endforeach
         </div>
     </nav>
@@ -68,7 +73,7 @@
             @endif</a>
         <div><strong>Hỗ trợ tìm đúng phụ tùng</strong><a href="tel:+84938302308">0938 302 308</a></div>
         @foreach ($storeMenus['footer'] as $item)
-            <a href="{{ $item['url'] }}">{{ $item['label'] }} <span aria-hidden="true">↗</span></a>
+            <a href="{{ $item['url'] }}"><x-menu-label :icon="$item['icon'] ?? null">{{ $item['label'] }}</x-menu-label> <span aria-hidden="true">↗</span></a>
         @endforeach
     </div>
 </footer>

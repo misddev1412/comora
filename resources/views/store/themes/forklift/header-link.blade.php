@@ -1,1 +1,1 @@
-<a href="{{ $item['url'] }}" @if (filled($item['icon'] ?? null)) data-i="{{ $item['icon'] }}" @endif>{{ $item['label'] }}</a>
+<a href="{{ $item['url'] }}"><x-menu-label :icon="$item['icon'] ?? null">{{ $item['label'] }}</x-menu-label></a>

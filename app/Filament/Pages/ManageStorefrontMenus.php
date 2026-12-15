@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Forms\MenuIconPicker;
 use App\Models\StorefrontMenu;
 use App\Storefront\Storefront;
 use App\Storefront\StorefrontMenus;
@@ -131,7 +132,7 @@ class ManageStorefrontMenus extends Page
         $this->nextId = 1;
         $this->directoryTracksCategories = ! array_key_exists('children', $directory);
         $this->draft = [
-            'directory' => Arr::only($directory, ['label', 'placement']) + [
+            'directory' => Arr::only($directory, ['label', 'placement', 'icon']) + [
                 'children' => $this->indexItems($directory['children'] ?? StorefrontMenus::defaultDirectoryItems()),
             ],
             'header' => $this->indexItems($items['header']),
@@ -243,10 +244,11 @@ class ManageStorefrontMenus extends Page
             ->schema([
                 TextInput::make('label')->label('Tên mục gốc')->required()->maxLength(100),
                 Select::make('placement')->label('Hiển thị trên cửa hàng')->options(StorefrontMenus::PLACEMENTS)->required(),
+                MenuIconPicker::make(),
             ])
-            ->fillForm(fn (): array => Arr::only($this->draft['directory'], ['label', 'placement']))
+            ->fillForm(fn (): array => Arr::only($this->draft['directory'], ['label', 'placement', 'icon']))
             ->action(function (array $data): void {
-                $this->draft['directory'] = $data + $this->draft['directory'];
+                $this->draft['directory'] = $data + ['icon' => null] + $this->draft['directory'];
                 $this->hasChanges = true;
             });
     }
@@ -256,11 +258,7 @@ class ManageStorefrontMenus extends Page
         return Action::make('menuItem')
             ->modalHeading(fn (array $arguments): string => isset($arguments['id']) ? 'Chỉnh sửa mục menu' : 'Thêm mục menu')
             ->modalSubmitActionLabel('Áp dụng')
-            ->schema(fn (array $arguments): array => [
-                ...$this->linkFields(),
-                Select::make('icon')->label('Biểu tượng')->options(StorefrontMenus::ICONS)
-                    ->visible(fn (): bool => $this->theme === 'forklift' && ($arguments['location'] ?? '') === 'header'),
-            ])
+            ->schema($this->linkFields())
             ->fillForm(fn (array $arguments): array => isset($arguments['id'])
                 ? Arr::get($this->draft, $this->itemPath((int) $arguments['id']))
                 : ['link_type' => 'custom'])
@@ -342,7 +340,7 @@ class ManageStorefrontMenus extends Page
                 $items = StorefrontMenus::forTheme($theme);
                 [, $item] = $this->sidebarItem($items, $arguments);
 
-                return Arr::only($item, ['label', 'link_type', 'target_id', 'url']) + ['link_type' => 'custom'];
+                return Arr::only($item, ['label', 'link_type', 'target_id', 'url', 'icon']) + ['link_type' => 'custom'];
             })
             ->action(function (array $data, array $arguments): void {
                 DB::transaction(function () use ($data, $arguments): void {
@@ -350,7 +348,7 @@ class ManageStorefrontMenus extends Page
                     $menu = StorefrontMenu::whereKey($theme)->lockForUpdate()->first();
                     $items = StorefrontMenus::fromSavedItems($theme, $menu?->items ?? []);
                     [$path, $item] = $this->sidebarItem($items, $arguments);
-                    Arr::set($items, $path, $data + Arr::except($item, ['label', 'link_type', 'target_id', 'url']));
+                    Arr::set($items, $path, $data + Arr::except($item, ['label', 'link_type', 'target_id', 'url', 'icon']));
                     $menu->update(['items' => $items]);
                 });
 
@@ -392,13 +390,8 @@ class ManageStorefrontMenus extends Page
                 ->label(fn (Get $get): string => StorefrontMenus::TARGETS[$get('link_type')]['label'] ?? 'Nội dung')
                 ->visible(fn (Get $get): bool => isset(StorefrontMenus::TARGETS[$get('link_type')]))
                 ->required()->searchable()->live()
-                ->getSearchResultsUsing(function (Get $get, string $search): array {
-                    $type = $get('link_type');
-                    $name = StorefrontMenus::TARGETS[$type]['name'] ?? null;
-
-                    return $name === null ? [] : StorefrontMenus::targetQuery($type)
-                        ->where($name, 'ilike', '%'.trim($search).'%')->orderBy($name)->limit(25)->pluck($name, 'id')->all();
-                })
+                ->options(fn (Get $get, mixed $state): array => $this->targetOptions($get('link_type'), selected: $state))
+                ->getSearchResultsUsing(fn (Get $get, string $search): array => $this->targetOptions($get('link_type'), trim($search)))
                 ->getOptionLabelUsing(fn (Get $get, mixed $value): ?string => $this->targetLabel($get('link_type'), $value))
                 ->afterStateUpdated(function (Get $get, Set $set, mixed $state): void {
                     if (blank($get('label'))) {
@@ -412,7 +405,28 @@ class ManageStorefrontMenus extends Page
                     ? '~^https://[^/\x00-\x20\x5c]+[^\x00-\x20\x5c]*$~D'
                     : StorefrontMenus::SAFE_URL)
                 ->placeholder(fn (Get $get): string => $get('link_type') === 'external' ? 'https://…' : '/phu-tung'),
+            MenuIconPicker::make(),
         ];
+    }
+
+    private function targetOptions(?string $type, string $search = '', mixed $selected = null): array
+    {
+        $name = StorefrontMenus::TARGETS[$type]['name'] ?? null;
+        if ($name === null) {
+            return [];
+        }
+
+        $options = StorefrontMenus::targetQuery($type)
+            ->when($search !== '', fn ($query) => $query->where($name, 'ilike', '%'.$search.'%'))
+            ->orderBy($name)->orderBy('id')->limit(25)->pluck($name, 'id')->all();
+
+        if (! is_int($selected) && ! is_string($selected)) {
+            return $options;
+        }
+
+        $selectedLabel = $options[$selected] ?? $this->targetLabel($type, $selected);
+
+        return $selectedLabel === null ? $options : [$selected => $selectedLabel] + $options;
     }
 
     private function targetLabel(?string $type, mixed $id): ?string

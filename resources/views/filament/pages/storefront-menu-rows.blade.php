@@ -28,7 +28,8 @@
                     wire:click="toggleBranch({{ $id }})" />
             @endif
             <button type="button" class="menu-tree-name" wire:click="mountAction('menuItem', { id: {{ $id }}, location: '{{ $active }}' })">
-                <strong>{{ $item['label'] }}</strong><span>{{ $type }}@if ($children !== []) · {{ count($children) }} mục con @endif</span>
+                <strong><x-menu-label :icon="$item['icon'] ?? null">{{ $item['label'] }}</x-menu-label></strong>
+                <span>{{ $type }}@if ($children !== []) · {{ count($children) }} mục con @endif</span>
             </button>
             <div class="menu-tree-actions">
                 @if ($branch)
