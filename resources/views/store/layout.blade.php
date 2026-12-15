@@ -4,6 +4,7 @@
     @include('store.metadata')
     <link rel="stylesheet" href="{{ asset('catalog/product-image.css') }}">
     <link rel="stylesheet" href="{{ asset('catalog/store.css') }}">
+    <link rel="stylesheet" href="{{ asset('catalog/directory.css') }}?v={{ sha1_file(public_path('catalog/directory.css')) }}">
     @if (($productPreview ?? false) || request()->routeIs('products.*', 'categories.*', 'quote.*', 'articles.*'))
         <link rel="stylesheet" href="{{ asset('catalog/subpages.css') }}">
     @endif
@@ -37,7 +38,19 @@
     </div>
     <nav class="navigation" aria-label="Điều hướng chính">
         <div class="wrap nav-links">
-            <a class="catalog-link" href="{{ route('products.index') }}" @if(request()->routeIs('products.index', 'categories.show')) aria-current="page" @endif>☰ &nbsp; Danh mục phụ tùng</a>
+            @php($directory = $storeMenus['directory'])
+            @if ($directory['placement'] === 'sidebar')
+                <a class="catalog-link" href="{{ request()->routeIs('products.index', 'categories.show') ? '#catalog-categories' : route('products.index') }}"
+                    @if(request()->routeIs('products.index', 'categories.show')) aria-current="page" @endif>☰ &nbsp; {{ $directory['label'] }}</a>
+            @else
+                <details class="classic-directory" data-directory>
+                    <summary class="catalog-link">☰ &nbsp; {{ $directory['label'] }}</summary>
+                    <div class="classic-directory-panel directory-tree">
+                        @include('store.directory-items', ['items' => $directory['children']])
+                        <a href="{{ route('products.index') }}">Xem tất cả phụ tùng <span aria-hidden="true">↗</span></a>
+                    </div>
+                </details>
+            @endif
             @foreach ($storeMenus['header'] as $item)
                 <a href="{{ $item['url'] }}" @if ($item['url'] === '/' && request()->routeIs('home')) aria-current="page" @endif>{{ $item['label'] }}</a>
             @endforeach

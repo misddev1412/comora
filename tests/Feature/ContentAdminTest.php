@@ -45,15 +45,19 @@ class ContentAdminTest extends AdminTestCase
             'title' => 'Bài viết menu', 'slug' => 'bai-viet-menu', 'body' => '<p>Nội dung</p>', 'published_at' => now()->subMinute(),
         ]);
 
-        Livewire::test(ManageStorefrontMenus::class)->set('theme', 'classic')->fillForm([
-            'header' => [
-                ['label' => 'Sản phẩm', 'link_type' => 'product', 'target_id' => $product->id],
-                ['label' => 'Danh mục', 'link_type' => 'category', 'target_id' => $category->id],
-                ['label' => 'Tin tức', 'link_type' => 'article', 'target_id' => $article->id],
-                ['label' => 'Website', 'link_type' => 'external', 'url' => 'https://example.com/about'],
-                ['label' => 'Liên hệ', 'url' => '/lien-he'],
-            ],
-        ])->call('save')->assertHasNoErrors();
+        StorefrontMenu::create(['theme' => 'classic', 'items' => ['header' => []]]);
+        $editor = Livewire::test(ManageStorefrontMenus::class)->set('theme', 'classic');
+        foreach ([
+            ['label' => 'Sản phẩm', 'link_type' => 'product', 'target_id' => $product->id],
+            ['label' => 'Danh mục', 'link_type' => 'category', 'target_id' => $category->id],
+            ['label' => 'Tin tức', 'link_type' => 'article', 'target_id' => $article->id],
+            ['label' => 'Website', 'link_type' => 'external', 'url' => 'https://example.com/about'],
+            ['label' => 'Liên hệ', 'link_type' => 'custom', 'url' => '/lien-he'],
+        ] as $item) {
+            $editor->mountAction(TestAction::make('menuItem')->arguments(['location' => 'header']))
+                ->fillForm($item)->callMountedAction()->assertHasNoFormErrors();
+        }
+        $editor->call('save')->assertHasNoErrors();
 
         $product->update(['slug' => 'san-pham-menu-moi']);
         $article->update(['published_at' => null]);
@@ -105,26 +109,72 @@ class ContentAdminTest extends AdminTestCase
         ]]);
 
         $editor = Livewire::test(ManageStorefrontMenus::class)->set('theme', 'forklift');
-        $directory = array_values($editor->get('data.directory.children'));
+        $directory = $editor->get('draft.directory.children');
         $this->assertSame(['Mục A', 'Mục B'], array_column($directory, 'label'));
-        $editor->fillForm(['directory' => ['label' => 'Danh mục phụ tùng', 'children' => [
-            ['label' => 'Mục B', 'link_type' => 'external', 'url' => 'https://example.com/parts', 'children' => [
-                ['label' => 'Liên kết con', 'link_type' => 'custom', 'url' => '/lien-ket-con'],
-            ]],
-            $directory[0],
-        ]]])->call('save')->assertHasNoFormErrors();
+        [$a, $b] = array_keys($directory);
+        $editor->call('moveItem', $b, $a, 'before')
+            ->mountAction(TestAction::make('menuItem')->arguments(['location' => 'directory', 'id' => $b]))
+            ->fillForm(['label' => 'Mục B', 'link_type' => 'external', 'url' => 'https://example.com/parts'])
+            ->callMountedAction()->assertHasNoFormErrors();
+        $editor->mountAction(TestAction::make('menuItem')->arguments(['location' => 'directory', 'parent' => $b]))
+            ->fillForm(['label' => 'Liên kết con', 'link_type' => 'custom', 'url' => '/lien-ket-con'])
+            ->callMountedAction()->assertHasNoFormErrors();
+        $editor->mountAction(TestAction::make('directorySettings'))
+            ->fillForm(['label' => 'Danh mục phụ tùng', 'placement' => 'both'])
+            ->callMountedAction()->assertHasNoFormErrors();
+        $editor->call('save')->assertHasNoErrors()->call('save')->assertHasNoErrors();
 
         $items = $menu->fresh()->items;
         $this->assertArrayNotHasKey('sidebar', $items);
         $this->assertSame(StorefrontMenus::DIRECTORY, $items['header'][0]['kind']);
         $this->assertSame('Bài viết', $items['header'][1]['label']);
+        $this->assertSame('both', $items['header'][0]['placement']);
+        $this->assertSame('sidebar', StorefrontMenus::linksForTheme('classic')['directory']['placement']);
         $category->update(['slug' => 'danh-muc-cap-nhat']);
 
         $this->get(route('admin.storefront-live.preview'))->assertOk()
             ->assertSeeInOrder(['data-directory', 'Danh mục phụ tùng', 'Mục B', 'Liên kết con', 'Mục A'], false)
             ->assertSee('href="https://example.com/parts"', false)
             ->assertSee('href="/danh-muc/danh-muc-cap-nhat"', false)
-            ->assertDontSee('data-home-element="sidebar"', false);
+            ->assertSee('class="directory-sidebar"', false);
+    }
+
+    public function test_directory_reparenting_validates_depth_and_rejects_a_stale_save(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $menu = StorefrontMenu::create(['theme' => 'forklift', 'items' => ['sidebar' => [
+            ['label' => 'Nhóm', 'url' => '/phu-tung', 'children' => [['label' => 'Mục con', 'url' => '/tin-tuc']]],
+            ['label' => 'Đích', 'url' => '/'],
+        ]]]);
+
+        $editor = Livewire::test(ManageStorefrontMenus::class)->set('theme', 'forklift');
+        $items = $editor->get('draft.directory.children');
+        [$group, $target] = array_keys($items);
+        $child = array_key_first($items[$group]['children']);
+        $editor->call('moveItem', $group, $target, 'inside')->assertHasErrors('menu');
+        $editor->call('moveItem', $child, $target, 'inside')->assertHasNoErrors();
+        $this->assertSame('Mục con', $editor->get("draft.directory.children.{$target}.children.{$child}.label"));
+
+        $menu->update(['items' => ['header' => [['label' => 'Đã lưu từ phiên khác', 'url' => '/']]]]);
+        $editor->call('save')->assertHasErrors('menu');
+        $this->assertSame('Đã lưu từ phiên khác', $menu->fresh()->items['header'][0]['label']);
+    }
+
+    public function test_changing_the_directory_placement_keeps_automatic_categories_in_sync(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+
+        Livewire::test(ManageStorefrontMenus::class)->set('theme', 'classic')
+            ->mountAction(TestAction::make('directorySettings'))
+            ->fillForm(['label' => 'Danh mục Classic', 'placement' => 'dropdown'])
+            ->callMountedAction()->assertHasNoFormErrors()
+            ->call('save')->assertHasNoErrors();
+
+        Category::create(['name' => 'Danh mục thêm sau', 'slug' => 'danh-muc-them-sau']);
+        $directory = StorefrontMenus::linksForTheme('classic')['directory'];
+        $this->assertSame('dropdown', $directory['placement']);
+        $this->assertContains('/danh-muc/danh-muc-them-sau', array_column($directory['children'], 'url'));
+        $this->assertArrayNotHasKey('children', StorefrontMenu::findOrFail('classic')->items['directory']);
     }
 
     public function test_article_can_be_previewed_before_saving_and_keeps_its_url_when_renamed(): void

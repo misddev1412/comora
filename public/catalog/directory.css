@@ -1,0 +1,66 @@
+.directory-sidebar {
+    min-width: 0;
+    border: 1px solid var(--line, #dce2e9);
+    border-radius: 10px;
+    background: white;
+    color: var(--navy, #101d30);
+}
+[data-theme="classic"] .directory-sidebar { scroll-margin-top: 9rem; }
+.directory-sidebar > details > summary {
+    padding: .8rem .9rem;
+    background: var(--navy, #0d1d32);
+    color: white;
+    border-radius: 9px 9px 0 0;
+    font-weight: 700;
+    cursor: pointer;
+}
+.directory-sidebar > details:not([open]) > summary { border-radius: 9px; }
+.directory-tree { overflow-wrap: anywhere; }
+.directory-sidebar .directory-tree { max-height: min(62vh, 34rem); overflow: auto; overscroll-behavior: contain; }
+.directory-tree :is(a, summary) {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .6rem;
+    padding: .65rem .85rem;
+    border-bottom: 1px solid var(--line, #eef1f5);
+    font-size: .9rem;
+    line-height: 1.4;
+    font-weight: 600;
+    text-decoration: none;
+}
+.directory-tree summary { list-style: none; cursor: pointer; }
+.directory-tree summary::-webkit-details-marker { display: none; }
+.directory-tree summary::after { content: '+'; }
+.directory-tree details[open] > summary::after { content: '−'; }
+.directory-tree details > :not(summary) { margin-inline-start: .75rem; }
+.directory-tree :is(a:hover, summary:hover, [aria-current="page"]) { background: var(--surface, #fff4cb); }
+
+.catalog-layout:not(.has-directory-sidebar), .sub-catalog:not(.has-directory-sidebar) { grid-template-columns: minmax(0, 1fr); }
+.nav-links:has(.classic-directory) { overflow: visible; flex-wrap: wrap; }
+.classic-directory { position: relative; color: var(--navy, #10233b); }
+.classic-directory > summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: 1.05rem;
+    font-weight: 650;
+    cursor: pointer;
+    list-style: none;
+}
+.classic-directory > summary::-webkit-details-marker { display: none; }
+.classic-directory-panel {
+    position: absolute;
+    inset: 100% auto auto 0;
+    z-index: 5;
+    width: min(22rem, 92vw);
+    max-height: min(60vh, 32rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--line, #dce2e9);
+    border-radius: 0 0 10px 10px;
+    background: white;
+    box-shadow: 0 8px 24px #10233b26;
+}
+.classic-directory-panel a { color: var(--navy, #10233b); white-space: normal; }
+.classic-directory-panel a:hover { background: var(--surface, #fff4e8); }

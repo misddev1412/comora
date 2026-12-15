@@ -110,3 +110,19 @@ article:focus-within {
 @media (max-width: 760px) {
     .dock[data-dock-side="left"] { inset-inline-start: 9px; }
 }
+
+.menu nav .directory-sidebar-link { display: none; }
+@media (min-width: 961px) {
+    .layout.has-directory-sidebar { grid-template-columns: minmax(190px, 255px) minmax(0, 1fr); column-gap: 24px; }
+    .has-directory-sidebar > .directory-sidebar { position: sticky; top: 12px; }
+    .menu .directory-mobile { display: none; }
+    .menu nav .directory-sidebar-link {
+        display: flex;
+        padding: 15px clamp(10px, 1.4vw, 22px);
+        background: var(--y);
+        color: var(--n);
+    }
+}
+@media (max-width: 960px) {
+    .has-directory-sidebar > .directory-sidebar { display: none; }
+}

@@ -11,7 +11,10 @@
 @endphp
 <x-store.breadcrumbs :links="$crumbs" :current="$pageTitle" />
 
-<div class="layout mga-listing">
+<div @class(['layout mga-listing', 'has-directory-sidebar' => $storeMenus['directory']['placement'] !== 'dropdown'])>
+    @if ($storeMenus['directory']['placement'] !== 'dropdown')
+        @include('store.categories')
+    @endif
     <section class="content" id="parts" aria-label="Danh sách phụ tùng">
         <div class="row mga-listing-heading">
             <h1><i data-i="box"></i><span class="sectionName">{{ $pageTitle }}</span></h1>

@@ -1,21 +1,106 @@
-<x-filament-panels::page>
-    <label class="admin-form-field">
-        Giao diện cửa hàng
-        <x-filament::input.wrapper>
-            <x-filament::input.select wire:model.live="theme">
-                @foreach (\App\Storefront\Storefront::THEMES as $key => $name)
-                    <option value="{{ $key }}">{{ $name }}</option>
-                @endforeach
-            </x-filament::input.select>
-        </x-filament::input.wrapper>
-    </label>
+@php
+    use App\Filament\ActionIcons;
+    use App\Storefront\Storefront;
+    use App\Storefront\StorefrontMenus;
 
-    <form wire:submit="save" wire:key="menus-{{ $theme }}" class="admin-form">
-        {{ $this->form }}
-        <div class="admin-form-actions">
-            <x-filament::button :icon="\App\Filament\ActionIcons::RESET" type="button" color="gray" outlined wire:click="resetMenus"
-                wire:confirm="Khôi phục menu mặc định của giao diện này?">Khôi phục menu mặc định</x-filament::button>
-            <x-filament::button :icon="\App\Filament\ActionIcons::SAVE" type="submit">Lưu menu</x-filament::button>
+    $locations = ['directory' => 'Danh mục phụ tùng', 'header' => 'Thanh điều hướng', 'footer' => 'Chân trang'];
+    $active = array_key_exists($location, $locations) ? $location : 'directory';
+@endphp
+
+<x-filament-panels::page>
+    <div class="menu-editor" x-data="{
+        source: null,
+        target: null,
+        drop(id, position) {
+            if (this.source === null) return;
+            const source = this.source;
+            this.source = this.target = null;
+            $wire.moveItem(source, id, position);
+        }
+    }" x-on:dragend="source = target = null">
+        <div class="menu-editor-toolbar">
+            <label class="menu-editor-theme">
+                Giao diện
+                <x-filament::input.wrapper>
+                    <x-filament::input.select
+                        x-on:change="
+                            if (!$wire.hasChanges || confirm('Bỏ các thay đổi chưa lưu và chuyển giao diện?')) {
+                                $wire.set('theme', $event.target.value);
+                            } else {
+                                $event.target.value = $wire.theme;
+                            }
+                        ">
+                        @foreach (Storefront::THEMES as $key => $name)
+                            <option value="{{ $key }}" @selected($theme === $key)>{{ $name }}</option>
+                        @endforeach
+                    </x-filament::input.select>
+                </x-filament::input.wrapper>
+            </label>
+            <div class="menu-editor-save">
+                @if ($hasChanges)
+                    <span role="status">Có thay đổi chưa lưu</span>
+                @endif
+                <x-filament::button tag="a" :href="route('admin.storefront-theme.preview', $theme)" target="_blank" rel="noopener"
+                    :icon="ActionIcons::OPEN" color="gray" outlined>Xem giao diện</x-filament::button>
+                <x-filament::button :icon="ActionIcons::RESET" color="gray" outlined
+                    wire:click="resetMenus" wire:confirm="Khôi phục menu mặc định của giao diện này?">
+                    Khôi phục mặc định
+                </x-filament::button>
+                <x-filament::button :icon="ActionIcons::SAVE" wire:click="save" wire:loading.attr="disabled">
+                    Lưu menu
+                </x-filament::button>
+            </div>
         </div>
-    </form>
+
+        @error('menu')
+            <p role="alert" class="category-tree-error">{{ $message }}</p>
+        @enderror
+
+        <div class="menu-editor-workspace" wire:key="menus-{{ $theme }}">
+            <nav class="menu-editor-locations" aria-label="Vị trí menu">
+                @foreach ($locations as $key => $title)
+                    <button type="button" wire:click="$set('location', '{{ $key }}')" @if($active === $key) aria-current="true" @endif>
+                        {{ $title }}
+                    </button>
+                @endforeach
+            </nav>
+
+            <section class="menu-editor-tree" id="category-sidebar" aria-labelledby="menu-location-title" wire:key="location-{{ $theme }}-{{ $active }}">
+                <div class="menu-editor-heading">
+                    <div>
+                        <h2 id="menu-location-title">{{ $locations[$active] }}</h2>
+                        <p>Kéo tay nắm để sắp xếp. Chọn tên mục để sửa liên kết.</p>
+                    </div>
+                    <x-filament::button :icon="ActionIcons::ADD" color="gray" outlined
+                        wire:click="mountAction('menuItem', { location: '{{ $active }}' })">
+                        Thêm mục
+                    </x-filament::button>
+                </div>
+
+                @if ($active === 'directory')
+                    <div class="menu-tree-row menu-tree-root" data-menu-row="0">
+                        <x-filament::icon-button :icon="$expanded[0] ? ActionIcons::COLLAPSE : ActionIcons::EXPAND"
+                            :label="$expanded[0] ? 'Thu gọn cây danh mục' : 'Mở cây danh mục'" color="gray"
+                            :aria-expanded="$expanded[0] ? 'true' : 'false'" aria-controls="menu-directory-items" wire:click="toggleBranch(0)" />
+                        <button type="button" class="menu-tree-name" wire:click="mountAction('directorySettings')">
+                            <strong>{{ $draft['directory']['label'] }}</strong>
+                            <span>{{ StorefrontMenus::PLACEMENTS[$draft['directory']['placement']] }}</span>
+                        </button>
+                        <x-filament::button :icon="ActionIcons::EDIT" color="gray" size="sm" outlined
+                            wire:click="mountAction('directorySettings')">Bố trí</x-filament::button>
+                    </div>
+                    <div id="menu-directory-items" @if (!$expanded[0]) hidden @endif>
+                        @if ($expanded[0])
+                            @include('filament.pages.storefront-menu-rows', ['items' => $draft['directory']['children'], 'depth' => 1])
+                        @endif
+                    </div>
+                    <div class="category-tree-drop menu-tree-drop" data-menu-drop="0" x-cloak x-show="source !== null"
+                        :data-active="target === 'inside-0'" x-on:dragover.prevent="target = 'inside-0'"
+                        x-on:drop.prevent.stop="drop(0, 'inside')">Chuyển về cấp đầu của danh mục</div>
+                @else
+                    @include('filament.pages.storefront-menu-rows', ['items' => $draft[$active], 'depth' => 0])
+                @endif
+            </section>
+        </div>
+    </div>
 </x-filament-panels::page>

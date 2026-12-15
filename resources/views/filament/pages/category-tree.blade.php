@@ -11,9 +11,9 @@
     }" x-on:dragend="dragged = target = null">
         <p class="category-tree-hint">
             @if ($usesCustomSidebar)
-                <strong>Sidebar đang dùng menu riêng.</strong> Sắp xếp trong <strong>Sidebar cửa hàng</strong>.
+                <strong>Cửa hàng đang dùng cây menu riêng.</strong> Sắp xếp trong <strong>Menu danh mục phụ tùng</strong>.
             @else
-                <strong>Sidebar đang dùng cây danh mục này.</strong> Vào <strong>Sửa nhanh</strong> để bật hoặc tắt từng mục.
+                <strong>Menu cửa hàng đang dùng cây danh mục này.</strong> Vào <strong>Sửa nhanh</strong> để bật hoặc tắt từng mục.
             @endif
         </p>
         <div class="category-tree-toolbar">

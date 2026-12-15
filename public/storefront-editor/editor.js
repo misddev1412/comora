@@ -1568,7 +1568,7 @@
                 return;
             }
             if (event.target.closest('[data-category-retry]')) return;
-            if (event.target.closest('[data-directory] > summary')) return;
+            if (event.target.closest('[data-directory] > summary, .directory-sidebar > details > summary')) return;
             const sidebarItem = event.target.closest(sidebarEditSelector);
             if (sidebarItem) {
                 if (!sidebarItem.matches('summary')) event.preventDefault();
@@ -1690,7 +1690,7 @@
         }, true);
         for (const control of doc.querySelectorAll('a, button, input, textarea, select')) {
             if (control === primaryPhone) continue;
-            if (control.closest('header')) control.inert = true;
+            if (control.closest('header') && !control.closest('[data-directory]')) control.inert = true;
             if (!control.matches(sidebarEditSelector + ', [data-home-record], [data-catalog-edit], .preview-section-toolbar button')) control.setAttribute('tabindex', '-1');
         }
         doc.querySelectorAll('footer, input, textarea, select').forEach(element => { element.inert = true; });

@@ -381,6 +381,17 @@ function showAll() {
 }
 
 function directory() {
+    const sidebarLink = $('.directory-sidebar-link')
+    if (sidebarLink?.offsetWidth) {
+        const sidebar = $(sidebarLink.hash)
+        if (sidebar) {
+            const sidebarDetails = sidebar.querySelector('details')
+            sidebarDetails.open = true
+            sidebarDetails.querySelector('summary').focus()
+            sidebar.scrollIntoView({block: 'start'})
+            return
+        }
+    }
     directoryMenu.open = true
     directoryMenu.querySelector('summary').focus()
     directoryMenu.scrollIntoView({block: 'nearest'})

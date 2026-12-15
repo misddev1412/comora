@@ -55,7 +55,7 @@ class ManageCategories extends Page
         return [
             Action::make('manageSidebar')->label('Menu danh mục phụ tùng')->icon(ActionIcons::OPEN)
                 ->color('gray')->outlined()
-                ->visible(fn (): bool => app(Storefront::class)->theme === 'forklift' && ManageStorefrontMenus::canAccess())
+                ->visible(fn (): bool => ManageStorefrontMenus::canAccess())
                 ->url(fn (): string => ManageStorefrontMenus::getUrl().'#category-sidebar'),
             CreateAction::make()->label('Thêm danh mục'),
         ];
@@ -83,7 +83,7 @@ class ManageCategories extends Page
         return [
             'roots' => $roots,
             'reorderEnabled' => $search === '',
-            'usesCustomSidebar' => $theme === 'forklift' && array_key_exists('sidebar', StorefrontMenus::forTheme($theme)),
+            'usesCustomSidebar' => array_key_exists('children', StorefrontMenus::directory($theme, StorefrontMenus::forTheme($theme))),
         ];
     }
 

@@ -12,6 +12,12 @@ class StorefrontMenus
 {
     public const DIRECTORY = 'parts-directory';
 
+    public const PLACEMENTS = [
+        'dropdown' => 'Menu thả xuống',
+        'sidebar' => 'Sidebar danh mục',
+        'both' => 'Menu thả xuống và sidebar',
+    ];
+
     public const SAFE_URL = '~^(?:/(?!/)|\#|https://[^/\x00-\x20\x5c]+)[^\x00-\x20\x5c]*$~D';
 
     public const ICONS = [
@@ -37,8 +43,11 @@ class StorefrontMenus
 
     public static function forTheme(string $theme): array
     {
-        $items = StorefrontMenu::find($theme)?->items ?? [];
+        return self::fromSavedItems($theme, StorefrontMenu::find($theme)?->items ?? []);
+    }
 
+    public static function fromSavedItems(string $theme, array $items): array
+    {
         return $theme === 'forklift' ? self::withDirectory($items) : $items + self::defaults($theme);
     }
 
@@ -61,6 +70,18 @@ class StorefrontMenus
         $items['header'] = [$directory, ...array_values($header)];
 
         return $items;
+    }
+
+    public static function directory(string $theme, array $items): array
+    {
+        $directory = ($theme === 'forklift' ? $items['header'][0] : ($items['directory'] ?? [])) + [
+            'label' => 'Danh mục phụ tùng',
+        ];
+        $directory['placement'] = isset(self::PLACEMENTS[$directory['placement'] ?? ''])
+            ? $directory['placement']
+            : ($theme === 'forklift' ? 'dropdown' : 'sidebar');
+
+        return $directory;
     }
 
     public static function defaultDirectoryItems(): array
@@ -87,9 +108,13 @@ class StorefrontMenus
     public static function linksForTheme(string $theme, bool $editor = false): array
     {
         $menus = self::forTheme($theme);
-        $automaticDirectory = $theme === 'forklift' && ! array_key_exists('children', $menus['header'][0]);
+        $directory = self::directory($theme, $menus);
+        $automaticDirectory = ! array_key_exists('children', $directory);
         if ($automaticDirectory) {
-            $menus['header'][0]['children'] = self::defaultDirectoryItems();
+            $directory['children'] = self::defaultDirectoryItems();
+        }
+        if ($theme === 'forklift') {
+            array_shift($menus['header']);
         }
         $references = [];
         $collect = function (array $items) use (&$collect, &$references): void {
@@ -101,7 +126,7 @@ class StorefrontMenus
                 $collect($item['children'] ?? []);
             }
         };
-        foreach ($menus as $items) {
+        foreach ([$menus['header'], $menus['footer'], $directory['children']] as $items) {
             $collect($items);
         }
 
@@ -110,7 +135,7 @@ class StorefrontMenus
             $slugs[$type] = self::targetQuery($type)->whereKey(array_unique($ids))->pluck('slug', 'id');
         }
 
-        $resolve = function (array $items, ?string $path = null) use (&$resolve, $slugs, $editor, $automaticDirectory): array {
+        $resolve = function (array $items, ?string $path = null) use (&$resolve, $slugs): array {
             $links = [];
             foreach ($items as $index => $item) {
                 $itemPath = $path === null ? null : $path.$index;
@@ -118,11 +143,7 @@ class StorefrontMenus
                     $item['editor_key'] = $itemPath.':'.self::itemFingerprint($item);
                 }
                 if (isset($item['children'])) {
-                    $childPath = $itemPath === null ? null : $itemPath.'.children.';
-                    if (($item['kind'] ?? null) === self::DIRECTORY && $editor && ! $automaticDirectory) {
-                        $childPath = 'header.0.children.';
-                    }
-                    $item['children'] = $resolve($item['children'], $childPath);
+                    $item['children'] = $resolve($item['children'], $itemPath === null ? null : $itemPath.'.children.');
                 }
                 $type = $item['link_type'] ?? '';
                 if (isset(self::TARGETS[$type])) {
@@ -138,7 +159,16 @@ class StorefrontMenus
             return $links;
         };
 
-        return array_map($resolve, $menus);
+        $menus['header'] = $resolve($menus['header']);
+        $menus['footer'] = $resolve($menus['footer']);
+        $path = $theme === 'forklift' ? 'header.0.children.' : 'directory.children.';
+        $directory['children'] = $resolve($directory['children'], $editor && ! $automaticDirectory ? $path : null);
+        $menus['directory'] = $directory;
+        if ($theme === 'forklift') {
+            array_unshift($menus['header'], $directory);
+        }
+
+        return $menus;
     }
 
     public static function itemFingerprint(array $item): string

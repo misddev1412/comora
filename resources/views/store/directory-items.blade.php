@@ -15,15 +15,15 @@
     @endphp
     @if (!empty($item['children']))
         <details @if ($containsCurrent($item)) open @endif>
-            <summary @include('store.themes.forklift.directory-edit-attributes')>{{ $item['label'] }}</summary>
+            <summary @include('store.directory-edit-attributes')>{{ $item['label'] }}</summary>
             @if ($href !== '#')
                 <a href="{{ $href }}" @if ($isCurrent($item)) aria-current="page" @endif
-                    @include('store.themes.forklift.directory-edit-attributes')>Xem tất cả {{ $item['label'] }} <span aria-hidden="true">↗</span></a>
+                    @include('store.directory-edit-attributes')>Xem tất cả {{ $item['label'] }} <span aria-hidden="true">↗</span></a>
             @endif
-            @include('store.themes.forklift.directory-items', ['items' => $item['children']])
+            @include('store.directory-items', ['items' => $item['children']])
         </details>
     @else
         <a href="{{ $href }}" @if ($isCurrent($item)) aria-current="page" @endif
-            @include('store.themes.forklift.directory-edit-attributes')>{{ $item['label'] }} <span aria-hidden="true">↗</span></a>
+            @include('store.directory-edit-attributes')>{{ $item['label'] }} <span aria-hidden="true">↗</span></a>
     @endif
 @endforeach

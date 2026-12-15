@@ -33,6 +33,10 @@
 @php
     $headerLinks = $storeMenus['header'];
     $directory = array_shift($headerLinks);
+    $sidebarAnchor = request()->routeIs('products.index', 'categories.show')
+        ? '#catalog-categories'
+        : (isset($catalogRows) ? $homeLayout->anchor('catalog', 'catalog-categories') : null);
+    $useSidebarLink = $directory['placement'] === 'sidebar' && $sidebarAnchor;
     $catalogAnchor = $homeLayout->anchor('catalog', 'parts');
     $contactAnchor = $homeLayout->anchor('contact', 'contact');
     $serviceAnchor = $homeLayout->anchor('services', 'service');
@@ -47,11 +51,14 @@
         return $item;
     }, $headerLinks), fn (array $item): bool => $item['url'] !== null);
 @endphp
-<details class="directory" data-directory>
+@if ($useSidebarLink)
+    <a class="directory-sidebar-link" href="{{ $sidebarAnchor }}" data-i="menu">{{ $directory['label'] }}</a>
+@endif
+<details @class(['directory', 'directory-mobile' => $useSidebarLink]) data-directory>
     <summary data-i="menu">{{ $directory['label'] }}</summary>
     <div class="directory-panel">
         <div class="directory-tree">
-            @include('store.themes.forklift.directory-items', ['items' => $directory['children']])
+            @include('store.directory-items', ['items' => $directory['children']])
             <a href="{{ route('products.index') }}">Xem tất cả phụ tùng <span aria-hidden="true">↗</span></a>
         </div>
         @if ($headerLinks !== [])

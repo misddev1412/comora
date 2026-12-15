@@ -15,8 +15,10 @@
     <div class="editorial-content category-description">{!! $categoryDescription !!}</div>
 @endif
 
-<div class="sub-catalog">
-    @include('store.categories')
+<div @class(['sub-catalog', 'has-directory-sidebar' => $storeMenus['directory']['placement'] !== 'dropdown'])>
+    @if ($storeMenus['directory']['placement'] !== 'dropdown')
+        @include('store.categories')
+    @endif
     <section class="sub-results" aria-label="Danh sách phụ tùng">
         <div class="sub-results-bar">
             <p><strong>{{ number_format($products->total(), 0, ',', '.') }}</strong> phụ tùng @if ($term !== '') cho <strong>“{{ $term }}”</strong>@endif</p>
