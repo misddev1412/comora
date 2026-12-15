@@ -122,11 +122,18 @@ class StorefrontMenus
         }
 
         $slugs = [];
+        $linkedCategories = collect();
         foreach ($references as $type => $ids) {
-            $slugs[$type] = self::targetQuery($type)->whereKey(array_unique($ids))->pluck('slug', 'id');
+            $query = self::targetQuery($type)->whereKey(array_unique($ids));
+            if ($type === 'category') {
+                $linkedCategories = $query->get(['id', 'slug', 'image_url', 'icon'])->keyBy('id');
+                $slugs[$type] = $linkedCategories->pluck('slug', 'id');
+            } else {
+                $slugs[$type] = $query->pluck('slug', 'id');
+            }
         }
 
-        $resolve = function (array $items, ?string $path = null) use (&$resolve, $slugs): array {
+        $resolve = function (array $items, ?string $path = null) use (&$resolve, $slugs, $linkedCategories): array {
             $links = [];
             foreach ($items as $index => $item) {
                 $itemPath = $path === null ? null : $path.$index;
@@ -143,6 +150,11 @@ class StorefrontMenus
                         continue;
                     }
                     $item['url'] = $slug === null ? '#' : self::TARGETS[$type]['path'].rawurlencode($slug);
+                    if ($type === 'category' && ! filled($item['icon'] ?? null)) {
+                        $category = $linkedCategories[$item['target_id'] ?? 0] ?? null;
+                        $item['image_url'] = $category?->image_url;
+                        $item['icon'] = $category?->icon;
+                    }
                 }
                 $links[] = $item;
             }

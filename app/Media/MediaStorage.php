@@ -37,7 +37,7 @@ class MediaStorage
         'video/webm' => 'webm',
     ];
 
-    private const PUBLIC_DIRECTORIES = ['products', 'articles', 'brands', 'storefront', 'admin'];
+    private const PUBLIC_DIRECTORIES = ['products', 'articles', 'brands', 'categories', 'storefront', 'admin'];
 
     public static function isVideoUrl(string $url): bool
     {

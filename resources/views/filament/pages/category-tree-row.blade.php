@@ -55,7 +55,7 @@
         </span>
         <div class="category-tree-title">
             <div>
-                <strong>{{ $category->name }}</strong>
+                <strong><x-menu-label :icon="$category->icon" :image="$category->image_url">{{ $category->name }}</x-menu-label></strong>
                 @if ($category->show_on_home || ! $category->show_in_sidebar)
                     <div class="category-tree-placements">
                         @if ($category->show_on_home)<span class="category-tree-label">Trang chủ</span>@endif

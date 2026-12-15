@@ -15,7 +15,7 @@
     @endphp
     @if (!empty($item['children']))
         <details @if ($containsCurrent($item)) open @endif>
-            <summary @include('store.directory-edit-attributes')><x-menu-label :icon="$item['icon'] ?? null">{{ $item['label'] }}</x-menu-label></summary>
+            <summary @include('store.directory-edit-attributes')><x-menu-label :icon="$item['icon'] ?? null" :image="$item['image_url'] ?? null">{{ $item['label'] }}</x-menu-label></summary>
             @if ($href !== '#')
                 <a href="{{ $href }}" @if ($isCurrent($item)) aria-current="page" @endif
                     @include('store.directory-edit-attributes')>Xem tất cả {{ $item['label'] }} <span aria-hidden="true">↗</span></a>
@@ -24,6 +24,6 @@
         </details>
     @else
         <a href="{{ $href }}" @if ($isCurrent($item)) aria-current="page" @endif
-            @include('store.directory-edit-attributes')><x-menu-label :icon="$item['icon'] ?? null">{{ $item['label'] }}</x-menu-label> <span aria-hidden="true">↗</span></a>
+            @include('store.directory-edit-attributes')><x-menu-label :icon="$item['icon'] ?? null" :image="$item['image_url'] ?? null">{{ $item['label'] }}</x-menu-label> <span aria-hidden="true">↗</span></a>
     @endif
 @endforeach

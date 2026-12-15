@@ -5,7 +5,11 @@
     align-items: stretch;
     gap: 0;
     font-weight: inherit;
+    overflow-wrap: anywhere;
 }
+
+.part-link > div { flex-grow: 1; }
+.part-link .line svg { flex-shrink: 0; }
 
 article:focus-within {
     outline: 2px solid #254366;
@@ -47,11 +51,22 @@ article:focus-within {
     display: none !important;
 }
 .home-category-products { margin-block-start: clamp(1.5rem, 4vw, 2.5rem); }
-.catalog-home-items { display: grid; gap: clamp(1rem, 3vw, 2rem); }
+.catalog-home-items {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(1rem, 3vw, 2rem);
+}
 .catalog-home-items > [data-catalog-item] { margin-block-start: 0; }
 .catalog-empty { grid-column: 1 / -1; color: #54657a; }
-.menu nav { overflow: visible; }
-.menu .directory { position: relative; flex-shrink: 0; }
+.catalog-home-items .row, .mga-listing .row { flex-wrap: wrap; }
+.mga-listing-note, .catalog-home-items .row { overflow-wrap: anywhere; }
+.menu nav { overflow: visible; flex-wrap: wrap; }
+.menu nav > a, .menu .directory > summary {
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.menu .directory { position: relative; min-width: 0; max-width: 100%; }
 .menu .directory > summary {
     display: flex;
     align-items: center;
@@ -90,6 +105,8 @@ article:focus-within {
     text-transform: none;
     font-weight: 600;
     line-height: 1.4;
+    min-height: 44px;
+    overflow-wrap: anywhere;
 }
 .directory-tree summary { list-style: none; cursor: pointer; }
 .directory-tree summary::after { content: '+'; }
@@ -101,13 +118,49 @@ article:focus-within {
 
 @media (max-width: 960px) {
     .menu nav { position: relative; }
+    .menu nav > a:not(:last-child) { display: none; }
     .menu .directory { position: static; }
     .directory-panel { width: min(24rem, 100%); }
     .directory-navigation { display: block; border-top: 2px solid #dce2e9; }
+    .content :is(#tabs,[data-home-element="tabs"]) {
+        padding: 4px;
+        overscroll-behavior-inline: contain;
+    }
+    .content :is(#tabs,[data-home-element="tabs"]) :is(a, button) {
+        flex: none;
+        min-height: 44px;
+        max-width: 100%;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
 }
-@media (max-width: 410px) {
-    .menu .directory, .menu nav > a:last-child { min-width: 0; flex-shrink: 1; }
-    .menu .directory > summary, .menu nav > a:last-child { white-space: normal; overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+    .top {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
+        gap: 8px;
+        padding-block: 8px 12px;
+    }
+    .top > a:first-child { height: 48px; }
+    .top .logo { max-width: 100%; }
+    .top .salesMenu { grid-column: 2; position: static; }
+    .top .salesMenu .hot { text-align: end; white-space: normal; overflow-wrap: anywhere; }
+    .top > button { grid-column: 3; justify-content: center; min-width: 44px; }
+    .top > button, .top .hot, .top form button { min-height: 44px; }
+    .top form { grid-column: 1 / -1; min-width: 0; }
+    .top form input { font-size: 16px; }
+    #salesList {
+        z-index: 8;
+        inset: 100% 0 auto auto;
+        width: min(100%, 305px);
+        max-height: 55svh;
+        overflow: auto;
+        overscroll-behavior: contain;
+    }
+    #salesList a div { flex-wrap: wrap; overflow-wrap: anywhere; }
+    .foot { overflow-wrap: anywhere; }
 }
 .service-card-icon { flex: none; }
 .service-card small:empty { display: none; }

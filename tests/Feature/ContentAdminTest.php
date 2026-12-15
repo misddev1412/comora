@@ -327,6 +327,66 @@ class ContentAdminTest extends AdminTestCase
         $this->assertDatabaseHas('categories', ['id' => $existing->id, 'name' => 'Lọc dầu mới', 'slug' => 'loc-dau']);
     }
 
+    public function test_category_visuals_are_saved_and_used_by_linked_menu_items(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin);
+        config([
+            'filesystems.disks.s3.key' => 'test',
+            'filesystems.disks.s3.secret' => 'test',
+            'filesystems.disks.s3.bucket' => 'test',
+            'filesystems.disks.s3.endpoint' => 'https://s3.example.test',
+            'filesystems.disks.s3.url' => 'https://media.example.test',
+        ]);
+        $storage = $this->createMock(MediaStorage::class);
+        $storage->expects($this->once())->method('store')->willReturnCallback(
+            function (UploadedFile $upload, User $owner, string $directory) use ($admin): MediaFile {
+                $this->assertTrue($owner->is($admin));
+                $this->assertSame('categories', $directory);
+
+                return $owner->mediaFiles()->create([
+                    'object_key' => 'images/categories/category.gif',
+                    'original_name' => $upload->getClientOriginalName(),
+                    'mime_type' => 'image/gif',
+                    'size' => $upload->getSize(),
+                    'is_public' => true,
+                ]);
+            },
+        );
+        $this->instance(MediaStorage::class, $storage);
+        $category = Category::create(['name' => 'Phụ tùng thủy lực', 'slug' => 'phu-tung-thuy-luc']);
+        $gif = base64_decode('R0lGODlhAQABAPAAAAAAAAAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==');
+
+        Livewire::test(EditCategory::class, ['record' => $category->id])
+            ->callAction(TestAction::make('chooseMenuIcon')->schemaComponent('icon'), ['choice' => 'tool'])
+            ->assertSet('data.icon', 'tool')
+            ->mountAction(TestAction::make('selectUploadedImage')->schemaComponent('image_url'))
+            ->set('mountedActions.0.data.source', 'upload')
+            ->set('mountedActions.0.data.file', UploadedFile::fake()->createWithContent('category.gif', $gif))
+            ->callMountedAction()->assertHasNoFormErrors()
+            ->call('save')->assertHasNoFormErrors();
+
+        $media = $admin->mediaFiles()->where('original_name', 'category.gif')->sole();
+        $this->assertStringStartsWith('images/categories/', $media->object_key);
+        $this->assertSame($media->publicUrl(), $category->refresh()->image_url);
+        $this->assertSame('tool', $category->icon);
+        $this->get(route('admin.storefront-live.preview'))->assertOk()
+            ->assertSee('src="'.$media->publicUrl().'"', false);
+
+        $link = ['label' => $category->name, 'link_type' => 'category', 'target_id' => $category->id];
+        StorefrontMenu::create(['theme' => 'classic', 'items' => [
+            'directory' => ['children' => [$link, ['icon' => 'none'] + $link]],
+        ]]);
+
+        $children = StorefrontMenus::linksForTheme('classic')['directory']['children'];
+        $this->assertSame($media->publicUrl(), $children[0]['image_url']);
+        $this->assertSame('none', $children[1]['icon']);
+        $this->assertArrayNotHasKey('image_url', $children[1]);
+
+        $category->update(['image_url' => null]);
+        $this->assertSame('tool', StorefrontMenus::linksForTheme('classic')['directory']['children'][0]['icon']);
+    }
+
     public function test_category_quick_edit_updates_the_row_without_changing_the_slug_implicitly(): void
     {
         $this->actingAs(User::factory()->create(['is_admin' => true]));

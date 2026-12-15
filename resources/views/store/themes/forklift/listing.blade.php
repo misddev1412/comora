@@ -17,7 +17,13 @@
     @endif
     <section class="content" id="parts" aria-label="Danh sách phụ tùng">
         <div class="row mga-listing-heading">
-            <h1><i data-i="box"></i><span class="sectionName">{{ $pageTitle }}</span></h1>
+            <h1>
+                @if ($term !== '' || (! $category?->image_url && (! $category?->icon || $category->icon === 'none')))
+                    <i data-i="box"></i>
+                @endif
+                <x-menu-label class="sectionName" :icon="$term === '' ? $category?->icon : null"
+                    :image="$term === '' ? $category?->image_url : null">{{ $pageTitle }}</x-menu-label>
+            </h1>
             <span class="rule" aria-hidden="true"></span>
             @if ($term !== '')<a href="{{ $catalogUrl }}">Xóa tìm kiếm <span aria-hidden="true">×</span></a>@endif
         </div>
@@ -29,7 +35,9 @@
             <a href="{{ route('products.index', $term === '' ? [] : ['q' => $term]) }}" @class(['active' => !$category])>Tất cả</a>
             @foreach ($categories as $entry)
                 <a href="{{ route('categories.show', ['category' => $entry->slug] + ($term === '' ? [] : ['q' => $term])) }}"
-                    @class(['active' => $category?->is($entry)])>{{ $entry->name }}</a>
+                    @class(['active' => $category?->is($entry)])>
+                    <x-menu-label :icon="$entry->icon" :image="$entry->image_url">{{ $entry->name }}</x-menu-label>
+                </a>
             @endforeach
         </div>
         @if ($products->isNotEmpty())

@@ -10,7 +10,8 @@
     }
 @endphp
 <x-store.breadcrumbs :links="$crumbs" :current="$pageTitle" />
-<x-store.page-heading :title="$pageTitle" />
+<x-store.page-heading :title="$pageTitle" :icon="$term === '' ? $category?->icon : null"
+    :image="$term === '' ? $category?->image_url : null" />
 @if ($term === '' && $categoryDescription)
     <div class="editorial-content category-description">{!! $categoryDescription !!}</div>
 @endif

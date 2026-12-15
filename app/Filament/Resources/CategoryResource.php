@@ -3,6 +3,8 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Forms\EditorialField;
+use App\Filament\Forms\ImageField;
+use App\Filament\Forms\MenuIconPicker;
 use App\Filament\Resources\CategoryResource\Pages\CreateCategory;
 use App\Filament\Resources\CategoryResource\Pages\EditCategory;
 use App\Filament\Resources\CategoryResource\Pages\ManageCategories;
@@ -48,7 +50,17 @@ class CategoryResource extends Resource
                 ->rule(fn (?Category $record) => Rule::exists('categories', 'id')->whereNull('parent_id')->whereNot('id', $record?->id ?? 0))
                 ->disabled(fn (?Category $record): bool => $record?->children()->exists() ?? false),
             EditorialField::make('description', supportsPlainText: true, mediaDirectory: 'storefront')->label('Giới thiệu danh mục'),
+            static::visualSection(),
             static::placementSection(),
+        ]);
+    }
+
+    public static function visualSection(): Section
+    {
+        return Section::make('Ảnh và biểu tượng')->columns(['sm' => 2])->schema([
+            ImageField::make('image_url', 'categories', preview: 'logo', pickerLabel: 'Chọn hoặc tải ảnh')
+                ->label('Ảnh đại diện')->url()->regex('~^https://~')->placeholder('https://…'),
+            MenuIconPicker::make()->helperText('Dùng biểu tượng khi danh mục chưa có ảnh đại diện.'),
         ]);
     }
 

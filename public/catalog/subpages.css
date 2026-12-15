@@ -136,4 +136,8 @@ body[data-theme=classic] .subpage {
     .sub-product-grid-single { grid-template-columns: minmax(0, 1fr); }
     .subpage .sub-product-grid-single .product-card > a { grid-template-columns: minmax(90px, 36%) minmax(0, 1fr); }
     .subpage .product-copy { padding: 10px; }
+    .sub-variant-picker select, .sub-quote-form :is(input,select,textarea),
+    .sub-quote-row input[type=number] { font-size: 1rem; min-height: 44px; }
+    .sub-actions .sub-button, .sub-quote .sub-button { min-height: 44px; }
+    .sub-quote-form .sub-button { justify-self: stretch; }
 }

@@ -64,3 +64,13 @@
 }
 .classic-directory-panel a { color: var(--navy, #10233b); white-space: normal; }
 .classic-directory-panel a:hover { background: var(--surface, #fff4e8); }
+
+@media (max-width: 620px) {
+    .nav-links:has(.classic-directory) { position: relative; }
+    .nav-links > a, .classic-directory > summary {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .classic-directory { position: static; }
+    .classic-directory-panel { width: min(22rem, 100%); }
+}

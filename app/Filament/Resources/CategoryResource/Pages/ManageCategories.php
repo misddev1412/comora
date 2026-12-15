@@ -116,8 +116,8 @@ class ManageCategories extends Page
             ->modalWidth('lg')
             ->record(fn (array $arguments): ?Category => isset($arguments['id']) ? Category::find((int) $arguments['id']) : null)
             ->authorize(fn (?Category $record): bool => $record !== null && CategoryResource::canEdit($record))
-            ->fillForm(fn (Category $record): array => $record->only(['name', 'slug', 'show_on_home', 'show_in_sidebar']))
-            ->schema([...CategoryResource::identityFields(), CategoryResource::placementSection()])
+            ->fillForm(fn (Category $record): array => $record->only(['name', 'slug', 'image_url', 'icon', 'show_on_home', 'show_in_sidebar']))
+            ->schema([...CategoryResource::identityFields(), CategoryResource::visualSection(), CategoryResource::placementSection()])
             ->action(function (array $data, Category $record): void {
                 $record->update($data);
                 Notification::make()->title('Đã lưu danh mục')->success()->send();

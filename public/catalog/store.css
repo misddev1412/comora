@@ -124,7 +124,9 @@ h2 { font-size: clamp(1.35rem, 2.8vw, 2.1rem); letter-spacing: -.035em; }
 @media (max-width: 1050px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 800px) {
     .wrap { width: calc(100% - 36px); }
-    .head { gap: .85rem; }
+    .head { grid-template-columns: minmax(0, 1fr) minmax(180px, 2fr) auto; gap: .85rem; }
+    .wordmark { max-width: 100%; overflow-wrap: anywhere; }
+    .wordmark > img { width: 100%; height: auto; object-fit: contain; }
     .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .catalog-layout { gap: 15px; grid-template-columns: 155px minmax(0, 1fr); }
 }
@@ -134,7 +136,8 @@ h2 { font-size: clamp(1.35rem, 2.8vw, 2.1rem); letter-spacing: -.035em; }
     .utility span { display: none; }
     .head { grid-template-columns: minmax(0, 1fr) auto; padding-block: 10px; }
     .search { grid-column: 1 / -1; grid-row: 2; }
-    .cart-link { grid-column: 2; grid-row: 1; }
+    .cart-link { grid-column: 2; grid-row: 1; min-height: 44px; }
+    .search input { font-size: 1rem; }
     .nav-links a { padding-inline: .65rem; min-height: 40px; font-size: .85rem; }
     .hero { min-height: 390px; }
     .hero::after { background: linear-gradient(90deg,#0b1726ed,#0b17269e 73%,#0b17265e); }

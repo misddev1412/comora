@@ -12,4 +12,13 @@
     flex: none;
 }
 
+.menu-label-image {
+    display: block;
+    inline-size: 1.65em;
+    block-size: 1.65em;
+    flex: none;
+    object-fit: cover;
+    border-radius: .2em;
+}
+
 .directory-sidebar > details > summary > .menu-icon-label { margin-inline-start: .2em; }

@@ -3,11 +3,11 @@
 <head>
     @include('store.metadata')
     <link rel="stylesheet" href="{{ asset('catalog/product-image.css') }}">
-    <link rel="stylesheet" href="{{ asset('catalog/store.css') }}">
+    <link rel="stylesheet" href="{{ asset('catalog/store.css') }}?v={{ sha1_file(public_path('catalog/store.css')) }}">
     <link rel="stylesheet" href="{{ asset('catalog/directory.css') }}?v={{ sha1_file(public_path('catalog/directory.css')) }}">
     <link rel="stylesheet" href="{{ asset('catalog/menu-icons.css') }}?v={{ sha1_file(public_path('catalog/menu-icons.css')) }}">
     @if (($productPreview ?? false) || request()->routeIs('products.*', 'categories.*', 'quote.*', 'articles.*'))
-        <link rel="stylesheet" href="{{ asset('catalog/subpages.css') }}">
+        <link rel="stylesheet" href="{{ asset('catalog/subpages.css') }}?v={{ sha1_file(public_path('catalog/subpages.css')) }}">
     @endif
     @if (($productPreview ?? false) || request()->routeIs('products.show', 'categories.show', 'articles.*'))
         <link rel="stylesheet" href="{{ asset('catalog/editorial.css') }}">
@@ -56,7 +56,7 @@
             @endif
             @foreach ($storeMenus['header'] as $item)
                 <a href="{{ $item['url'] }}" @if ($item['url'] === '/' && request()->routeIs('home')) aria-current="page" @endif>
-                    <x-menu-label :icon="$item['icon'] ?? null">{{ $item['label'] }}</x-menu-label>
+                    <x-menu-label :icon="$item['icon'] ?? null" :image="$item['image_url'] ?? null">{{ $item['label'] }}</x-menu-label>
                 </a>
             @endforeach
         </div>
@@ -73,7 +73,7 @@
             @endif</a>
         <div><strong>Hỗ trợ tìm đúng phụ tùng</strong><a href="tel:+84938302308">0938 302 308</a></div>
         @foreach ($storeMenus['footer'] as $item)
-            <a href="{{ $item['url'] }}"><x-menu-label :icon="$item['icon'] ?? null">{{ $item['label'] }}</x-menu-label> <span aria-hidden="true">↗</span></a>
+            <a href="{{ $item['url'] }}"><x-menu-label :icon="$item['icon'] ?? null" :image="$item['image_url'] ?? null">{{ $item['label'] }}</x-menu-label> <span aria-hidden="true">↗</span></a>
         @endforeach
     </div>
 </footer>
