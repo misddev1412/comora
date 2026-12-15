@@ -28,13 +28,14 @@
         </div>
     </header>
 
-    <div class="workspace">
+    <div class="workspace" id="editor-workspace" data-panel="preview">
+        <div class="editor-panel-tabs" role="group" aria-label="Bảng công cụ">
+            <button type="button" data-editor-panel="preview" aria-controls="stage" aria-pressed="true">Xem trước</button>
+            <button type="button" data-editor-panel="layers" aria-controls="editor-layers" aria-pressed="false">Danh sách khối</button>
+            <button type="button" data-editor-panel="inspector" aria-controls="inspector" aria-pressed="false" disabled>Thuộc tính</button>
+        </div>
         <aside id="controls" aria-label="Điều khiển giao diện">
-            <div class="editor-panel-tabs" role="group" aria-label="Bảng công cụ">
-                <button type="button" data-editor-panel="layers" aria-pressed="true">Danh sách khối</button>
-                <button type="button" data-editor-panel="inspector" aria-pressed="false" disabled>Thuộc tính</button>
-            </div>
-            <div class="editor-layer-panel">
+            <div class="editor-layer-panel" id="editor-layers">
             @if ($theme === 'forklift')
                 <section class="records" id="dock-controls">
                     <h2>Hotline và nút nổi</h2>

@@ -62,14 +62,21 @@ iframe { width: 100%; min-width: 0; height: 100%; border: 1px solid var(--admin-
 #status[data-error] { color: var(--admin-danger); }
 @media (max-width: 740px) {
     .toolbar { flex-wrap: wrap; gap: var(--admin-space-2); padding: var(--admin-space-2) var(--admin-space-4); }
-    .toolbar-heading { flex: 1 0 100%; justify-content: space-between; }
+    .toolbar-heading { flex: 1 0 100%; justify-content: space-between; gap: var(--admin-space-2); }
+    .toolbar-heading a { white-space: normal; }
     .toolbar-heading > div { text-align: right; }
-    .workspace { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(95px, 29dvh); }
-    .stage { grid-row: 1; padding: var(--admin-space-1); }
-    aside { grid-row: 2; border-top: 1px solid var(--admin-line); display: flex; }
-    .layers, .inspector { flex: 1; min-width: 0; padding: var(--admin-space-3); }
-    .inspector { border-top: 0; border-left: 1px solid var(--admin-line); }
-    .layer { grid-template-columns: 16px minmax(0, 1fr) 20px 20px; font-size: var(--admin-text-xs); }
+    .toolbar .toolbar-actions button { padding-inline: var(--admin-space-2); }
+    .workspace { position: relative; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .stage { grid-row: 2; padding: var(--admin-space-1); }
+    .workspace:not([data-panel="preview"]) .stage {
+        position: absolute;
+        inset: 0;
+        visibility: hidden;
+    }
+    .layers, .inspector { padding: var(--admin-space-3); }
+    .inspector { border: 0; }
+    .status { flex-wrap: wrap; gap: var(--admin-space-1) var(--admin-space-3); }
+    .status a { white-space: normal; }
     .color-row { grid-template-columns: minmax(0, 1fr) 26px auto; }
 }
 @media (prefers-reduced-motion: reduce) { iframe { transition: none; } }
@@ -88,15 +95,28 @@ iframe { width: 100%; min-width: 0; height: 100%; border: 1px solid var(--admin-
 .record-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: var(--admin-space-2) var(--admin-space-3); }
 #record-frame { border-width: 1px 0 0; }
 @media (max-width: 740px) {
-    #controls { display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
-    .editor-panel-tabs { display: flex; padding: 4px 8px; gap: 4px; border-bottom: 1px solid var(--admin-line); }
-    .editor-panel-tabs button { padding: 5px 8px; border-radius: 4px; }
+    #controls { grid-row: 2; border: 0; }
+    .editor-panel-tabs {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        padding: var(--admin-space-1) var(--admin-space-2);
+        gap: var(--admin-space-1);
+        border-bottom: 1px solid var(--admin-line);
+        background: var(--admin-surface);
+    }
+    .editor-panel-tabs button {
+        min-height: 2.75rem;
+        padding: var(--admin-space-1);
+        border: 0;
+        border-radius: var(--admin-control-radius);
+        background: transparent;
+        font-weight: 600;
+    }
     .editor-panel-tabs button[aria-pressed="true"] { background: var(--admin-active); }
-    .editor-layer-panel, #inspector { overflow: auto; }
-    #controls[data-panel="inspector"] .editor-layer-panel,
-    #controls:not([data-panel="inspector"]) #inspector { display: none; }
-    .records { padding: 8px; }
-    .inspector { border-left: 0; }
+    .workspace[data-panel="preview"] #controls,
+    .workspace[data-panel="inspector"] .editor-layer-panel,
+    .workspace:not([data-panel="inspector"]) #inspector { display: none; }
+    .records { padding: var(--admin-space-3); }
 }
 @media (min-width: 741px) {
     #controls { display: flex; flex-direction: column; overflow: hidden; }
@@ -212,3 +232,17 @@ iframe { width: 100%; min-width: 0; height: 100%; border: 1px solid var(--admin-
 #section-form label { display: block; margin-top: 12px; }
 #section-type { width: 100%; margin-block: 5px 16px; padding: 6px; border: 1px solid var(--admin-line-control); border-radius: 5px; }
 #section-list .layer { grid-template-columns: 23px minmax(0, 1fr) repeat(3, 22px); }
+
+@media (max-width: 740px) {
+    #section-list .layer, #item-list .layer {
+        grid-template-columns: 1.25rem minmax(0, 1fr) repeat(3, 2.5rem);
+    }
+    .layer button { min-height: 2.75rem; }
+    .layer-name { overflow-wrap: anywhere; }
+    .media-toolbar, .media-pagination, .item-form-actions { flex-wrap: wrap; }
+    .media-toolbar input[type="search"] { flex-basis: 100%; font-size: 1rem; }
+    #controls :is(input:not([type="color"]), select),
+    dialog :is(input:not([type="file"]), select, textarea) { font-size: 1rem; }
+    .media-field { grid-template-columns: minmax(0, 1fr); }
+    #item-fields :is(label, input, select, textarea) { min-width: 0; }
+}

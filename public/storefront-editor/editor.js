@@ -249,9 +249,17 @@
     }
 
     function showPanel(panel) {
-        get('controls').dataset.panel = panel;
+        const workspace = get('editor-workspace');
+        const previous = workspace.dataset.panel;
+        workspace.dataset.panel = panel;
         for (const button of document.querySelectorAll('[data-editor-panel]')) {
-            button.setAttribute('aria-pressed', String(button.dataset.editorPanel === panel));
+            const active = button.dataset.editorPanel === panel;
+            button.setAttribute('aria-pressed', String(active));
+            if (active && previous !== panel && button.offsetWidth && (
+                document.activeElement === frame || get('controls').contains(document.activeElement)
+            )) {
+                button.focus({ preventScroll: true });
+            }
         }
     }
 

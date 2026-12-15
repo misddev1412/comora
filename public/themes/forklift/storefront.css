@@ -170,6 +170,7 @@ article:focus-within {
 }
 
 .menu nav .directory-sidebar-link { display: none; }
+.layout:not(.has-directory-sidebar) { grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 961px) {
     .layout.has-directory-sidebar { grid-template-columns: minmax(190px, 255px) minmax(0, 1fr); column-gap: 24px; }
     .has-directory-sidebar > .directory-sidebar { position: sticky; top: 12px; }
