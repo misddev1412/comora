@@ -42,8 +42,8 @@ class ArticleResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Tabs::make('Biên tập bài viết')->columnSpanFull()->tabs([
-                Tab::make('Nội dung')->icon(Heroicon::OutlinedDocumentText)->schema([
+            Tabs::make('Biên tập bài viết')->columnSpanFull()->persistTabInQueryString()->tabs([
+                Tab::make('Nội dung')->key('content', isInheritable: false)->icon(Heroicon::OutlinedDocumentText)->schema([
                     TextInput::make('title')->label('Tiêu đề')->required()->maxLength(255)
                         ->live(onBlur: true, condition: fn (string $operation): bool => $operation === 'create')
                         ->afterStateUpdated(function (Component $livewire, Get $get, Set $set, ?string $state): void {
@@ -54,7 +54,7 @@ class ArticleResource extends Resource
                     Textarea::make('summary')->label('Tóm tắt bài viết')->rows(3)->maxLength(1000),
                     EditorialField::make('body')->label('Nội dung bài viết')->required(),
                 ]),
-                Tab::make('Ảnh và SEO')->icon(Heroicon::OutlinedPhoto)->schema([
+                Tab::make('Ảnh và SEO')->key('image-seo', isInheritable: false)->icon(Heroicon::OutlinedPhoto)->schema([
                     ImageField::make('image_path', 'articles', preview: 'banner')->label('Ảnh đại diện')
                         ->regex('~^(?:https://[^\s]+|/themes/forklift/[a-zA-Z0-9._-]+\.(?:jpg|jpeg|png|webp|avif))$~i'),
                     TextInput::make('slug')->label('Đường dẫn')->required()->maxLength(255)
@@ -63,7 +63,7 @@ class ArticleResource extends Resource
                     TextInput::make('seo_title')->label('Tiêu đề SEO')->maxLength(255),
                     Textarea::make('seo_description')->label('Mô tả SEO')->rows(3)->maxLength(500),
                 ]),
-                Tab::make('Xuất bản')->icon(Heroicon::OutlinedCalendarDays)->schema([
+                Tab::make('Xuất bản')->key('publishing', isInheritable: false)->icon(Heroicon::OutlinedCalendarDays)->schema([
                     DateTimePicker::make('published_at')->label('Ngày xuất bản')->timezone('Asia/Ho_Chi_Minh')
                         ->helperText('Để trống để lưu bản nháp. Chọn thời điểm trong tương lai để lên lịch.'),
                 ]),

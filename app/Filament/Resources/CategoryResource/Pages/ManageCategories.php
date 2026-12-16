@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Livewire\WithPagination;
 
 class ManageCategories extends Page
@@ -31,12 +32,19 @@ class ManageCategories extends Page
 
     protected string $view = 'filament.pages.category-tree';
 
+    #[Url(except: '')]
     public string $search = '';
 
+    #[Url(except: 15)]
     public int $perPage = 15;
 
     #[Locked]
     public array $expandedCategories = [];
+
+    public function mount(): void
+    {
+        $this->perPage = $this->pageSize();
+    }
 
     public function updatedSearch(): void
     {
@@ -46,6 +54,7 @@ class ManageCategories extends Page
 
     public function updatedPerPage(): void
     {
+        $this->perPage = $this->pageSize();
         $this->expandedCategories = [];
         $this->resetPage();
     }
@@ -56,7 +65,7 @@ class ManageCategories extends Page
             Action::make('manageSidebar')->label('Menu danh mục phụ tùng')->icon(ActionIcons::OPEN)
                 ->color('gray')->outlined()
                 ->visible(fn (): bool => ManageStorefrontMenus::canAccess())
-                ->url(fn (): string => ManageStorefrontMenus::getUrl().'#category-sidebar'),
+                ->url(fn (): string => ManageStorefrontMenus::getUrl(['theme' => app(Storefront::class)->theme]).'#category-sidebar'),
             CreateAction::make()->label('Thêm danh mục'),
         ];
     }

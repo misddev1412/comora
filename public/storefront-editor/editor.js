@@ -58,6 +58,13 @@
     let recordObserver;
     let previewReloadNotice = '';
 
+    function updateLink(key, value) {
+        const url = new URL(window.location.href);
+        if (value) url.searchParams.set(key, value);
+        else url.searchParams.delete(key);
+        if (url.href !== window.location.href) history.replaceState(history.state, '', url);
+    }
+
     function blockType(name) {
         return name.split('--', 1)[0];
     }
@@ -208,6 +215,7 @@
         inspectorTab.disabled = !name;
         if (!name) {
             selectedBlock = selectedField = undefined;
+            updateLink('section', '');
             get('inspector').hidden = true;
             showPanel('layers');
             return;
@@ -228,6 +236,7 @@
         }
 
         selectedBlock = name;
+        updateLink('section', name);
         get('toggle-section').textContent = draft.sections[name]?.hidden ? 'Hiện khối' : 'Ẩn khối';
         selectedField = field;
         fieldSelect.value = field;
@@ -252,6 +261,7 @@
         const workspace = get('editor-workspace');
         const previous = workspace.dataset.panel;
         workspace.dataset.panel = panel;
+        updateLink('panel', panel === 'preview' ? '' : panel);
         for (const button of document.querySelectorAll('[data-editor-panel]')) {
             const active = button.dataset.editorPanel === panel;
             button.setAttribute('aria-pressed', String(active));
@@ -1707,10 +1717,14 @@
         applyDraft();
         enablePreviewReordering(container);
         renderList();
-        const section = draft.order.includes(selectedBlock) ? selectedBlock : draft.order[0];
+        const linkedSection = new URLSearchParams(window.location.search).get('section');
+        const section = draft.order.includes(linkedSection) ? linkedSection : draft.order[0];
         const field = selectedField ?? '';
         selectedBlock = null;
         activate(section, field);
+        const panel = new URLSearchParams(window.location.search).get('panel');
+        if (section && panel === 'inspector') showPanel('inspector');
+        else if (panel === 'layers') showPanel('layers');
         if (previewScroll !== null) {
             frame.contentWindow.scrollTo(0, previewScroll);
             previewScroll = null;
@@ -1878,13 +1892,17 @@
         }
     });
 
-    document.querySelectorAll('button[data-viewport]').forEach(button => {
-        button.addEventListener('click', () => {
-            get('stage').dataset.viewport = button.dataset.viewport;
-            document.querySelectorAll('button[data-viewport]').forEach(option => {
-                option.setAttribute('aria-pressed', String(option === button));
-            });
-        });
+    const viewportButtons = document.querySelectorAll('button[data-viewport]');
+    function setViewport(viewport) {
+        get('stage').dataset.viewport = viewport;
+        for (const button of viewportButtons) {
+            button.setAttribute('aria-pressed', String(button.dataset.viewport === viewport));
+        }
+        updateLink('viewport', viewport === 'desktop' ? '' : viewport);
+    }
+    if (new URLSearchParams(window.location.search).get('viewport') === 'mobile') setViewport('mobile');
+    viewportButtons.forEach(button => {
+        button.addEventListener('click', () => setViewport(button.dataset.viewport));
     });
     function guardUnload(event) {
         if (hasChanges()) {

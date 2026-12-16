@@ -40,19 +40,19 @@ class BrandResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Tabs::make('Biên tập thương hiệu')->columnSpanFull()->tabs([
-                Tab::make('Thông tin chung')->icon(Heroicon::OutlinedTag)->columns(['sm' => 2])->schema([
+            Tabs::make('Biên tập thương hiệu')->columnSpanFull()->persistTabInQueryString()->tabs([
+                Tab::make('Thông tin chung')->key('general', isInheritable: false)->icon(Heroicon::OutlinedTag)->columns(['sm' => 2])->schema([
                     TextInput::make('name')->label('Tên thương hiệu')->required()->maxLength(255)->unique(ignoreRecord: true)->columnSpanFull(),
                     TextInput::make('website')->label('Website')->url()->maxLength(2048),
                     Toggle::make('is_partner')->label('Đối tác')->inline(false)
                         ->helperText('Bật cho đối tác, tắt cho nhà sản xuất.'),
                 ]),
-                Tab::make('Logo')->icon(Heroicon::OutlinedPhoto)->schema([
+                Tab::make('Logo')->key('logo', isInheritable: false)->icon(Heroicon::OutlinedPhoto)->schema([
                     ImageField::make('logo_url', 'brands', preview: 'logo', pickerLabel: 'Chọn hoặc tải logo')
                         ->label('Logo thương hiệu')->placeholder('Hoặc dán URL logo')
                         ->regex('~^(?:https://[^\s]+|/themes/forklift/a[0-9]+\.webp)$~i'),
                 ]),
-                Tab::make('Giới thiệu')->icon(Heroicon::OutlinedDocumentText)->schema([
+                Tab::make('Giới thiệu')->key('description', isInheritable: false)->icon(Heroicon::OutlinedDocumentText)->schema([
                     EditorialField::make('description', supportsPlainText: true, mediaDirectory: 'brands')->label('Giới thiệu thương hiệu'),
                 ]),
             ]),

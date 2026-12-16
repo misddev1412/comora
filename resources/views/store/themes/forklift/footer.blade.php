@@ -3,7 +3,7 @@
 <div class=foot>
 <div class=company>
 <div class=identity>
-<a href="#">
+<a href="{{ route('home') }}">
 <img src="{{ $storeLogo ?? asset('themes/forklift/logo.png') }}" alt="{{ $storeName }}" class=logo>
 </a>
 <span>Phụ tùng xe nâng<br>chính hãng</span>

@@ -20,6 +20,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use UnitEnum;
 
 class ManageStorefrontMenus extends Page
@@ -34,8 +35,10 @@ class ManageStorefrontMenus extends Page
 
     protected string $view = 'filament.pages.storefront-menus';
 
-    public string $theme;
+    #[Url(keep: true)]
+    public string $theme = '';
 
+    #[Url(except: 'directory')]
     public string $location = 'directory';
 
     #[Locked]
@@ -58,7 +61,10 @@ class ManageStorefrontMenus extends Page
 
     public function mount(): void
     {
-        $this->theme = app(Storefront::class)->theme;
+        if ($this->theme === '') {
+            $this->theme = app(Storefront::class)->theme;
+        }
+
         $this->loadMenus();
     }
 

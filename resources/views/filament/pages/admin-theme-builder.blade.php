@@ -35,7 +35,18 @@
                 width: 0,
                 frameStatus: 'loading',
                 init() {
+                    const query = new URLSearchParams(window.location.search)
+                    this.viewport = query.get('viewport') === 'mobile' ? 'mobile' : 'desktop'
+                    this.mode = query.get('mode') === 'dark' ? 'dark' : 'light'
                     this.$nextTick(() => this.observePreview())
+                },
+                selectPreview(key, value, defaultValue) {
+                    this[key] = value
+                    const url = new URL(window.location.href)
+                    if (value === defaultValue) url.searchParams.delete(key)
+                    else url.searchParams.set(key, value)
+                    history.replaceState(history.state, '', url)
+                    if (key === 'mode') this.updateFrame()
                 },
                 observePreview() {
                     const stage = this.$refs.stage
@@ -107,12 +118,12 @@
                 </div>
                 <div class="admin-preview-controls">
                     <div role="group" aria-label="Thiết bị">
-                        <button type="button" :aria-pressed="viewport === 'desktop'" @click="viewport = 'desktop'">Máy tính</button>
-                        <button type="button" :aria-pressed="viewport === 'mobile'" @click="viewport = 'mobile'">Điện thoại</button>
+                        <button type="button" :aria-pressed="viewport === 'desktop'" @click="selectPreview('viewport', 'desktop', 'desktop')">Máy tính</button>
+                        <button type="button" :aria-pressed="viewport === 'mobile'" @click="selectPreview('viewport', 'mobile', 'desktop')">Điện thoại</button>
                     </div>
                     <div role="group" aria-label="Chế độ màu">
-                        <button type="button" :aria-pressed="mode === 'light'" @click="mode = 'light'; updateFrame()">Sáng</button>
-                        <button type="button" :aria-pressed="mode === 'dark'" @click="mode = 'dark'; updateFrame()">Tối</button>
+                        <button type="button" :aria-pressed="mode === 'light'" @click="selectPreview('mode', 'light', 'light')">Sáng</button>
+                        <button type="button" :aria-pressed="mode === 'dark'" @click="selectPreview('mode', 'dark', 'light')">Tối</button>
                     </div>
                 </div>
             </div>

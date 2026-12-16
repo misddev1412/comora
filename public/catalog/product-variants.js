@@ -15,7 +15,12 @@
         sku.textContent = option.dataset.sku;
     }
 
-    picker.addEventListener('change', showVariant);
+    picker.addEventListener('change', () => {
+        showVariant();
+        const url = new URL(window.location.href);
+        url.searchParams.set('variant', picker.value);
+        history.replaceState(history.state, '', url);
+    });
     window.addEventListener('pageshow', showVariant);
     showVariant();
 })();

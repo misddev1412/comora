@@ -66,7 +66,15 @@
                 <x-admin.section-sidebar label="Vị trí menu">
                     @foreach ($locations as $key => [$title, $icon])
                         <x-admin.section-sidebar.item :$icon :active="$active === $key"
-                            aria-controls="category-sidebar" wire:click="$set('location', '{{ $key }}')">
+                            :href="\App\Filament\Pages\ManageStorefrontMenus::getUrl(['theme' => $theme, 'location' => $key])"
+                            aria-controls="category-sidebar"
+                            data-location="{{ $key }}"
+                            x-on:click="
+                                if (!$event.ctrlKey && !$event.metaKey && !$event.shiftKey && !$event.altKey) {
+                                    $event.preventDefault();
+                                    $wire.set('location', $el.dataset.location);
+                                }
+                            ">
                             {{ $title }}
                         </x-admin.section-sidebar.item>
                     @endforeach

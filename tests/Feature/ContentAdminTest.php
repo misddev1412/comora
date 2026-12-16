@@ -34,6 +34,30 @@ class ContentAdminTest extends AdminTestCase
 {
     use DatabaseTransactions;
 
+    public function test_menu_deep_link_opens_the_requested_theme_and_location(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+
+        Livewire::withQueryParams(['theme' => 'classic', 'location' => 'footer'])
+            ->test(ManageStorefrontMenus::class)
+            ->assertSet('theme', 'classic')
+            ->assertSet('location', 'footer')
+            ->assertSee('location-classic-footer', escape: false);
+    }
+
+    public function test_category_deep_link_restores_search_and_pagination(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        foreach (range(1, 12) as $index) {
+            Category::create(['name' => "Gốc kiểm thử {$index}", 'slug' => "deeplink-root-{$index}"]);
+        }
+
+        $this->get(CategoryResource::getUrl('index', ['search' => 'Gốc kiểm thử', 'perPage' => 10, 'page' => 2]))
+            ->assertOk()
+            ->assertSee('Trang 2 / 2')
+            ->assertSee('Gốc kiểm thử 12');
+    }
+
     public function test_menu_quick_links_follow_slugs_and_only_show_published_targets(): void
     {
         $this->actingAs(User::factory()->create(['is_admin' => true]));

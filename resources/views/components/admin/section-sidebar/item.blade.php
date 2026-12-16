@@ -1,9 +1,12 @@
-@props(['icon', 'active' => false])
+@props(['icon', 'active' => false, 'href' => null])
+
+@php($tag = $href === null ? 'button' : 'a')
 
 <li>
-    <button {{ $attributes->class('admin-section-sidebar-item') }} type="button"
+    <{{ $tag }} {{ $attributes->class('admin-section-sidebar-item') }}
+        @if ($href === null) type="button" @else href="{{ $href }}" @endif
         @if ($active) aria-current="true" @endif>
         <x-filament::icon :icon="$icon" class="admin-section-sidebar-icon" aria-hidden="true" />
         <span>{{ $slot }}</span>
-    </button>
+    </{{ $tag }}>
 </li>

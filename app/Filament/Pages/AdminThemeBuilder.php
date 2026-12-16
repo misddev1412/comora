@@ -18,6 +18,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Js;
+use Livewire\Attributes\Url;
 use UnitEnum;
 
 class AdminThemeBuilder extends Page
@@ -30,13 +31,17 @@ class AdminThemeBuilder extends Page
 
     protected string $view = 'filament.pages.admin-theme-builder';
 
+    #[Url(as: 'theme', keep: true)]
     public ?int $themeId = null;
 
     public array $data = [];
 
     public function mount(): void
     {
-        $this->themeId = app(AdminAppearance::class)->activeTheme?->id;
+        if (! request()->query->has('theme')) {
+            $this->themeId = app(AdminAppearance::class)->activeTheme?->id;
+        }
+
         $this->updatedThemeId();
     }
 

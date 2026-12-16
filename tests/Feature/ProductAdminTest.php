@@ -6,6 +6,7 @@ use App\Filament\Resources\ForkliftModelResource;
 use App\Filament\Resources\ProductResource;
 use App\Filament\Resources\ProductResource\Pages\CreateProduct;
 use App\Filament\Resources\ProductResource\Pages\EditProduct;
+use App\Filament\Resources\ProductResource\Pages\ManageProducts;
 use App\Livewire\MediaImageGrid;
 use App\Media\MediaStorage;
 use App\Models\Brand;
@@ -24,6 +25,30 @@ use Tests\AdminTestCase;
 class ProductAdminTest extends AdminTestCase
 {
     use DatabaseTransactions;
+
+    public function test_product_deep_links_restore_the_form_tab_and_table_page_size(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $category = Category::create(['name' => 'Danh mục deeplink', 'slug' => 'deeplink-products']);
+        $product = Product::create(['name' => 'Sản phẩm deeplink', 'slug' => 'deeplink-product', 'category_id' => $category->id]);
+
+        $this->get(ProductResource::getUrl('create', ['tab' => 'media']))
+            ->assertOk()
+            ->assertSee('activeTab: 3', escape: false);
+
+        $this->get(ProductResource::getUrl('edit', ['record' => $product, 'tab' => 'pricing-variants']))
+            ->assertOk()
+            ->assertSee('activeTab: 2', escape: false);
+
+        Livewire::withQueryParams(['perPage' => 25, 'page' => 2])
+            ->test(ManageProducts::class)
+            ->assertSet('tableRecordsPerPage', 25)
+            ->assertSet('paginators.page', 2);
+
+        Livewire::withQueryParams(['perPage' => 1000000])
+            ->test(ManageProducts::class)
+            ->assertSet('tableRecordsPerPage', 10);
+    }
 
     public function test_product_slug_is_generated_and_remains_editable(): void
     {

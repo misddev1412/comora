@@ -33,6 +33,8 @@ class AdminPanelProvider extends PanelProvider
         ActionIcons::register();
 
         Table::configureUsing(function (Table $table): void {
+            $table->enforcePaginationPageOptions();
+
             $table->modifyUngroupedRecordActionsUsing(function (Action $action): void {
                 if ($action->isLink()) {
                     $action->button()->outlined();

@@ -79,8 +79,9 @@ class StorefrontAppearance extends Page
                 ->contained(false)
                 ->scrollable()
                 ->extraAttributes(['class' => 'storefront-appearance-tabs'])
+                ->persistTabInQueryString()
                 ->tabs([
-                    Tab::make('Nhận diện')->icon(Heroicon::OutlinedIdentification)->schema([
+                    Tab::make('Nhận diện')->key('identity', isInheritable: false)->icon(Heroicon::OutlinedIdentification)->schema([
                         Section::make('Thương hiệu')->schema([
                             TextInput::make('name')->label('Tên cửa hàng')->maxLength(100)->placeholder('MGA Forklift'),
                             ImageField::make('logo_url', 'storefront', fn (): ?string => $theme === 'forklift'
@@ -97,12 +98,12 @@ class StorefrontAppearance extends Page
                                 ] + Storefront::THEMES)->required(),
                         ])->collapsed()->visible(fn (): bool => $theme === app(Storefront::class)->theme),
                     ]),
-                    Tab::make('Ảnh sản phẩm')->icon(Heroicon::OutlinedCube)->schema([
+                    Tab::make('Ảnh sản phẩm')->key('product-images', isInheritable: false)->icon(Heroicon::OutlinedCube)->schema([
                         Section::make('Ảnh mặc định sản phẩm')
                             ->description('Hiển thị khi sản phẩm chưa có ảnh.')
                             ->schema($this->productPlaceholderFields($theme)),
                     ]),
-                    Tab::make('Ảnh bìa')->icon(Heroicon::OutlinedPhoto)->schema([
+                    Tab::make('Ảnh bìa')->key('cover', isInheritable: false)->icon(Heroicon::OutlinedPhoto)->schema([
                         Section::make('Ảnh bìa và nội dung')
                             ->description('Dùng cho trang chủ khi phần ảnh bìa chưa được chỉnh riêng trong trình chỉnh sửa trực tiếp.')
                             ->schema([
