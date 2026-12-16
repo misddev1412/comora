@@ -64,6 +64,42 @@ it('renders themed storefront 404 pages and preserves JSON errors', function (st
     $this->get('/api/khong-co')->assertNotFound()->assertJsonStructure(['message']);
 })->with(['forklift', 'classic']);
 
+it('renders themed storefront errors and preserves method and rate limit headers', function (string $theme) {
+    StorefrontSetting::create(['id' => 1, 'theme' => $theme]);
+
+    $this->get(route('quote.add', $this->product->slug))
+        ->assertStatus(405)->assertHeader('Allow', 'POST')
+        ->assertSee('data-theme="'.$theme.'"', false)
+        ->assertSee('Thao tác không được hỗ trợ')
+        ->assertSee('href="'.route('products.index').'"', false);
+    $this->getJson(route('quote.add', $this->product->slug))
+        ->assertStatus(405)->assertHeader('Allow', 'POST')->assertJsonStructure(['message']);
+
+    for ($attempt = 0; $attempt < 5; $attempt++) {
+        $this->post(route('quote.submit'))->assertRedirect();
+    }
+
+    $this->post(route('quote.submit'))
+        ->assertStatus(429)->assertHeader('Retry-After')
+        ->assertSee('data-theme="'.$theme.'"', false)
+        ->assertSee('Bạn đã gửi quá nhiều yêu cầu')
+        ->assertSee('href="'.route('quote.show').'"', false);
+    $this->postJson(route('quote.submit'))
+        ->assertStatus(429)->assertHeader('Retry-After')->assertJsonStructure(['message']);
+})->with(['forklift', 'classic']);
+
+it('lets shoppers reopen the quote form after their session expires', function (string $theme) {
+    StorefrontSetting::create(['id' => 1, 'theme' => $theme]);
+    app()->instance('env', 'local');
+
+    $this->post(route('quote.submit'))
+        ->assertStatus(419)
+        ->assertSee('data-theme="'.$theme.'"', false)
+        ->assertSee('Phiên gửi đã hết hạn')
+        ->assertSee('href="'.route('quote.show').'"', false);
+    $this->postJson(route('quote.submit'))->assertStatus(419)->assertJsonStructure(['message']);
+})->with(['forklift', 'classic']);
+
 it('builds home product groups and the sidebar tree from independent category settings', function () {
     $this->category->update(['show_on_home' => true, 'show_in_sidebar' => false]);
     $child = Category::create([
