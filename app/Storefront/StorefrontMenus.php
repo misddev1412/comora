@@ -54,7 +54,7 @@ class StorefrontMenus
             }
         }
         if (array_key_exists('sidebar', $items)) {
-            $directory += ['children' => $items['sidebar']];
+            $directory += ['children' => $items['sidebar'], 'placement' => 'both'];
             unset($items['sidebar']);
         }
         $items['header'] = [$directory, ...array_values($header)];

@@ -6,7 +6,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -76,5 +76,34 @@ return Application::configure(basePath: dirname(__DIR__))
                 'actionUrl' => $actionUrl,
                 'actionLabel' => $actionLabel,
             ], $status, $exception->getHeaders());
+        });
+
+        $exceptions->respond(function (Response $response) use ($shouldRenderJson): Response {
+            $status = $response->getStatusCode();
+            if (! in_array($status, [500, 503], true)
+                || config('app.surface') === 'admin'
+                || $shouldRenderJson(request())
+                || ($status === 500 && config('app.debug'))) {
+                return $response;
+            }
+
+            [$heading, $description] = $status === 503
+                ? ['Cửa hàng tạm thời gián đoạn', 'Cửa hàng đang bảo trì hoặc tạm thời quá tải. Bạn vui lòng quay lại sau ít phút.']
+                : ['Đã xảy ra lỗi hệ thống', 'Cửa hàng gặp sự cố khi xử lý yêu cầu. Bạn có thể quay lại trang chủ và thử lại sau.'];
+
+            $response->headers->remove('Content-Length');
+
+            return $response->setContent(view('store.error', [
+                'storeName' => 'MGA Forklift',
+                'storeLogo' => null,
+                'title' => $heading.' | MGA Forklift',
+                'description' => $description,
+                'image' => asset('themes/forklift/fleet.jpg'),
+                'noindex' => true,
+                'status' => $status,
+                'heading' => $heading,
+                'actionUrl' => null,
+                'actionLabel' => null,
+            ])->render());
         });
     })->create();

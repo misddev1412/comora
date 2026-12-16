@@ -11,9 +11,11 @@ use App\Models\StorefrontMenu;
 use App\Models\StorefrontSetting;
 use App\Models\User;
 use App\Storefront\Storefront;
+use App\Storefront\StorefrontMenus;
 use Database\Seeders\RestoreDemoCategoriesSeeder;
 use Filament\Panel;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Route;
 
 uses(DatabaseTransactions::class);
 
@@ -99,6 +101,28 @@ it('lets shoppers reopen the quote form after their session expires', function (
         ->assertSee('href="'.route('quote.show').'"', false);
     $this->postJson(route('quote.submit'))->assertStatus(419)->assertJsonStructure(['message']);
 })->with(['forklift', 'classic']);
+
+it('renders storefront system errors without resolving database-backed settings', function () {
+    config(['app.debug' => false]);
+    $this->app->bind(Storefront::class, fn () => throw new RuntimeException('Storefront settings are unavailable'));
+    Route::get('/test/storefront-system-error', fn () => throw new RuntimeException('Internal error details'));
+    Route::get('/test/storefront-maintenance', fn () => abort(503, '', ['Retry-After' => '60']));
+
+    $this->get('/test/storefront-system-error')
+        ->assertStatus(500)
+        ->assertSee('Đã xảy ra lỗi hệ thống')
+        ->assertSee('Về trang chủ')
+        ->assertDontSee('Internal error details');
+    $this->getJson('/test/storefront-system-error')
+        ->assertStatus(500)->assertJsonStructure(['message']);
+
+    $this->get('/test/storefront-maintenance')
+        ->assertStatus(503)->assertHeader('Retry-After', '60')
+        ->assertSee('Cửa hàng tạm thời gián đoạn')
+        ->assertSee('name="robots" content="noindex,follow"', false);
+    $this->getJson('/test/storefront-maintenance')
+        ->assertStatus(503)->assertHeader('Retry-After', '60')->assertJsonStructure(['message']);
+});
 
 it('builds home product groups and the sidebar tree from independent category settings', function () {
     $this->category->update(['show_on_home' => true, 'show_in_sidebar' => false]);
@@ -356,6 +380,26 @@ it('renders the saved navigation only for its own storefront theme', function ()
         ->assertSee('href="/tin-tuc"', false)
         ->assertSee('Bài viết Classic')
         ->assertDontSee('Gửi yêu cầu tư vấn');
+});
+
+it('restores the home sidebar for legacy forklift menus and honors explicit placement', function () {
+    $sidebar = [['label' => 'Danh mục đã lưu', 'url' => '/phu-tung']];
+    $menu = StorefrontMenu::create(['theme' => 'forklift', 'items' => ['sidebar' => $sidebar]]);
+
+    $this->get('/')->assertOk()
+        ->assertSee('class="directory-sidebar"', false)
+        ->assertSee('data-directory', false)
+        ->assertSee('Danh mục đã lưu');
+
+    $menu->update(['items' => [
+        'header' => [['kind' => StorefrontMenus::DIRECTORY, 'placement' => 'dropdown']],
+        'sidebar' => $sidebar,
+    ]]);
+
+    $this->get('/')->assertOk()
+        ->assertDontSee('class="directory-sidebar"', false)
+        ->assertSee('data-directory', false)
+        ->assertSee('Danh mục đã lưu');
 });
 
 it('finds products by category and links search results to product details', function () {
