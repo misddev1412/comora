@@ -12,6 +12,7 @@ use App\Models\StorefrontSetting;
 use App\Models\User;
 use App\Storefront\Storefront;
 use App\Storefront\StorefrontMenus;
+use Database\Seeders\FillProductDescriptionsSeeder;
 use Database\Seeders\RestoreDemoCategoriesSeeder;
 use Filament\Panel;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -48,6 +49,33 @@ it('renders the storefront, product metadata and public links from the database'
     $this->product->update(['is_published' => false]);
     $this->get('/san-pham/loc-gio-sa-1026')->assertNotFound();
     expect($this->get('/sitemap.xml')->streamedContent())->not->toContain('/san-pham/loc-gio-sa-1026');
+});
+
+it('fills missing catalog copy without replacing existing editorial content', function () {
+    $this->product->update(['summary' => $this->product->name, 'description_html' => '<p>Nội dung đã biên tập.</p>']);
+    $timer = Product::create([
+        'category_id' => $this->category->id,
+        'name' => 'Timer - Hẹn giờ bugi đánh lửa',
+        'slug' => 'timer-hen-gio-bugi-danh-lua',
+        'is_published' => true,
+    ]);
+    $draft = Product::create([
+        'category_id' => $this->category->id,
+        'name' => 'Kèn (còi) xe nâng',
+        'slug' => 'ken-coi-xe-nang',
+    ]);
+
+    $this->seed(FillProductDescriptionsSeeder::class);
+    expect($this->product->fresh()->summary)->toContain('SA-1026')
+        ->and($this->product->fresh()->description_html)->toBe('<p>Nội dung đã biên tập.</p>')
+        ->and($timer->fresh()->description_html)->toContain('Gửi ảnh tem timer')
+        ->and($draft->fresh()->description_html)->toBeNull();
+
+    $this->get(route('products.show', $timer->slug))->assertOk()
+        ->assertSee('Cần đối chiếu trước khi đặt')->assertSee('Bộ hẹn giờ cho mạch điều khiển bugi');
+    $timer->update(['summary' => 'Tóm tắt đã duyệt.']);
+    $this->seed(FillProductDescriptionsSeeder::class);
+    expect($timer->fresh()->summary)->toBe('Tóm tắt đã duyệt.');
 });
 
 it('renders themed storefront 404 pages and preserves JSON errors', function (string $theme) {

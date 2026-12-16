@@ -3,7 +3,6 @@
     if (!picker) return;
 
     const price = document.getElementById('variant-price');
-    const stock = document.getElementById('variant-stock');
     const sku = document.getElementById('variant-sku');
 
     function showVariant() {
@@ -11,7 +10,6 @@
         if (!option) return;
 
         price.textContent = option.dataset.price;
-        stock.textContent = option.dataset.stock;
         sku.textContent = option.dataset.sku;
     }
 

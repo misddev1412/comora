@@ -16,7 +16,7 @@ const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'
 document.querySelectorAll('[data-i]').forEach(el => el.insertAdjacentHTML('afterbegin', icon(el.dataset.i)))
 
 const $ = selector => document.querySelector(selector)
-const dialog = $('dialog')
+const dialog = $('#panel').closest('dialog')
 const themeAsset = name => document.body.dataset.themeAssets + '/' + name
 const cartUrl = document.body.dataset.cartUrl
 const csrf = $('meta[name="csrf-token"]').content

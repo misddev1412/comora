@@ -28,19 +28,21 @@ beforeEach(function () {
     ]);
 });
 
-it('shows the selected variant price and stock and rejects a variant from another product', function () {
+it('shows variant availability without exposing stock counts and rejects a variant from another product', function () {
     $this->large->update(['sort_order' => 0]);
 
     $this->get(route('products.show', $this->product->slug))->assertOk()
         ->assertSee('id="product-variant"', false)
-        ->assertSee('id="variant-stock" aria-live="polite">Còn 4</dd>', false)
-        ->assertSee('data-price="200.000 ₫" data-stock="Còn 4"', false)
-        ->assertSee('data-price="Liên hệ báo giá" data-stock="Hết hàng"', false)
+        ->assertSee('80 mm · Còn hàng')
+        ->assertSee('100 mm · Hết hàng')
+        ->assertSee('data-price="200.000 ₫"', false)
+        ->assertDontSee('Còn 4')
+        ->assertDontSee('data-stock=', false)
         ->assertDontSee('999.000 ₫')
         ->assertDontSee('<dd>PU-BASE</dd>', false);
 
     $this->get(route('products.show', ['slug' => $this->product->slug, 'variant' => $this->large->id]))->assertOk()
-        ->assertSee('id="variant-stock" aria-live="polite">Hết hàng</dd>', false);
+        ->assertSee('100 mm · Hết hàng');
 
     $other = Product::create([
         'category_id' => $this->product->category_id, 'name' => 'Bánh xe khác', 'slug' => 'banh-xe-khac',
@@ -63,7 +65,7 @@ it('shows catalog availability in each theme without using the parent stock', fu
     $this->large->update(['sort_order' => 0]);
     $this->get($listing)->assertOk()->assertSee('Tồn kho cần xác nhận');
     $this->get(route('products.show', $this->product->slug))->assertOk()
-        ->assertSee('id="variant-stock" aria-live="polite">Cần xác nhận tồn kho</dd>', false);
+        ->assertSee('80 mm · Cần xác nhận tồn kho');
 
     $this->small->update(['stock_quantity' => 0]);
     $this->get($listing)->assertOk()->assertSee('Hết hàng');

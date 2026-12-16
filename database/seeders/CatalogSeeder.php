@@ -47,6 +47,8 @@ class CatalogSeeder extends Seeder
                 ]);
             }
         });
+
+        $this->call(FillProductDescriptionsSeeder::class);
     }
 
     private function products(): array
