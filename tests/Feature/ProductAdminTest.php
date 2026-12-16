@@ -163,6 +163,7 @@ class ProductAdminTest extends AdminTestCase
 
         $axes[0]['values'] = ['80 mm', '125 mm'];
         Livewire::test(EditProduct::class, ['record' => $product->id])
+            ->set('data.variants.record-'.$rows[0]->id.'.stock_quantity', 8)
             ->set('data.variant_axes', $axes)
             ->call('save')->assertHasFormErrors(['variants'])
             ->callAction($generate)
@@ -170,8 +171,49 @@ class ProductAdminTest extends AdminTestCase
 
         $this->assertSame(4, $product->variants()->count());
         $this->assertSame(120000, $rows[0]->fresh()->price_vnd);
+        $this->assertSame(8, $rows[0]->fresh()->stock_quantity);
         $this->assertNull($rows[2]->fresh());
-        $this->assertTrue($product->variants()->where('name', '125 mm / Đỏ')->exists());
+        $this->assertNull($product->variants()->where('name', '125 mm / Đỏ')->sole()->stock_quantity);
+    }
+
+    public function test_bulk_variant_stock_can_set_zero_and_clear_quantities(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $category = Category::create(['name' => 'Bánh xe', 'slug' => 'banh-xe-ton-kho']);
+        $product = Product::create([
+            'name' => 'Bánh xe có biến thể', 'slug' => 'banh-xe-co-bien-the', 'category_id' => $category->id,
+            'variants_enabled' => true, 'stock_quantity' => 987654,
+        ]);
+        $first = $product->variants()->create(['name' => '80 mm', 'stock_quantity' => 5]);
+        $second = $product->variants()->create(['name' => '100 mm', 'stock_quantity' => null]);
+        $product->variants()->create(['name' => '125 mm', 'stock_quantity' => 0]);
+        $single = Product::create([
+            'name' => 'Bánh xe bán lẻ', 'slug' => 'banh-xe-ban-le', 'category_id' => $category->id, 'stock_quantity' => 9,
+        ]);
+        $bulk = TestAction::make('bulkVariantStock')->schemaComponent('productVariantActions');
+
+        $this->get(ProductResource::getUrl())->assertOk()
+            ->assertSee('Còn 5')
+            ->assertSee('1 còn hàng · 1 hết hàng · 1 chưa cập nhật')
+            ->assertDontSee('987654')->assertDontSee('987.654');
+        Livewire::test(ManageProducts::class)
+            ->sortTable('stock_quantity', 'asc')
+            ->assertCanSeeTableRecords([$product, $single], inOrder: true);
+
+        $edit = Livewire::test(EditProduct::class, ['record' => $product->id])
+            ->callAction($bulk, ['stock_quantity' => 0])
+            ->assertHasNoFormErrors();
+        $this->assertSame(5, $first->fresh()->stock_quantity);
+        $this->assertNull($second->fresh()->stock_quantity);
+
+        $edit->call('save')->assertHasNoFormErrors();
+        $this->assertSame([0, 0, 0], $product->variants()->orderBy('id')->pluck('stock_quantity')->all());
+
+        Livewire::test(EditProduct::class, ['record' => $product->id])
+            ->callAction($bulk, ['unconfirmed' => true])
+            ->call('save')->assertHasNoFormErrors();
+        $this->assertSame([null, null, null], $product->variants()->orderBy('id')->pluck('stock_quantity')->all());
+        $this->assertSame(987654, $product->fresh()->stock_quantity);
     }
 
     public function test_products_can_manage_compatibility_and_multi_media_from_the_form(): void

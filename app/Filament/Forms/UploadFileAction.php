@@ -3,6 +3,7 @@
 namespace App\Filament\Forms;
 
 use App\Filament\ActionIcons;
+use App\Media\ImageSize;
 use App\Media\MediaStorage;
 use App\Models\MediaFile;
 use Filament\Actions\Action;
@@ -26,17 +27,21 @@ class UploadFileAction
             ->authorize(fn (): bool => Gate::forUser(Filament::auth()->user())->allows('create', MediaFile::class))
             ->modalDescription($isPublic ? 'Ai có đường dẫn đều có thể xem ảnh.' : 'Chỉ tài khoản tải lên có thể xem và tải xuống tệp này.')
             ->modalSubmitActionLabel('Tải lên')
+            ->modalSubmitAction(fn (Action $action): Action => $action->icon(ActionIcons::UPLOAD))
             ->schema([static::field($isPublic)])
             ->action(function (array $data, Action $action) use ($directory): void {
                 static::store($data['file'] ?? null, $action, $directory);
             });
     }
 
-    public static function field(bool $isPublic): FileUpload
+    public static function field(bool $isPublic, array $size = ImageSize::PHOTO): FileUpload
     {
-        return FileUpload::make('file')->label($isPublic ? 'Ảnh' : 'Tệp')
+        $field = FileUpload::make('file')->label($isPublic ? 'Ảnh' : 'Tệp')
             ->acceptedFileTypes(array_keys($isPublic ? MediaStorage::EXTENSIONS : MediaStorage::PRIVATE_EXTENSIONS))
-            ->maxSize(MediaStorage::MAX_KILOBYTES)->storeFiles(false)->required();
+            ->maxSize(MediaStorage::MAX_KILOBYTES)->storeFiles(false)->required()
+            ->helperText('Khi ảnh tải xong, bạn có thể cắt hoặc đóng trình cắt để giữ ảnh gốc.');
+
+        return ImageUpload::configure($field, $size, $isPublic ? 'Kéo thả ảnh hoặc' : 'Kéo thả tệp hoặc');
     }
 
     public static function store(mixed $upload, Action $action, ?string $directory): MediaFile

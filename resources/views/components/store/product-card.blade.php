@@ -9,6 +9,7 @@
             <p>{{ $product->category->name }}</p>
             <h3>{{ $product->name }}</h3>
             @if ($product->sku)<small>Mã {{ $product->sku }}</small>@endif
+            @if ($availability = $product->variantAvailabilityLabel())<small>{{ $availability }}</small>@endif
             <strong>{{ $product->priceLabel() }} <span aria-hidden="true">↗</span></strong>
         </div>
     </a>

@@ -9,7 +9,7 @@ class ForkliftCatalog
 {
     public function homeRows(): array
     {
-        $products = Product::published()->with('category.parent');
+        $products = Product::published()->withVariantAvailability()->with('category.parent');
 
         return [
             'latest' => (clone $products)->orderByDesc('id')->limit(4)->get()->map($this->card(...)),
@@ -22,6 +22,7 @@ class ForkliftCatalog
         $priority = array_flip(config('forklift.first'));
 
         return Product::published()
+            ->withVariantAvailability()
             ->with(['category.parent', 'brand', 'forkliftModels.brand'])
             ->orderByDesc('is_featured')->orderBy('id')->limit(72)->get()
             ->map(fn (Product $product) => $this->card($product) + [
@@ -53,6 +54,7 @@ class ForkliftCatalog
             'category' => $category->name,
             'price' => $product->variants_enabled ? null : $product->price_vnd,
             'priceLabel' => $product->priceLabel(),
+            'availabilityLabel' => $product->variantAvailabilityLabel(),
         ];
     }
 }

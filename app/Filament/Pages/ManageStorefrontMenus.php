@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\ActionIcons;
 use App\Filament\Forms\MenuIconPicker;
 use App\Models\StorefrontMenu;
 use App\Storefront\Storefront;
@@ -246,6 +247,7 @@ class ManageStorefrontMenus extends Page
     {
         return Action::make('directorySettings')
             ->modalHeading('Bố trí danh mục phụ tùng')
+            ->modalWidth('lg')
             ->modalSubmitActionLabel('Áp dụng')
             ->schema([
                 TextInput::make('label')->label('Tên mục gốc')->required()->maxLength(100),
@@ -263,6 +265,7 @@ class ManageStorefrontMenus extends Page
     {
         return Action::make('menuItem')
             ->modalHeading(fn (array $arguments): string => isset($arguments['id']) ? 'Chỉnh sửa mục menu' : 'Thêm mục menu')
+            ->modalWidth('xl')
             ->modalSubmitActionLabel('Áp dụng')
             ->schema($this->linkFields())
             ->fillForm(fn (array $arguments): array => isset($arguments['id'])
@@ -299,6 +302,7 @@ class ManageStorefrontMenus extends Page
             ->modalHeading('Xóa mục menu?')
             ->modalDescription('Các mục con của mục này cũng sẽ bị xóa khỏi bản đang chỉnh sửa.')
             ->modalSubmitActionLabel('Xóa mục')
+            ->modalSubmitAction(fn (Action $action): Action => $action->icon(ActionIcons::DELETE))
             ->action(function (array $arguments): void {
                 $path = $this->itemPath((int) $arguments['id']);
                 Arr::forget($this->draft, $path);
@@ -313,7 +317,9 @@ class ManageStorefrontMenus extends Page
     {
         return Action::make('moveToGroup')
             ->modalHeading('Chuyển sang nhóm khác')
+            ->modalWidth('sm')
             ->modalSubmitActionLabel('Di chuyển')
+            ->modalSubmitAction(fn (Action $action): Action => $action->icon(ActionIcons::MOVE))
             ->schema([
                 Select::make('parent')->label('Nhóm đích')->required()->options(function (array $arguments): array {
                     $id = (int) $arguments['id'];
@@ -338,6 +344,7 @@ class ManageStorefrontMenus extends Page
         return Action::make('editSidebarItem')
             ->authorize(fn (): bool => auth()->user()?->is_admin === true)
             ->modalHeading('Sửa mục trong Danh mục phụ tùng')
+            ->modalWidth('xl')
             ->modalDescription('Lưu sẽ cập nhật mục menu này ngay trên cửa hàng.')
             ->modalSubmitActionLabel('Lưu mục menu')
             ->schema($this->linkFields())

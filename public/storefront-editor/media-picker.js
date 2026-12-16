@@ -202,7 +202,7 @@
     });
 
     window.storefrontMediaPicker = {
-        open(mediaType, callback) {
+        open(mediaType, callback, size) {
             type = mediaType;
             onChoose = callback;
             page = 1;
@@ -214,7 +214,8 @@
             const note = get('media-upload-note');
             note.hidden = !settings.uploadEnabled;
             const formats = type === 'image' ? 'JPG, PNG, WebP, AVIF hoặc GIF' : 'MP4 hoặc WebM';
-            note.textContent = `${formats} · Tối đa ${settings[type].maxSize / (1024 * 1024)} MB. Tệp tải lên có URL công khai.`;
+            const dimensions = size ? `Ảnh gợi ý ${size.join(' × ')} px · ` : '';
+            note.textContent = `${dimensions}${formats} · Tối đa ${settings[type].maxSize / (1024 * 1024)} MB. Tệp tải lên có URL công khai.`;
             dialog.showModal();
             search.focus();
             loadPage();

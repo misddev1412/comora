@@ -21,12 +21,13 @@ class QuoteCart
             return [$key => [(int) $productId, $variantId === null ? null : (int) $variantId]];
         });
 
+        // Product editing locks the parent before writing its variants.
+        $products = Product::published()->whereKey($keys->pluck(0)->unique()->values()->all())
+            ->orderBy('id')->when($lock, fn ($query) => $query->lockForUpdate())
+            ->get()->keyBy('id');
         $variantIds = $keys->pluck(1)->filter()->unique()->values();
         $variants = $variantIds->isEmpty() ? collect() : ProductVariant::query()
             ->whereKey($variantIds->all())->orderBy('id')->when($lock, fn ($query) => $query->lockForUpdate())
-            ->get()->keyBy('id');
-        $products = Product::published()->whereKey($keys->pluck(0)->unique()->values()->all())
-            ->orderBy('id')->when($lock, fn ($query) => $query->lockForUpdate())
             ->get()->keyBy('id');
 
         return $keys->sortBy(fn (array $ids): int => $ids[0])->map(function (array $ids, int|string $key) use ($cart, $products, $variants): ?array {
@@ -46,6 +47,7 @@ class QuoteCart
                 'quantity' => $cart[$key],
                 'price' => $variant ? $variant->price_vnd : $product->price_vnd,
                 'sku' => $variant ? $variant->sku : $product->sku,
+                'stock_label' => $variant?->quoteStockLabel($cart[$key]),
             ];
         })->filter();
     }

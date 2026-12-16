@@ -280,7 +280,7 @@
     function refreshDataField() {
         const field = dataField.value;
         if (!field) return;
-        const [label, type] = settings.dataFields[blockType(selectedBlock)][field];
+        const [label, type, size] = settings.dataFields[blockType(selectedBlock)][field];
         const nodes = dataNodes.get(selectedBlock)?.get(field) ?? [];
         const value = draft.sections[selectedBlock]?.data?.[field];
         get('data-label').textContent = label;
@@ -297,35 +297,53 @@
         const picker = get('pick-data-media');
         picker.hidden = !['image', 'video'].includes(type);
         picker.textContent = type === 'video' ? 'Chọn video từ thư viện' : 'Chọn hoặc tải ảnh';
-        const imageUrl = type === 'image' ? dataValue.value : '';
-        updateDataImage(imageUrl, label);
+        updateDataImage(dataValue.value, label, type === 'image' ? size : null);
     }
 
     function attachImagePreview(container) {
         const preview = get('image-preview-template').content.firstElementChild.cloneNode(true);
         const button = preview.querySelector('button');
         const image = preview.querySelector('img');
+        const placeholder = preview.querySelector('.editor-image-placeholder');
         const error = preview.querySelector('[role="status"]');
 
+        image.addEventListener('load', () => {
+            button.hidden = false;
+            placeholder.hidden = true;
+            error.hidden = true;
+        });
         image.addEventListener('error', () => {
             button.hidden = true;
+            placeholder.hidden = false;
             error.hidden = false;
         });
         container.append(preview);
 
-        return (source, label) => {
-            const url = URL.canParse(source, window.location.origin) ? new URL(source, window.location.origin) : null;
-            preview.hidden = !source || !url || (url.origin !== window.location.origin && url.protocol !== 'https:');
-            if (preview.hidden) {
+        return (source, label, size) => {
+            preview.hidden = !size;
+            const url = size && source && URL.canParse(source, location.origin) ? new URL(source, location.origin) : null;
+            if (size) {
+                const [width, height] = size;
+                preview.style.setProperty('--image-preview-ratio', `${width} / ${height}`);
+                placeholder.querySelector('span').textContent = `${width} × ${height} px`;
+                image.width = width;
+                image.height = height;
+            }
+            if (!url || (url.origin !== location.origin && url.protocol !== 'https:')) {
                 image.removeAttribute('src');
                 button.dataset.mediaPreview = '';
+                button.hidden = true;
+                placeholder.hidden = false;
+                error.hidden = !size || !source;
                 return;
             }
 
             image.alt = label;
+            button.setAttribute('aria-label', 'Xem ảnh · ' + label);
             button.dataset.mediaTitle = label;
             if (image.src !== url.href) {
-                button.hidden = false;
+                button.hidden = true;
+                placeholder.hidden = false;
                 error.hidden = true;
                 button.dataset.mediaPreview = url.href;
                 image.src = url.href;
@@ -405,8 +423,8 @@
         item => changeData(item.path), 'all', dataValue.value,
     ));
     get('pick-data-media').addEventListener('click', () => {
-        const [, type] = settings.dataFields[blockType(selectedBlock)][dataField.value];
-        window.storefrontMediaPicker.open(type, changeData);
+        const [, type, size] = settings.dataFields[blockType(selectedBlock)][dataField.value];
+        window.storefrontMediaPicker.open(type, changeData, size);
     });
 
     function openBlockImage(name, field) {
@@ -652,7 +670,7 @@
         let refreshCatalogFields;
         let refreshItemLink;
         const options = definition.options ?? {};
-        for (const [key, [label, type, required = true]] of Object.entries(definition.fields)) {
+        for (const [key, [label, type, required = true, size]] of Object.entries(definition.fields)) {
             const wrapper = document.createElement('div');
             const caption = document.createElement('label');
             caption.textContent = label;
@@ -757,15 +775,15 @@
                         control.value = url;
                         control.setCustomValidity('');
                         control.dispatchEvent(new Event('change'));
-                    });
+                    }, size);
                 });
                 media.append(control, pick);
                 wrapper.append(media);
             } else wrapper.append(control);
             fields.append(wrapper);
             if (type === 'image') {
-                const updateImage = attachImagePreview(fields);
-                const refreshImage = () => updateImage(control.value.trim(), label);
+                const updateImage = attachImagePreview(wrapper);
+                const refreshImage = () => updateImage(control.value.trim(), label, size);
                 control.addEventListener('change', refreshImage);
                 refreshImage();
             }

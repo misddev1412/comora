@@ -8,6 +8,7 @@ use App\Filament\Forms\MenuIconPicker;
 use App\Filament\Resources\CategoryResource\Pages\CreateCategory;
 use App\Filament\Resources\CategoryResource\Pages\EditCategory;
 use App\Filament\Resources\CategoryResource\Pages\ManageCategories;
+use App\Media\ImageSize;
 use App\Models\Category;
 use BackedEnum;
 use Filament\Forms\Components\Select;
@@ -58,7 +59,7 @@ class CategoryResource extends Resource
     public static function visualSection(): Section
     {
         return Section::make('Ảnh và biểu tượng')->columns(['sm' => 2])->schema([
-            ImageField::make('image_url', 'categories', preview: 'logo', pickerLabel: 'Chọn hoặc tải ảnh')
+            ImageField::make('image_url', 'categories', pickerLabel: 'Chọn hoặc tải ảnh', size: ImageSize::SQUARE)
                 ->label('Ảnh đại diện')->url()->regex('~^https://~')->placeholder('https://…'),
             MenuIconPicker::make()->helperText('Dùng biểu tượng khi danh mục chưa có ảnh đại diện.'),
         ]);

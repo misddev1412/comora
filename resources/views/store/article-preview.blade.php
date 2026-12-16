@@ -7,6 +7,8 @@
     <link rel="stylesheet" href="{{ asset('catalog/store.css') }}">
     <link rel="stylesheet" href="{{ asset('catalog/subpages.css') }}">
     <link rel="stylesheet" href="{{ asset('catalog/editorial.css') }}">
+    @include('store.detail-styles')
+    @stack('store-styles')
 </head>
 <body data-theme="{{ $storefront->theme }}">
     <main class="wrap subpage">

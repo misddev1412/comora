@@ -57,9 +57,27 @@ class ProductVariants
                         unset($row);
                         $set('variants', $rows);
                     }),
+                Action::make('bulkVariantStock')->label('Cập nhật tồn kho hàng loạt')->icon(ActionIcons::EDIT)->color('gray')->outlined()
+                    ->disabled(fn (Get $get): bool => blank($get('variants')))
+                    ->modalHeading('Cập nhật tồn kho cho tất cả biến thể trong ma trận')
+                    ->modalDescription('Số lượng được thay trên từng dòng và có hiệu lực khi lưu sản phẩm.')
+                    ->modalSubmitActionLabel('Áp dụng')
+                    ->schema([
+                        Toggle::make('unconfirmed')->label('Chuyển sang chưa cập nhật')->live(),
+                        self::stock()->required()->visible(fn (Get $get): bool => ! $get('unconfirmed')),
+                    ])
+                    ->action(function (array $data, Get $get, Set $set): void {
+                        $quantity = ($data['unconfirmed'] ?? false) ? null : $data['stock_quantity'];
+                        $rows = $get('variants') ?? [];
+                        foreach ($rows as &$row) {
+                            $row['stock_quantity'] = $quantity;
+                        }
+                        unset($row);
+                        $set('variants', $rows);
+                    }),
             ])->key('productVariantActions')->visible($enabled),
             Repeater::make('variants')->label('Ma trận biến thể')
-                ->helperText('Cập nhật ma trận sau khi sửa thuộc tính. Các tổ hợp đã bỏ sẽ được gỡ khi lưu.')
+                ->helperText('Để trống tồn kho nếu chưa có số liệu, nhập 0 khi hết hàng. Tạo lại ma trận sau khi sửa thuộc tính. Các tổ hợp đã bỏ sẽ được gỡ khi lưu.')
                 ->relationship()->orderColumn('sort_order')->reorderableWithDragAndDrop(false)
                 ->visible($enabled)
                 ->defaultItems(0)->minItems(1)->maxItems(VariantMatrix::MAX_VARIANTS)->addable(false)
@@ -76,7 +94,7 @@ class ProductVariants
                         ->readOnly(fn (Get $get): bool => filled($get('../../variant_axes'))),
                     TextInput::make('sku')->label('SKU')->maxLength(255)->distinct(),
                     self::price(),
-                    TextInput::make('stock_quantity')->label('Tồn kho')->integer()->minValue(0)->maxValue(2147483647),
+                    self::stock(),
                 ])
                 ->rule(fn (Get $get, ?Product $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get, $record): void {
                     $combinations = VariantMatrix::combinations($get('variant_axes') ?? []);
@@ -114,6 +132,12 @@ class ProductVariants
     {
         return TextInput::make('price_vnd')->label('Giá (VND)')->integer()->minValue(0)->maxValue(999999999999)
             ->placeholder('Báo giá');
+    }
+
+    private static function stock(): TextInput
+    {
+        return TextInput::make('stock_quantity')->label('Tồn kho')->integer()->minValue(0)->maxValue(2147483647)
+            ->placeholder('Chưa cập nhật');
     }
 
     private static function generate(Get $get, Set $set): void

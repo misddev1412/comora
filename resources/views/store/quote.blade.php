@@ -29,6 +29,9 @@
                                 <p>{{ $variant->name }}@if ($line['sku']) · {{ $line['sku'] }}@endif</p>
                             @endif
                             <p>{{ \App\Models\Product::formatPrice($line['price']) }}</p>
+                            @if ($line['stock_label'])
+                                <p>{{ $line['stock_label'] }}</p>
+                            @endif
                         </div>
                     </div>
                     <form action="{{ route('quote.update', ['product' => $item->id, 'variant' => $variant?->id]) }}" method="post">

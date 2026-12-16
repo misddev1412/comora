@@ -3,6 +3,7 @@
 namespace App\Storefront;
 
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Support\EditorialHtml;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
@@ -14,8 +15,11 @@ class ProductPage
 
     public function view(Product $product, Collection $variants, mixed $requestedVariant = null, ?string $canonical = null): View
     {
-        $selectedVariant = $variants->first(fn ($variant): bool => (string) $variant->id === $requestedVariant
-            || $variant->id === $requestedVariant) ?? $variants->first();
+        $selectedVariant = $variants->first(fn (ProductVariant $variant): bool => (string) $variant->id === $requestedVariant
+            || $variant->id === $requestedVariant)
+            ?? $variants->first(fn (ProductVariant $variant): bool => $variant->stock_quantity > 0)
+            ?? $variants->firstWhere('stock_quantity', '===', null)
+            ?? $variants->first();
         $description = $product->seo_description ?: ($product->summary ?: ($product->description ?: $product->name.' – tra cứu thông tin và gửi yêu cầu báo giá tại MGA Forklift.'));
         $image = $product->imageUrl();
         $preview = $canonical === null;

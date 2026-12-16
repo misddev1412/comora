@@ -77,6 +77,8 @@ final class ActionIcons
         ]);
 
         Action::configureUsing(function (Action $action): void {
+            $action->modalCancelActionLabel('Hủy');
+
             $icon = match ($action->getName()) {
                 'create', 'createAnother' => self::ADD,
                 'edit' => self::EDIT,

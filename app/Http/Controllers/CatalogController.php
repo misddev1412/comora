@@ -41,9 +41,9 @@ class CatalogController extends Controller
                 ->pluck('source')
                 ->filter(fn (string $source): bool => str_starts_with($source, 'category-'))
                 ->map(fn (string $source): string => substr($source, 9))->unique()->values()->all();
-            $reference = $request->session()->get('quote.reference') ?? (string) Str::ulid();
+            $contactReference = $request->session()->get('contact.reference') ?? (string) Str::ulid();
             if (! $themePreview) {
-                $request->session()->put('quote.reference', $reference);
+                $request->session()->put('contact.reference', $contactReference);
             }
 
             $description = $storefront->option('hero_description', 'Tra cứu phụ tùng theo mã hoặc liên hệ kỹ thuật viên để đối chiếu model xe.');
@@ -55,7 +55,7 @@ class CatalogController extends Controller
                 'demoProducts' => $withCatalog ? app(ForkliftCatalog::class)->products() : collect(),
                 'catalogRows' => $withCatalog ? app(ForkliftCatalog::class)->homeRows() : [],
                 'homeCategoryGroups' => $withCatalog ? $this->homeCategoryGroups($selectedCategories) : collect(),
-                'reference' => $reference,
+                'contactReference' => $contactReference,
                 'topics' => QuoteRequest::TOPICS,
                 'homeArticles' => $preview || $homeLayout->firstVisible('news') !== null ? $this->homeArticles() : collect(),
             ]);
@@ -67,7 +67,7 @@ class CatalogController extends Controller
             'title' => 'Phụ tùng xe nâng chính hãng | '.$storefront->option('name', 'MGA Forklift'),
             'description' => $hero ? $homeLayout->text($hero, 'description', $description) : $description,
             'homeCategoryGroups' => $withCatalog ? $this->homeCategoryGroups() : collect(),
-            'products' => $withCatalog ? Product::published()->with('category')->orderByDesc('is_featured')->orderBy('id')->limit(8)->get() : collect(),
+            'products' => $withCatalog ? Product::published()->withVariantAvailability()->with('category')->orderByDesc('is_featured')->orderBy('id')->limit(8)->get() : collect(),
         ]);
     }
 
@@ -75,7 +75,7 @@ class CatalogController extends Controller
     {
         $search = $request->query('q');
         $term = is_string($search) ? Str::limit(trim($search), 100, '') : '';
-        $query = Product::published()->with('category.parent')->orderBy('id');
+        $query = Product::published()->withVariantAvailability()->with('category.parent')->orderBy('id');
 
         if ($category?->exists) {
             $query->whereIn('category_id', $category->children()->pluck('id')->push($category->id));
@@ -96,27 +96,29 @@ class CatalogController extends Controller
         $products = $query->paginate(24)->appends($term === '' ? [] : ['q' => $term]);
         abort_if($products->currentPage() > $products->lastPage(), 404);
 
+        $category = $category?->exists ? $category : null;
         $heading = $category?->name ?? 'Phụ tùng xe nâng';
-        $parameters = $category?->exists ? ['category' => $category->slug] : [];
+        $parameters = $category ? ['category' => $category->slug] : [];
         if ($term === '' && $products->currentPage() > 1) {
             $parameters['page'] = $products->currentPage();
         }
 
-        $themeData = $storefront->theme === 'forklift'
+        $themeData = ! $category && $storefront->theme === 'forklift'
             ? ['cards' => $products->getCollection()->map(app(ForkliftCatalog::class)->card(...))]
             : [];
 
         $editorial = app(EditorialHtml::class);
         $categoryDescription = $editorial->fromPlainTextOrHtml($category?->description);
 
-        return $storefront->view('listing', $themeData + [
+        return $storefront->view($category ? 'category' : 'listing', $themeData + [
             'title' => ($term === '' ? $heading : "Tìm phụ tùng: {$term}").' | '.$storefront->option('name', 'MGA Forklift'),
             'heading' => $heading,
             'categoryDescription' => $categoryDescription,
             'description' => $editorial->text($categoryDescription) ?? "Tra cứu {$heading} theo mã phụ tùng, thương hiệu hoặc model xe nâng. Gửi danh sách để MGA kiểm tra và báo giá.",
-            'canonical' => $this->canonical($category?->exists ? 'categories.show' : 'products.index', $parameters),
+            'canonical' => $this->canonical($category ? 'categories.show' : 'products.index', $parameters),
             'noindex' => $term !== '' || $products->isEmpty(),
-            'category' => $category?->exists ? $category : null,
+            'category' => $category,
+            'childCategories' => $category?->children()->where('show_in_sidebar', true)->inTreeOrder()->get(),
             'categories' => $this->sidebarCategories(),
             'products' => $products,
             'term' => $term,
@@ -231,7 +233,7 @@ class CatalogController extends Controller
 
     private function homeCategoryGroups(?array $ids = null): Collection
     {
-        $featuredProducts = fn ($query) => $query->published()->with('category.parent')
+        $featuredProducts = fn ($query) => $query->published()->withVariantAvailability()->with('category.parent')
             ->orderByDesc('is_featured')->orderBy('id')->limit(4);
 
         return $this->visibleCategories()

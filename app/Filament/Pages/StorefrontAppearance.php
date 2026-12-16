@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Forms\ImageField;
+use App\Media\ImageSize;
 use App\Models\StorefrontSetting;
 use App\Storefront\Storefront;
 use BackedEnum;
@@ -125,10 +126,11 @@ class StorefrontAppearance extends Page
         $imageField = fn (string $name, string $label, bool $mobile = false) => ImageField::make(
             $name, 'storefront', preview: $mobile ? 'photo' : 'banner',
             pickerLabel: $mobile ? 'Chọn hoặc tải ảnh điện thoại' : 'Chọn hoặc tải ảnh máy tính',
+            size: $mobile ? ImageSize::MOBILE_HERO : ImageSize::HERO,
         )->label($label)->url()->regex('~^https://~i')
             ->helperText($mobile
-                ? 'Đề xuất 1080 × 1350 px (4:5). Có thể để trống để dùng ảnh máy tính.'
-                : 'Đề xuất 1920 × 800 px (12:5). Đặt chủ thể gần giữa để tránh bị cắt trên màn hình hẹp.');
+                ? 'Có thể để trống để dùng ảnh máy tính.'
+                : 'Đặt chủ thể gần giữa để tránh bị cắt trên màn hình hẹp.');
 
         return [
             Select::make('hero_mode')->label('Kiểu ảnh bìa')->options([

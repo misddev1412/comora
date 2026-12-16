@@ -17,7 +17,7 @@
 </div>
 <form id="{{ $homeLayout->elementId($section, 'inquiry') }}" data-home-element="inquiry" action="{{ route('quote.submit') }}" method=post>
 @csrf
-<input type=hidden name=reference value="{{ $reference }}">
+<input type=hidden name=reference value="{{ $contactReference }}">
 <input type=hidden name=inquiry_only value=1>
 <h3><x-store.home-text :$homeLayout :$section field="form" default="Yêu cầu tư vấn" :preview="$homePreview" /></h3>
 <label>Họ và tên *<input name=customer_name required maxlength=80 autocomplete=name placeholder="Nguyễn Văn An" pattern=".*\S.*">

@@ -1,5 +1,7 @@
 <?php
 
+use App\Media\ImageSize;
+
 return [
     'forklift' => [
         'services' => [
@@ -54,7 +56,7 @@ return [
             'label' => 'Video',
             'fields' => [
                 'title' => ['Tiêu đề', 'text'], 'description' => ['Mô tả', 'text', false],
-                'cover' => ['Ảnh bìa', 'image'], 'source' => ['URL tệp video', 'video'],
+                'cover' => ['Ảnh bìa', 'image', true, ImageSize::WIDE], 'source' => ['URL tệp video', 'video'],
             ],
             'defaults' => array_map(
                 fn ($item) => array_combine(['title', 'description', 'cover', 'source'], $item),
@@ -67,7 +69,7 @@ return [
         ],
         'brands' => [
             'label' => 'Logo đối tác',
-            'fields' => ['name' => ['Tên đối tác', 'text'], 'image' => ['Logo', 'image']],
+            'fields' => ['name' => ['Tên đối tác', 'text'], 'image' => ['Logo', 'image', true, ImageSize::LOGO]],
             'defaults' => array_map(
                 fn ($item) => array_combine(['name', 'image'], $item),
                 [
@@ -96,7 +98,7 @@ return [
             'label' => 'Đánh giá',
             'fields' => [
                 'name' => ['Tên', 'text'], 'job' => ['Nghề nghiệp', 'text', false],
-                'quote' => ['Nhận xét', 'text'], 'image' => ['Ảnh', 'image'],
+                'quote' => ['Nhận xét', 'text'], 'image' => ['Ảnh', 'image', true, ImageSize::SQUARE],
             ],
             'defaults' => array_map(
                 fn ($item) => array_combine(['name', 'job', 'quote', 'image'], $item),

@@ -127,10 +127,13 @@
 
     <template id="image-preview-template">
         <figure class="editor-image-preview" hidden>
-            <button type="button" data-media-preview>
-                <img alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">
-                <span>Xem ảnh</span>
+            <button type="button" data-media-preview hidden>
+                <img alt="" decoding="async" referrerpolicy="no-referrer">
             </button>
+            <div class="editor-image-placeholder">
+                <x-filament::icon icon="heroicon-o-photo" aria-hidden="true" />
+                <span></span>
+            </div>
             <p role="status" hidden>Không tải được ảnh xem trước.</p>
         </figure>
     </template>

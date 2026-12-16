@@ -3,6 +3,7 @@
 namespace App\Filament\Forms;
 
 use App\Filament\ActionIcons;
+use App\Media\ImageSize;
 use App\Media\MediaStorage;
 use App\Models\MediaFile;
 use Closure;
@@ -182,10 +183,12 @@ class ProductMediaField
             ->authorize(fn (): bool => Gate::forUser(Filament::auth()->user())->allows('create', MediaFile::class))
             ->modalSubmitActionLabel('Tải lên và thêm')
             ->schema([
-                FileUpload::make('files')->label('Ảnh và video')->multiple()->required()->maxFiles(10)
+                ImageUpload::configure(FileUpload::make('files'), ImageSize::PHOTO, 'Kéo thả tệp hoặc')
+                    ->label('Ảnh và video')->multiple()->required()->maxFiles(10)
+                    ->maxParallelUploads(1)
                     ->acceptedFileTypes(array_keys(MediaStorage::EXTENSIONS + MediaStorage::VIDEO_EXTENSIONS))
                     ->maxSize(12288)->storeFiles(false)
-                    ->helperText('Tối đa 10 tệp mỗi lần. Ảnh tối đa 5 MB, video MP4/WebM tối đa 12 MB.'),
+                    ->helperText('Tối đa 10 tệp mỗi lần. Ảnh tối đa 5 MB, video MP4/WebM tối đa 12 MB. Bước cắt mở lần lượt cho từng ảnh đã tải.'),
             ])
             ->action(function (array $data, Get $get, Set $set, MediaStorage $storage): void {
                 $urls = [];

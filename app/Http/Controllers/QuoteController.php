@@ -40,6 +40,7 @@ class QuoteController extends Controller
                     'update' => route('quote.update', ['product' => $line['product']->id, 'variant' => $line['variant']?->id]),
                     'price' => $line['price'],
                     'quantity' => $line['quantity'],
+                    'stock_label' => $line['stock_label'],
                 ])->values(),
             ]);
         }
@@ -115,12 +116,18 @@ class QuoteController extends Controller
             'message' => ['nullable', 'string', 'max:3000'],
         ]);
 
+        $inquiryOnly = (bool) ($data['inquiry_only'] ?? false);
+        unset($data['inquiry_only']);
+
         $session = $request->session();
-        if ($data['reference'] === $session->get('quote.last_reference')) {
-            return $this->submitted($request, $data['reference']);
+        $scope = $inquiryOnly ? 'contact' : 'quote';
+        $referenceKey = $scope.'.reference';
+        $lastReferenceKey = $scope.'.last_submitted_reference';
+        if ($data['reference'] === $session->get($lastReferenceKey)) {
+            return $this->submitted($request, $data['reference'], $inquiryOnly);
         }
 
-        if ($data['reference'] !== $session->get('quote.reference')) {
+        if ($data['reference'] !== $session->get($referenceKey)) {
             throw ValidationException::withMessages(['cart' => 'Phiên gửi đã hết hạn. Vui lòng kiểm tra và gửi lại.']);
         }
 
@@ -129,8 +136,6 @@ class QuoteController extends Controller
             throw ValidationException::withMessages(['phone' => 'Số điện thoại cần từ 9 đến 15 chữ số.']);
         }
 
-        $inquiryOnly = (bool) ($data['inquiry_only'] ?? false);
-        unset($data['inquiry_only']);
         $cart = $inquiryOnly ? [] : $session->get('quote.cart', []);
         DB::transaction(function () use ($data, $cart) {
             $lines = QuoteCart::lines($cart, lock: true);
@@ -155,19 +160,27 @@ class QuoteController extends Controller
             }
         }, attempts: 3);
 
-        $session->forget('quote.reference');
-        if (! $inquiryOnly) {
-            $session->forget('quote.cart');
+        $session->put($lastReferenceKey, $data['reference']);
+        if ($inquiryOnly) {
+            $session->put($referenceKey, (string) Str::ulid());
+        } else {
+            $session->forget([$referenceKey, 'quote.cart']);
         }
-        $session->put('quote.last_reference', $data['reference']);
 
-        return $this->submitted($request, $data['reference']);
+        return $this->submitted($request, $data['reference'], $inquiryOnly);
     }
 
-    private function submitted(Request $request, string $reference)
+    private function submitted(Request $request, string $reference, bool $inquiryOnly)
     {
-        return $request->expectsJson()
-            ? response()->json(['reference' => $reference])
-            : to_route('quote.show')->with('quote.submitted', $reference);
+        if (! $request->expectsJson()) {
+            return to_route('quote.show')->with('quote.submitted', $reference);
+        }
+
+        $result = ['reference' => $reference];
+        if ($inquiryOnly) {
+            $result['next_reference'] = $request->session()->get('contact.reference');
+        }
+
+        return response()->json($result);
     }
 }

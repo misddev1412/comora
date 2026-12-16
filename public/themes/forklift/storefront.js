@@ -226,6 +226,7 @@ function detail(id) {
     const [phoneUrl, phoneLabel] = primaryPhone()
     openPanel(part.name, `${image}<small>${escapeHtml(part.category)}</small>
         <strong class="detailPrice">${!part.add ? 'Giá theo biến thể' : part.price === null ? 'Giá liên hệ' : escapeHtml(part.priceLabel)}</strong>
+        ${part.availabilityLabel ? `<p>${escapeHtml(part.availabilityLabel)}</p>` : ''}
         <p>Chuẩn bị mã phụ tùng hoặc ảnh tem xe để MGA kiểm tra độ tương thích.</p>
         <div class="flex">
             ${part.add ? `<form method="post" action="${escapeHtml(part.add)}" data-cart-add>
@@ -242,7 +243,7 @@ async function basket() {
         const cart = await request(cartUrl)
         $('#dockCount').textContent = $('#count').textContent = cart.count
         const entries = cart.items.map(item => `<div class="entry">
-            <a href="${escapeHtml(item.url)}">${escapeHtml(item.variant ? item.name + ' · ' + item.variant : item.name)} · ${item.price === null ? 'Liên hệ' : money(item.price)}</a>
+            <a href="${escapeHtml(item.url)}">${escapeHtml(item.variant ? item.name + ' · ' + item.variant : item.name)} · ${item.price === null ? 'Liên hệ' : money(item.price)}${item.stock_label ? `<br><small>${escapeHtml(item.stock_label)}</small>` : ''}</a>
             <button aria-label="Giảm" data-cart-update="${escapeHtml(item.update)}" data-quantity="${item.quantity - 1}">−</button>
             ${item.quantity}
             <button aria-label="Tăng" data-cart-update="${escapeHtml(item.update)}" data-quantity="${Math.min(99, item.quantity + 1)}">＋</button>
@@ -296,7 +297,7 @@ function card(part) {
     const price = part.price === null ? escapeHtml(part.priceLabel) : '<strong>' + escapeHtml(part.priceLabel) + '</strong>'
     const edit = $('[data-home-sections]') ? ` data-home-record="products" data-record-id="${escapeHtml(part.recordId)}"` : ''
     return `<article><a class="part-link" href="${escapeHtml(part.url)}" data-part="${escapeHtml(part.id)}"${edit}>
-        ${image}<div><small>${escapeHtml(part.category)}</small><h3>${escapeHtml(part.name)}</h3></div>
+        ${image}<div><small>${escapeHtml(part.category)}</small><h3>${escapeHtml(part.name)}</h3>${part.availabilityLabel ? `<small>${escapeHtml(part.availabilityLabel)}</small>` : ''}</div>
         <span class="line ${part.price === null ? 'quote' : 'priced'}">${price}${icon('arrow')}</span>
     </a></article>`
 }
@@ -506,8 +507,7 @@ for (const inquiry of inquiries) {
                 inquiry.reset()
                 feedback.textContent = 'Đã nhận yêu cầu. Mã tham chiếu: ' + submitted.reference
                 openPanel('Liên hệ MGA', '<p>' + escapeHtml(feedback.textContent) + '</p><div class="phones">' + contacts() + '</div>', true)
-                const cart = await request(cartUrl)
-                for (const form of inquiries) form.elements.reference.value = cart.reference
+                for (const form of inquiries) form.elements.reference.value = submitted.next_reference
             } catch (error) {
                 const errorMessage = $('#inquiry-error') ?? feedback
                 errorMessage.textContent = error.message

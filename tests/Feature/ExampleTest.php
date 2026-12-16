@@ -157,6 +157,51 @@ it('captures the quoted price and quantity and does not duplicate a retried subm
     $this->get(route('quote.show'))->assertSee('Đã nhận yêu cầu')->assertSee($data['reference']);
 });
 
+it('submits contact and cart forms opened in separate tabs with independent references', function () {
+    $this->post(route('quote.add', $this->product->slug))->assertRedirect();
+    $quoteReference = $this->getJson(route('quote.show'))->assertOk()->json('reference');
+    $this->get(route('home'))->assertOk()->assertDontSee('name=reference value="'.$quoteReference.'"', false);
+    $contactReference = session('contact.reference');
+
+    $contact = [
+        'reference' => $contactReference,
+        'inquiry_only' => true,
+        'customer_name' => 'Khách liên hệ',
+        'phone' => '0901234567',
+        'topic' => 'service',
+        'message' => 'Tư vấn bảo trì',
+    ];
+    $cart = [
+        'reference' => $quoteReference,
+        'customer_name' => 'Khách gửi giỏ',
+        'phone' => '0901234567',
+        'topic' => 'parts',
+    ];
+
+    $contactResponse = $this->postJson(route('quote.submit'), $contact)->assertOk()->assertJsonPath('reference', $contactReference);
+    $nextContactReference = $contactResponse->json('next_reference');
+    expect($nextContactReference)->toBe(session('contact.reference'))->not->toBe($contactReference);
+    $this->getJson(route('quote.show'))->assertJsonPath('reference', $quoteReference)->assertJsonPath('count', 1);
+
+    $this->post(route('quote.submit'), $cart)->assertRedirect(route('quote.show'))
+        ->assertSessionHas('quote.submitted', $quoteReference);
+    $this->getJson(route('quote.show'))->assertJsonPath('count', 0);
+    $this->postJson(route('quote.submit'), $contact)->assertExactJson([
+        'reference' => $contactReference,
+        'next_reference' => $nextContactReference,
+    ]);
+    $this->postJson(route('quote.submit'), $cart)->assertExactJson(['reference' => $quoteReference]);
+    $this->postJson(route('quote.submit'), array_replace($cart, ['reference' => $contactReference]))
+        ->assertUnprocessable()->assertJsonValidationErrors('cart');
+
+    $contactRequest = QuoteRequest::where('reference', $contactReference)->sole();
+    expect($contactRequest->message)->toBe('Tư vấn bảo trì')
+        ->and($contactRequest->items()->count())->toBe(0);
+    $quoteRequest = QuoteRequest::where('reference', $quoteReference)->sole();
+    expect($quoteRequest->customer_name)->toBe('Khách gửi giỏ')
+        ->and($quoteRequest->items()->sole()->sku)->toBe($this->product->sku);
+});
+
 it('allows only designated admins to use the admin panel', function () {
     $panel = Panel::make()->id('admin');
     $user = new User;

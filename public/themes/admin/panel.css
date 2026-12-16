@@ -463,9 +463,11 @@ img.admin-brand-mark { object-fit: contain; background: none; }
     color: var(--admin-muted);
     font-size: var(--admin-text-xs);
 }
-.admin-image-preview-trigger {
+:is(.admin-image-preview-trigger, .admin-image-placeholder) {
     display: block;
     width: min(100%, var(--admin-preview-width));
+}
+.admin-image-preview-trigger {
     color: var(--admin-accent-text);
     text-decoration: underline;
     text-underline-offset: .15em;
@@ -485,6 +487,7 @@ img.admin-brand-mark { object-fit: contain; background: none; }
 .admin-image-preview img {
     display: block;
     width: 100%;
+    height: auto;
     aspect-ratio: var(--admin-preview-ratio);
     object-fit: contain;
     padding: var(--admin-space-2);
@@ -492,6 +495,19 @@ img.admin-brand-mark { object-fit: contain; background: none; }
     border-radius: var(--admin-control-radius);
     background: var(--admin-canvas);
 }
+.admin-image-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--admin-space-1);
+    aspect-ratio: var(--admin-preview-ratio);
+    border: 1px dashed var(--admin-line);
+    border-radius: var(--admin-control-radius);
+    background: var(--admin-canvas);
+}
+.admin-image-placeholder .fi-icon { width: 1.25rem; height: 1.25rem; }
+.admin-image-preview figcaption { margin-top: var(--admin-space-1); }
 .admin-image-preview-trigger { position: relative; border-radius: var(--admin-control-radius); }
 .admin-image-preview-trigger video { display: block; width: 100%; aspect-ratio: var(--admin-preview-ratio); object-fit: cover; background: #172133; border-radius: inherit; }
 .admin-image-preview-play {

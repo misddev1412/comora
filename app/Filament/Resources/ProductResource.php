@@ -18,6 +18,7 @@ use Filament\Tables\Columns\ViewColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 class ProductResource extends Resource
@@ -44,6 +45,12 @@ class ProductResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->withVariantAvailability()->selectRaw('
+                CASE WHEN products.variants_enabled
+                    THEN (SELECT SUM(stock_quantity) FROM product_variants WHERE product_id = products.id)
+                    ELSE products.stock_quantity
+                END AS inventory_quantity
+            '))
             ->columns([
                 ViewColumn::make('image_path')->label('Ảnh')->view('filament.tables.media-thumbnail')->disabledClick()
                     ->state(fn (Product $record): array => [
@@ -55,8 +62,20 @@ class ProductResource extends Resource
                     ->description(fn (Product $record) => $record->sku === null ? null : 'SKU · '.$record->sku)
                     ->wrap(),
                 TextColumn::make('category.name')->label('Danh mục')->sortable(),
-                TextColumn::make('price_vnd')->label('Giá')->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.').' ₫')->placeholder('Liên hệ'),
-                TextColumn::make('stock_quantity')->label('Tồn kho')->sortable()->placeholder('—'),
+                TextColumn::make('price_vnd')->label('Giá')->state(fn (Product $record): string => $record->priceLabel()),
+                TextColumn::make('stock_quantity')->label('Tồn kho')->sortable(['inventory_quantity'])
+                    ->state(fn (Product $record): string => match (true) {
+                        $record->inventory_quantity > 0 => 'Còn '.number_format($record->inventory_quantity, 0, ',', '.'),
+                        $record->variants_enabled => $record->variantAvailabilityLabel(),
+                        $record->stock_quantity === 0 => 'Hết hàng',
+                        default => 'Chưa cập nhật',
+                    })
+                    ->description(fn (Product $record): ?string => $record->variants_enabled && $record->variants_count > 0
+                        ? sprintf('%d còn hàng · %d hết hàng · %d chưa cập nhật',
+                            $record->available_variants_count,
+                            $record->variants_count - $record->available_variants_count - $record->unconfirmed_variants_count,
+                            $record->unconfirmed_variants_count)
+                        : null),
                 TextColumn::make('is_published')->label('Trạng thái')->badge()
                     ->formatStateUsing(fn (bool $state) => $state ? 'Đang hiển thị' : 'Bản nháp')
                     ->color(fn (bool $state) => $state ? 'success' : 'gray'),

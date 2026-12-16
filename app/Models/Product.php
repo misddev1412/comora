@@ -38,6 +38,15 @@ class Product extends Model
         return $query->where('is_published', true);
     }
 
+    public function scopeWithVariantAvailability(Builder $query): Builder
+    {
+        return $query->withCount([
+            'variants',
+            'variants as available_variants_count' => fn (Builder $variants) => $variants->where('stock_quantity', '>', 0),
+            'variants as unconfirmed_variants_count' => fn (Builder $variants) => $variants->whereNull('stock_quantity'),
+        ]);
+    }
+
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
@@ -88,6 +97,20 @@ class Product extends Model
     public function priceLabel(): string
     {
         return $this->variants_enabled ? 'Xem giá theo biến thể' : static::formatPrice($this->price_vnd);
+    }
+
+    public function variantAvailabilityLabel(): ?string
+    {
+        if (! $this->variants_enabled) {
+            return null;
+        }
+
+        return match (true) {
+            $this->variants_count === 0 => 'Chưa có biến thể',
+            $this->available_variants_count > 0 => 'Có biến thể còn hàng',
+            $this->unconfirmed_variants_count > 0 => 'Tồn kho cần xác nhận',
+            default => 'Hết hàng',
+        };
     }
 
     public static function formatPrice(?int $price): string

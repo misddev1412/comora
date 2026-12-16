@@ -3,6 +3,7 @@
 namespace App\Filament\Forms;
 
 use App\Filament\ActionIcons;
+use App\Media\ImageSize;
 use App\Media\MediaStorage;
 use App\Models\MediaFile;
 use Closure;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\Gate;
 
 class ImagePickerAction
 {
-    public static function make(string $name, string $directory, Closure $onSelect): Action
+    public static function make(string $name, string $directory, Closure $onSelect, array $size = ImageSize::PHOTO): Action
     {
         $canUpload = static fn (): bool => MediaStorage::enabled()
             && Gate::forUser(Filament::auth()->user())->allows('create', MediaFile::class);
@@ -29,7 +30,7 @@ class ImagePickerAction
             ->modalWidth('5xl')
             ->stickyModalHeader()
             ->stickyModalFooter()
-            ->modalSubmitActionLabel('Dùng ảnh này')
+            ->modalSubmitActionLabel('Dùng ảnh')
             ->schema([
                 ToggleButtons::make('source')->label('Nguồn ảnh')->hiddenLabel()
                     ->options(['library' => 'Ảnh của tôi', 'upload' => 'Tải ảnh lên'])
@@ -42,8 +43,8 @@ class ImagePickerAction
                     ->hidden(fn (Get $get): bool => $canUpload() && $get('source') === 'upload')
                     ->required()->rules(['integer', 'min:1'])
                     ->validationMessages(['required' => 'Hãy chọn một ảnh.']),
-                UploadFileAction::field(isPublic: true)
-                    ->helperText('Ảnh tối đa 5 MB. Khi bấm Dùng ảnh này, ảnh sẽ được tải lên và lưu vào thư viện của bạn.')
+                UploadFileAction::field(isPublic: true, size: $size)
+                    ->helperText('Ảnh tối đa 5 MB. Bước cắt mở khi ảnh tải xong. Bấm Dùng ảnh để lưu vào thư viện.')
                     ->visible(fn (Get $get): bool => $canUpload() && $get('source') === 'upload'),
             ])
             ->action(function (array $data, Action $action) use ($directory, $canUpload, $onSelect): void {

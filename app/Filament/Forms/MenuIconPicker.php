@@ -22,9 +22,9 @@ final class MenuIconPicker
                     ->icon(ActionIcons::EDIT)
                     ->button()->color('gray')->outlined()
                     ->modalHeading('Chọn biểu tượng')
-                    ->modalWidth('xl')
-                    ->modalSubmitActionLabel('Dùng biểu tượng này')
-                    ->modalCancelActionLabel('Hủy')
+                    ->modalWidth('2xl')
+                    ->stickyModalFooter()
+                    ->modalSubmitActionLabel('Dùng biểu tượng')
                     ->schema([
                         ViewField::make('choice')
                             ->label('Biểu tượng')->hiddenLabel()
