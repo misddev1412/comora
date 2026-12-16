@@ -496,3 +496,25 @@
     .news-index-lead-story.news-index-with-cover > a { grid-template-columns: minmax(0, 1fr); }
     .news-index-lead-story .news-index-cover { height: auto; }
 }
+
+.not-found { padding-block: clamp(24px, 6vw, 72px); }
+.not-found-panel .not-found-brand {
+    width: auto;
+    max-width: min(100%, 22rem);
+    margin-bottom: clamp(20px, 5vw, 54px);
+    overflow-wrap: anywhere;
+}
+.not-found-brand img { width: auto; max-width: min(100%, 154px); max-height: 66px; object-fit: contain; }
+.not-found-brand span { border-color: var(--sub-accent); }
+.not-found-panel .catalog-intro-copy { max-width: 56ch; }
+.not-found-home {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    margin-top: 8px;
+    font-weight: 700;
+    text-decoration: none;
+}
+.not-found-home:hover { text-decoration: underline; }
+.not-found-panel :is(.not-found-brand, .not-found-home):focus-visible { outline-color: #fff; }

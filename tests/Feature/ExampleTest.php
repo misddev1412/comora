@@ -48,6 +48,22 @@ it('renders the storefront, product metadata and public links from the database'
     expect($this->get('/sitemap.xml')->streamedContent())->not->toContain('/san-pham/loc-gio-sa-1026');
 });
 
+it('renders themed storefront 404 pages and preserves JSON errors', function (string $theme) {
+    StorefrontSetting::create(['id' => 1, 'theme' => $theme]);
+
+    foreach (['/khong-co-trang-nay', '/san-pham/phu-tung-khong-ton-tai', '/danh-muc/khong-co-danh-muc', '/tin-tuc/khong-co-bai-viet'] as $url) {
+        $this->get($url)->assertNotFound()
+            ->assertSee('data-theme="'.$theme.'"', false)
+            ->assertSee('Không tìm thấy trang')
+            ->assertSee('name="robots" content="noindex,follow"', false)
+            ->assertSee('action="'.route('products.index').'"', false)
+            ->assertSee('Về trang chủ');
+    }
+
+    $this->getJson('/san-pham/phu-tung-khong-ton-tai')->assertNotFound()->assertJsonStructure(['message']);
+    $this->get('/api/khong-co')->assertNotFound()->assertJsonStructure(['message']);
+})->with(['forklift', 'classic']);
+
 it('builds home product groups and the sidebar tree from independent category settings', function () {
     $this->category->update(['show_on_home' => true, 'show_in_sidebar' => false]);
     $child = Category::create([
