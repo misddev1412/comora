@@ -147,6 +147,36 @@ article:focus-within {
 @media (min-width: 961px) {
     .layout.has-directory-sidebar { grid-template-columns: minmax(190px, 255px) minmax(0, 1fr); column-gap: 24px; }
     .has-directory-sidebar > .directory-sidebar { position: sticky; top: 12px; }
+    .layout[data-home-section] > .directory-sidebar {
+        align-self: start;
+        overflow: hidden;
+        scroll-margin-top: 16px;
+    }
+    .layout[data-home-section] > .directory-sidebar > details > summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        list-style: none;
+    }
+    .layout[data-home-section] > .directory-sidebar > details > summary::-webkit-details-marker { display: none; }
+    .layout[data-home-section] > .directory-sidebar > details > summary::after {
+        content: '';
+        flex: none;
+        width: 7px;
+        height: 7px;
+        border-right: 2px solid var(--y);
+        border-bottom: 2px solid var(--y);
+        transform: rotate(45deg);
+    }
+    .layout[data-home-section] > .directory-sidebar > details[open] > summary::after {
+        transform: rotate(225deg);
+    }
+    .layout[data-home-section] > .directory-sidebar .directory-tree {
+        max-height: min(72vh, 42rem);
+        scrollbar-width: thin;
+        scrollbar-color: #aab9cc transparent;
+    }
     .menu .directory-mobile { display: none; }
     .menu nav .directory-sidebar-link {
         display: flex;
