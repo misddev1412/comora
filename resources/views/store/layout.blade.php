@@ -13,6 +13,7 @@
         <link rel="stylesheet" href="{{ asset('catalog/editorial.css') }}">
     @endif
     @stack('store-styles')
+    <link rel="stylesheet" href="{{ asset('catalog/product-quick-view.css') }}?v={{ sha1_file(public_path('catalog/product-quick-view.css')) }}">
 </head>
 <body data-theme="classic">
 @if ($themePreview ?? false)
@@ -78,5 +79,7 @@
     </div>
 </footer>
 @stack('store-scripts')
+@include('store.visit-script')
+@include('store.product-quick-view')
 </body>
 </html>

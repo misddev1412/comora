@@ -3,6 +3,7 @@
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\OrderTrackingController;
 use App\Http\Controllers\QuoteController;
+use App\Http\Controllers\StorefrontVisitController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [CatalogController::class, 'home'])->name('home')->block();
@@ -15,6 +16,13 @@ Route::get('/tra-cuu-don-hang', [OrderTrackingController::class, 'show'])->name(
 Route::post('/tra-cuu-don-hang', [OrderTrackingController::class, 'lookup'])->middleware('throttle:5,1,order-tracking')->name('orders.lookup');
 Route::get('/sitemap.xml', [CatalogController::class, 'sitemap'])->name('sitemap');
 Route::get('/robots.txt', [CatalogController::class, 'robots']);
+
+if (config('app.surface') === 'app') {
+    Route::get('/luot-truy-cap', [StorefrontVisitController::class, 'show'])
+        ->middleware('throttle:60,1,storefront-visit-statistics')->name('storefront.visits.show');
+    Route::post('/luot-truy-cap', [StorefrontVisitController::class, 'store'])
+        ->middleware('throttle:30,1,storefront-visits')->name('storefront.visits.store');
+}
 
 Route::prefix('gio-bao-gia')->name('quote.')->controller(QuoteController::class)->group(function () {
     Route::get('/', 'show')->name('show')->block();

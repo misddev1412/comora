@@ -10,6 +10,7 @@ use App\Storefront\ForkliftCatalog;
 use App\Storefront\HomeLayout;
 use App\Storefront\ProductPage;
 use App\Storefront\Storefront;
+use App\Storefront\VisitStatistics;
 use App\Support\EditorialHtml;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -58,6 +59,8 @@ class CatalogController extends Controller
                 'contactReference' => $contactReference,
                 'topics' => QuoteRequest::TOPICS,
                 'homeArticles' => $preview || $homeLayout->firstVisible('news') !== null ? $this->homeArticles() : collect(),
+                'visitStatistics' => $preview || $themePreview || $homeLayout->firstVisible('traffic') !== null
+                    ? app(VisitStatistics::class)->counts() : [],
             ]);
         }
 

@@ -294,12 +294,14 @@ dialog.addEventListener('click', event => {
 
 function card(part) {
     const image = productImage(part)
-    const price = part.price === null ? escapeHtml(part.priceLabel) : '<strong>' + escapeHtml(part.priceLabel) + '</strong>'
+    const price = part.price === null ? `<span data-product-price>${escapeHtml(part.priceLabel)}</span>` : `<strong data-product-price>${escapeHtml(part.priceLabel)}</strong>`
     const edit = $('[data-home-sections]') ? ` data-home-record="products" data-record-id="${escapeHtml(part.recordId)}"` : ''
-    return `<article><a class="part-link" href="${escapeHtml(part.url)}" data-part="${escapeHtml(part.id)}"${edit}>
-        ${image}<div><small>${escapeHtml(part.category)}</small><h3>${escapeHtml(part.name)}</h3>${part.availabilityLabel ? `<small>${escapeHtml(part.availabilityLabel)}</small>` : ''}</div>
+    const actions = edit ? '' : `<div class="product-card-actions"><a href="${escapeHtml(part.url)}">Chi tiết</a>
+        <button type="button" data-product-quick-view aria-haspopup="dialog">Xem nhanh</button></div>`
+    return `<article${edit ? '' : ` data-product-actions data-product-sku="${escapeHtml(part.sku)}"`}><a class="part-link" href="${escapeHtml(part.url)}" data-product-link data-part="${escapeHtml(part.id)}"${edit}>
+        ${image}<div><small data-product-category>${escapeHtml(part.category)}</small><h3>${escapeHtml(part.name)}</h3>${part.availabilityLabel ? `<small data-product-availability>${escapeHtml(part.availabilityLabel)}</small>` : ''}</div>
         <span class="line ${part.price === null ? 'quote' : 'priced'}">${price}${icon('arrow')}</span>
-    </a></article>`
+    </a>${actions}</article>`
 }
 
 const catalogSelector = '[data-home-section="catalog"], [data-home-section^="catalog--"]'

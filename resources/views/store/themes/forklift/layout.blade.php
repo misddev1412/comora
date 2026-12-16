@@ -15,6 +15,7 @@
         <link rel="stylesheet" href="{{ asset('catalog/editorial.css') }}">
     @endif
     @stack('store-styles')
+    <link rel="stylesheet" href="{{ asset('catalog/product-quick-view.css') }}?v={{ sha1_file(public_path('catalog/product-quick-view.css')) }}">
 </head>
 <body data-theme="forklift"
     data-theme-assets="{{ asset('themes/forklift') }}"
@@ -29,5 +30,7 @@
     @yield('theme-data')
     <script src="{{ asset('themes/forklift/storefront.js') }}?v={{ sha1_file(public_path('themes/forklift/storefront.js')) }}" defer></script>
 @stack('store-scripts')
+@include('store.visit-script')
+@include('store.product-quick-view')
 </body>
 </html>

@@ -48,6 +48,7 @@ class ForkliftCatalog
             'recordId' => $product->getKey(),
             'id' => (string) $id,
             'name' => $product->name,
+            'sku' => $product->sku,
             'url' => route('products.show', $product->slug),
             'image' => $product->imageUrl(),
             'group' => $group,

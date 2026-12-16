@@ -188,3 +188,7 @@ article:focus-within {
 @media (max-width: 960px) {
     .has-directory-sidebar > .directory-sidebar { display: none; }
 }
+.traffic-period {
+    display: block;
+    font-size: 12px;
+}
