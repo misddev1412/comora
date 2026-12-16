@@ -4,10 +4,10 @@
 <img class=logo src="{{ $storeLogo ?? asset('themes/forklift/logo.png') }}" alt="{{ $storeName }}">
 </a>
 <form action="{{ route('products.index') }}" method="get" role="search">
-<i data-i="search">
+<i data-i="search" aria-hidden="true">
 </i>
-<input name=q value="{{ $term ?? '' }}" type=search aria-label="Tìm phụ tùng" placeholder="Tìm phụ tùng, mã, model xe…">
-<button aria-label="Tìm kiếm">Tìm kiếm</button>
+<input name=q value="{{ $term ?? '' }}" type=search aria-label="Tìm phụ tùng theo tên, mã hoặc model xe" placeholder="Tên, mã hoặc model xe">
+<button type="submit">Tìm kiếm</button>
 </form>
 @php
     $primaryPhone = $homeLayout->items('phones')[0] ?? null;
@@ -61,13 +61,6 @@
             @include('store.directory-items', ['items' => $directory['children']])
             <a href="{{ route('products.index') }}">Xem tất cả phụ tùng <span aria-hidden="true">↗</span></a>
         </div>
-        @if ($headerLinks !== [])
-            <div class="directory-navigation">
-                @foreach ($headerLinks as $item)
-                    @include('store.themes.forklift.header-link')
-                @endforeach
-            </div>
-        @endif
     </div>
 </details>
 @foreach ($headerLinks as $item)

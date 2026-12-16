@@ -86,15 +86,54 @@ article:focus-within {
 .directory-tree details[open] > summary::after { content: '−'; }
 .directory-tree details > :not(summary) { margin-inline-start: 12px; }
 .directory-tree [aria-current="page"], .directory-tree summary:hover { background: #fff4cb; }
-.directory-navigation { display: none; }
 .directory-tree > a:last-child { color: #254366; }
 
 @media (max-width: 960px) {
-    .menu nav { position: relative; }
-    .menu nav > a:not(:last-child) { display: none; }
-    .menu .directory { position: static; }
-    .directory-panel { width: min(24rem, 100%); }
-    .directory-navigation { display: block; border-top: 2px solid #dce2e9; }
+    .menu nav {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0 8px;
+        padding-block: 8px;
+        white-space: normal;
+    }
+    .menu .directory { grid-column: 1 / -1; }
+    .menu .directory > summary {
+        justify-content: space-between;
+        padding: 9px 12px;
+        border-radius: 8px;
+        font-size: 14px;
+        text-transform: none;
+    }
+    .menu .directory > summary::after {
+        content: '';
+        flex: none;
+        width: 7px;
+        height: 7px;
+        border: solid currentColor;
+        border-width: 0 2px 2px 0;
+        margin-inline-end: 3px;
+        transform: translateY(-2px) rotate(45deg);
+    }
+    .menu .directory[open] > summary {
+        border-end-start-radius: 0;
+        border-end-end-radius: 0;
+    }
+    .menu .directory[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+    .directory-panel { width: 100%; max-height: min(50svh, 28rem); }
+    .menu nav > a:not(.directory-sidebar-link) {
+        justify-content: center;
+        padding: 8px 4px;
+        border-bottom: 1px solid #eef1f5;
+        font-size: 13px;
+        line-height: 1.25;
+        text-align: center;
+        text-transform: none;
+    }
+    .menu nav > a .menu-icon-label { justify-content: center; }
+    .menu nav :is(a, summary):focus-visible {
+        outline: 2px solid #254366;
+        outline-offset: -2px;
+    }
     .content :is(#tabs,[data-home-element="tabs"]) {
         padding: 4px;
         overscroll-behavior-inline: contain;
@@ -113,17 +152,35 @@ article:focus-within {
         position: relative;
         display: grid;
         grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
-        gap: 8px;
+        gap: 10px 8px;
         padding-block: 8px 12px;
     }
     .top > a:first-child { height: 48px; }
-    .top .logo { max-width: 100%; }
+    .top .logo { width: 126px; max-width: 100%; max-height: 100%; object-fit: contain; object-position: left; }
     .top .salesMenu { grid-column: 2; position: static; }
     .top .salesMenu .hot { text-align: end; white-space: normal; overflow-wrap: anywhere; }
     .top > button { grid-column: 3; justify-content: center; min-width: 44px; }
     .top > button, .top .hot, .top form button { min-height: 44px; }
-    .top form { grid-column: 1 / -1; min-width: 0; }
-    .top form input { font-size: 16px; }
+    .top form {
+        grid-column: 1 / -1;
+        min-width: 0;
+        padding: 0;
+        border-radius: 8px;
+    }
+    .top form i {
+        display: flex;
+        flex: none;
+        margin-inline-start: 12px;
+    }
+    .top form i svg { width: 17px; height: 17px; }
+    .top form input { min-width: 0; min-height: 46px; padding-inline: 8px; font-size: 16px; }
+    .top form button {
+        align-self: stretch;
+        flex: none;
+        padding: 0 12px;
+        border-radius: 0 8px 8px 0;
+        white-space: nowrap;
+    }
     #salesList {
         z-index: 8;
         inset: 100% 0 auto auto;
