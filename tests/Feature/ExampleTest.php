@@ -306,13 +306,14 @@ it('renders the saved navigation only for its own storefront theme', function ()
         ->assertDontSee('Gửi yêu cầu tư vấn');
 });
 
-it('finds products by category and uses the MGA catalog component in search', function () {
+it('finds products by category and links search results to product details', function () {
     $this->category->update(['name' => 'Mục kỹ thuật riêng']);
 
     $this->get('/phu-tung?q='.urlencode($this->category->name))
         ->assertOk()
         ->assertSee('Kết quả tìm kiếm')
-        ->assertSee('class="part-link"', false)
+        ->assertSee('class="product-card"', false)
+        ->assertSee('href="'.route('products.show', $this->product->slug).'"', false)
         ->assertSee('data-directory', false)
         ->assertSee($this->product->name);
 });

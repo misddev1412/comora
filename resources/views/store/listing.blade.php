@@ -1,42 +1,36 @@
 @extends('store.subpage')
 
-@section('subpage')
-@php
-    $catalogUrl = $category ? route('categories.show', $category->slug) : route('products.index');
-    $pageTitle = $term === '' ? $heading : 'Kết quả tìm kiếm';
-    $crumbs = $category ? ['Phụ tùng' => route('products.index')] : [];
-    if ($term !== '') {
-        $crumbs[$heading] = $catalogUrl;
-    }
-@endphp
-<x-store.breadcrumbs :links="$crumbs" :current="$pageTitle" />
-<x-store.page-heading :title="$pageTitle" :icon="$term === '' ? $category?->icon : null"
-    :image="$term === '' ? $category?->image_url : null" />
-@if ($term === '' && $categoryDescription)
-    <div class="editorial-content category-description">{!! $categoryDescription !!}</div>
-@endif
+@include('store.detail-styles')
 
-<div @class(['sub-catalog', 'has-directory-sidebar' => $storeMenus['directory']['placement'] !== 'dropdown'])>
-    @if ($storeMenus['directory']['placement'] !== 'dropdown')
-        @include('store.categories')
-    @endif
-    <section class="sub-results" aria-label="Danh sách phụ tùng">
-        <div class="sub-results-bar">
-            <p><strong>{{ number_format($products->total(), 0, ',', '.') }}</strong> phụ tùng @if ($term !== '') cho <strong>“{{ $term }}”</strong>@endif</p>
-            @if ($term !== '')<a href="{{ $catalogUrl }}">Xóa tìm kiếm <span aria-hidden="true">×</span></a>@endif
+@section('subpage')
+    @php
+        $catalogUrl = route('products.index');
+        $pageTitle = $term === '' ? $heading : 'Kết quả tìm kiếm';
+        $crumbs = $term === '' ? [] : [$heading => $catalogUrl];
+        $search = $term === '' ? [] : ['q' => $term];
+    @endphp
+    <x-store.breadcrumbs :links="$crumbs" :current="$pageTitle" />
+
+    <div class="category-detail-hero">
+        <div class="category-detail-intro detail-enter">
+            <h1>{{ $pageTitle }}</h1>
+            @if ($term === '')
+                <p class="catalog-intro-copy">Tra cứu phụ tùng theo tên, mã hoặc model xe nâng.</p>
+            @endif
+            @include('store.catalog-search', ['searchLabel' => 'Tìm phụ tùng'])
         </div>
-        @if ($products->isNotEmpty())
-            <div class="sub-product-grid {{ $products->count() === 1 ? 'sub-product-grid-single' : '' }}">
-                @foreach ($products as $item)
-                    <x-store.product-card :product="$item" />
-                @endforeach
-            </div>
-            <x-store.pagination :paginator="$products" />
-        @else
-            <x-store.empty-state title="Chưa tìm thấy phụ tùng"
-                description="Thử tìm theo mã phụ tùng, model xe hoặc tên danh mục."
-                :url="route('quote.show').'#yeu-cau'" action="Nhờ MGA tra mã" />
-        @endif
-    </section>
-</div>
+    </div>
+
+    @if ($categories->isNotEmpty())
+        <div class="category-detail-groups" role="navigation" aria-label="Nhóm phụ tùng">
+            @foreach ($categories as $entry)
+                <a href="{{ route('categories.show', ['category' => $entry->slug] + $search) }}">
+                    <x-menu-label :icon="$entry->icon" :image="$entry->image_url">{{ $entry->name }}</x-menu-label>
+                    <span aria-hidden="true">↗</span>
+                </a>
+            @endforeach
+        </div>
+    @endif
+
+    @include('store.catalog-results', ['resultsTitle' => $term === '' ? 'Tất cả phụ tùng' : 'Phụ tùng phù hợp'])
 @endsection

@@ -103,14 +103,10 @@ class CatalogController extends Controller
             $parameters['page'] = $products->currentPage();
         }
 
-        $themeData = ! $category && $storefront->theme === 'forklift'
-            ? ['cards' => $products->getCollection()->map(app(ForkliftCatalog::class)->card(...))]
-            : [];
-
         $editorial = app(EditorialHtml::class);
         $categoryDescription = $editorial->fromPlainTextOrHtml($category?->description);
 
-        return $storefront->view($category ? 'category' : 'listing', $themeData + [
+        return $storefront->view($category ? 'category' : 'listing', [
             'title' => ($term === '' ? $heading : "Tìm phụ tùng: {$term}").' | '.$storefront->option('name', 'MGA Forklift'),
             'heading' => $heading,
             'categoryDescription' => $categoryDescription,
@@ -119,7 +115,7 @@ class CatalogController extends Controller
             'noindex' => $term !== '' || $products->isEmpty(),
             'category' => $category,
             'childCategories' => $category?->children()->where('show_in_sidebar', true)->inTreeOrder()->get(),
-            'categories' => $this->sidebarCategories(),
+            'categories' => $category ? collect() : $this->sidebarCategories(),
             'products' => $products,
             'term' => $term,
         ]);
@@ -137,7 +133,11 @@ class CatalogController extends Controller
 
     public function articles(Storefront $storefront)
     {
-        $articles = Article::published()->latest('published_at')->get();
+        $articles = Article::published()->latest('published_at')->orderByDesc('id')->get();
+        $featured = $articles->first(fn (Article $article): bool => filled($article->image_path));
+        if ($featured) {
+            $articles = $articles->reject(fn (Article $article): bool => $article->is($featured))->prepend($featured);
+        }
 
         return $storefront->view('articles', [
             'title' => 'Tin tức & kinh nghiệm | '.$storefront->option('name', 'MGA Forklift'),

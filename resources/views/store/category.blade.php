@@ -21,11 +21,7 @@
             @if ($term === '' && $categoryDescription)
                 <div class="editorial-content category-description">{!! $categoryDescription !!}</div>
             @endif
-            <form class="category-detail-search" action="{{ $catalogUrl }}" method="get" role="search" aria-label="Tìm trong danh mục">
-                <input name="q" type="search" maxlength="100" value="{{ $term }}" aria-label="Tìm trong danh mục"
-                    placeholder="Tên, mã hoặc model xe">
-                <button class="sub-button" type="submit">Tìm kiếm</button>
-            </form>
+            @include('store.catalog-search', ['searchLabel' => 'Tìm trong danh mục'])
         </div>
         @if ($category->image_url)
             <img class="category-detail-image" src="{{ $category->image_url }}" alt="" fetchpriority="high">
@@ -45,28 +41,5 @@
         </div>
     @endif
 
-    <div @class(['sub-catalog category-detail-catalog', 'has-directory-sidebar' => $storeMenus['directory']['placement'] !== 'dropdown'])>
-        @if ($storeMenus['directory']['placement'] !== 'dropdown')
-            @include('store.categories')
-        @endif
-        <section class="sub-results" id="parts" aria-labelledby="category-results">
-            <div class="category-detail-results">
-                <h2 id="category-results">{{ $term === '' ? 'Phụ tùng trong danh mục' : 'Kết quả tìm kiếm' }}</h2>
-                <p><strong>{{ number_format($products->total(), 0, ',', '.') }}</strong> phụ tùng @if ($term !== '') cho <strong>“{{ $term }}”</strong>@endif</p>
-                @if ($term !== '')<a class="sub-link" href="{{ $catalogUrl }}">Xóa tìm kiếm <span aria-hidden="true">×</span></a>@endif
-            </div>
-            @if ($products->isNotEmpty())
-                <div class="sub-product-grid {{ $products->count() === 1 ? 'sub-product-grid-single' : '' }}">
-                    @foreach ($products as $item)
-                        <x-store.product-card :product="$item" />
-                    @endforeach
-                </div>
-                <x-store.pagination :paginator="$products" />
-            @else
-                <x-store.empty-state title="Chưa tìm thấy phụ tùng"
-                    description="Thử tìm theo mã phụ tùng, model xe hoặc tên danh mục."
-                    :url="route('quote.show').'#yeu-cau'" action="Nhờ MGA tra mã" />
-            @endif
-        </section>
-    </div>
+    @include('store.catalog-results', ['resultsTitle' => $term === '' ? 'Phụ tùng trong danh mục' : 'Kết quả tìm kiếm'])
 @endsection
