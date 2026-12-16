@@ -662,3 +662,21 @@ body:has(.product-image-dialog[open]) { overflow: hidden; }
     .news-index-lead-story.news-index-with-cover > a { grid-template-columns: minmax(0, 1fr); }
     .news-index-lead-story .news-index-cover { height: auto; }
 }
+
+.order-tracking-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(14px, 3vw, 32px);
+    margin-top: clamp(16px, 3vw, 30px);
+}
+.subpage .order-tracking-layout > section { margin: 0; }
+.order-tracking-layout .quote-detail-form h2 { margin-bottom: 16px; }
+.order-tracking-help { padding: clamp(16px, 3vw, 26px); }
+.order-tracking-help p { margin-block: 10px; color: var(--sub-muted); }
+.order-tracking-help .sub-link { display: inline-flex; align-items: center; min-height: 44px; }
+.order-tracking-result .sub-specs { margin-bottom: 0; }
+.subpage .order-tracking-error { margin-top: 6px; color: var(--sub-price); font-size: .88rem; }
+@media (max-width: 760px) {
+    .order-tracking-layout { grid-template-columns: minmax(0, 1fr); }
+}

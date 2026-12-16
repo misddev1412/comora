@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="{{ asset('catalog/menu-icons.css') }}?v={{ sha1_file(public_path('catalog/menu-icons.css')) }}">
     <link rel="stylesheet" href="{{ asset('themes/forklift/storefront.css') }}?v={{ sha1_file(public_path('themes/forklift/storefront.css')) }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    @if (($productPreview ?? false) || request()->routeIs('products.*', 'categories.*', 'quote.*', 'articles.*'))
+    @if (($productPreview ?? false) || request()->routeIs('products.*', 'categories.*', 'quote.*', 'articles.*', 'orders.*'))
         <link rel="stylesheet" href="{{ asset('catalog/subpages.css') }}?v={{ sha1_file(public_path('catalog/subpages.css')) }}">
     @endif
     @if (($productPreview ?? false) || request()->routeIs('products.show', 'categories.show', 'articles.*'))

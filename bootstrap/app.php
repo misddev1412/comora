@@ -43,15 +43,19 @@ return Application::configure(basePath: dirname(__DIR__))
                 ],
                 419 => [
                     'Phiên gửi đã hết hạn',
-                    'Mở lại giỏ báo giá để tải biểu mẫu mới, rồi kiểm tra thông tin trước khi gửi lại.',
-                    route('quote.show'),
-                    'Mở lại giỏ báo giá',
+                    $request->routeIs('orders.lookup')
+                        ? 'Mở lại trang tra cứu để tải biểu mẫu mới.'
+                        : 'Mở lại giỏ báo giá để tải biểu mẫu mới, rồi kiểm tra thông tin trước khi gửi lại.',
+                    $request->routeIs('orders.lookup') ? route('orders.track') : route('quote.show'),
+                    $request->routeIs('orders.lookup') ? 'Mở lại trang tra cứu' : 'Mở lại giỏ báo giá',
                 ],
                 429 => [
                     'Bạn đã gửi quá nhiều yêu cầu',
-                    'Vui lòng đợi một lát trước khi mở lại giỏ báo giá và gửi yêu cầu.',
-                    route('quote.show'),
-                    'Về giỏ báo giá',
+                    $request->routeIs('orders.lookup')
+                        ? 'Vui lòng đợi một lát trước khi tra cứu lại.'
+                        : 'Vui lòng đợi một lát trước khi mở lại giỏ báo giá và gửi yêu cầu.',
+                    $request->routeIs('orders.lookup') ? route('orders.track') : route('quote.show'),
+                    $request->routeIs('orders.lookup') ? 'Về trang tra cứu' : 'Về giỏ báo giá',
                 ],
                 default => null,
             };

@@ -6,7 +6,7 @@
     <link rel="stylesheet" href="{{ asset('catalog/store.css') }}?v={{ sha1_file(public_path('catalog/store.css')) }}">
     <link rel="stylesheet" href="{{ asset('catalog/directory.css') }}?v={{ sha1_file(public_path('catalog/directory.css')) }}">
     <link rel="stylesheet" href="{{ asset('catalog/menu-icons.css') }}?v={{ sha1_file(public_path('catalog/menu-icons.css')) }}">
-    @if (($productPreview ?? false) || request()->routeIs('products.*', 'categories.*', 'quote.*', 'articles.*'))
+    @if (($productPreview ?? false) || request()->routeIs('products.*', 'categories.*', 'quote.*', 'articles.*', 'orders.*'))
         <link rel="stylesheet" href="{{ asset('catalog/subpages.css') }}?v={{ sha1_file(public_path('catalog/subpages.css')) }}">
     @endif
     @if (($productPreview ?? false) || request()->routeIs('products.show', 'categories.show', 'articles.*'))

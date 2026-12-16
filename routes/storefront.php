@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\OrderTrackingController;
 use App\Http\Controllers\QuoteController;
 use Illuminate\Support\Facades\Route;
 
@@ -10,6 +11,8 @@ Route::get('/danh-muc/{category:slug}', [CatalogController::class, 'listing'])->
 Route::get('/san-pham/{slug}', [CatalogController::class, 'show'])->name('products.show');
 Route::get('/tin-tuc', [CatalogController::class, 'articles'])->name('articles.index');
 Route::get('/tin-tuc/{slug}', [CatalogController::class, 'article'])->name('articles.show');
+Route::get('/tra-cuu-don-hang', [OrderTrackingController::class, 'show'])->name('orders.track');
+Route::post('/tra-cuu-don-hang', [OrderTrackingController::class, 'lookup'])->middleware('throttle:5,1,order-tracking')->name('orders.lookup');
 Route::get('/sitemap.xml', [CatalogController::class, 'sitemap'])->name('sitemap');
 Route::get('/robots.txt', [CatalogController::class, 'robots']);
 

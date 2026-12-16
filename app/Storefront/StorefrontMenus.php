@@ -156,6 +156,9 @@ class StorefrontMenus
                         $item['icon'] = $category?->icon;
                     }
                 }
+                if (($item['url'] ?? null) === 'https://phutungxenangvn.net/order-tracking') {
+                    $item['url'] = '/tra-cuu-don-hang';
+                }
                 $links[] = $item;
             }
 
