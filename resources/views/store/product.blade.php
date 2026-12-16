@@ -44,6 +44,10 @@
     }
 @endphp
 <x-store.breadcrumbs :links="$breadcrumbs" />
+<div @class(['sub-catalog', 'product-page-layout', 'has-directory-sidebar' => $storeMenus['directory']['placement'] !== 'dropdown'])>
+    @if ($storeMenus['directory']['placement'] !== 'dropdown')
+        @include('store.categories')
+    @endif
     <div class="product-detail">
         <div class="product-detail-heading detail-enter">
             <h1>{{ $product->name }}</h1>
@@ -138,4 +142,5 @@
             </section>
         @endif
     </div>
+</div>
 @endsection

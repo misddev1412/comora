@@ -70,7 +70,7 @@ class StorefrontMenus
         ];
         $directory['placement'] = isset(self::PLACEMENTS[$directory['placement'] ?? ''])
             ? $directory['placement']
-            : ($theme === 'forklift' ? 'dropdown' : 'sidebar');
+            : ($theme === 'forklift' ? 'both' : 'sidebar');
 
         return $directory;
     }

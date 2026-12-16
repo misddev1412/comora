@@ -33,7 +33,7 @@
 @php
     $headerLinks = $storeMenus['header'];
     $directory = array_shift($headerLinks);
-    $sidebarAnchor = request()->routeIs('products.index', 'categories.show')
+    $sidebarAnchor = request()->routeIs('products.index', 'products.show', 'categories.show')
         ? '#catalog-categories'
         : (isset($catalogRows) ? $homeLayout->anchor('catalog', 'catalog-categories') : null);
     $useSidebarLink = $directory['placement'] === 'sidebar' && $sidebarAnchor;

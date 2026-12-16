@@ -42,7 +42,7 @@
         <div class="wrap nav-links">
             @php($directory = $storeMenus['directory'])
             @if ($directory['placement'] === 'sidebar')
-                <a class="catalog-link" href="{{ request()->routeIs('products.index', 'categories.show') ? '#catalog-categories' : route('products.index') }}"
+                <a class="catalog-link" href="{{ request()->routeIs('products.index', 'products.show', 'categories.show') ? '#catalog-categories' : route('products.index') }}"
                     @if(request()->routeIs('products.index', 'categories.show')) aria-current="page" @endif>
                     <x-menu-label :icon="$directory['icon']">{{ $directory['label'] }}</x-menu-label>
                 </a>

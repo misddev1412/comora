@@ -430,6 +430,22 @@ it('restores the home sidebar for legacy forklift menus and honors explicit plac
         ->assertSee('Danh mục đã lưu');
 });
 
+it('shares the default category sidebar across the forklift catalog and product pages', function () {
+    foreach (['/', '/phu-tung', '/san-pham/loc-gio-sa-1026'] as $path) {
+        $this->get($path)->assertOk()
+            ->assertSee('<aside class="directory-sidebar"', false)
+            ->assertSee('href="'.route('categories.show', $this->category->slug, false).'"', false);
+    }
+
+    StorefrontMenu::create(['theme' => 'forklift', 'items' => [
+        'header' => [['kind' => StorefrontMenus::DIRECTORY, 'placement' => 'dropdown']],
+    ]]);
+
+    $this->get('/san-pham/loc-gio-sa-1026')->assertOk()
+        ->assertDontSee('<aside class="directory-sidebar"', false)
+        ->assertSee('data-directory', false);
+});
+
 it('finds products by category and links search results to product details', function () {
     $this->category->update(['name' => 'Mục kỹ thuật riêng']);
 
