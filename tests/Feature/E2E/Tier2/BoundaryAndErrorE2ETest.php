@@ -439,7 +439,7 @@ class BoundaryAndErrorE2ETest extends AdminTestCase
         }
     }
 
-    public function test_converting_quote_with_null_price_items_safely_defaults_unit_price_to_zero(): void
+    public function test_converting_quote_with_null_price_items_requires_a_confirmed_unit_price(): void
     {
         $this->actingAsAdmin();
         $quote = $this->createQuoteRequest([
@@ -448,16 +448,13 @@ class BoundaryAndErrorE2ETest extends AdminTestCase
         ], [
             ['product_name' => 'Động cơ xe nâng nhập khẩu', 'quantity' => 1, 'price_vnd' => null],
         ]);
+        $itemId = $quote->items()->sole()->id;
 
         Livewire::test(ManageQuoteRequests::class)
             ->callTableAction('convertToOrder', $quote)
-            ->assertHasNoTableActionErrors();
+            ->assertHasTableActionErrors(['prices.'.$itemId => 'required']);
 
-        $order = Order::where('customer_name', 'Khách Hỏi Giá Liên Hệ')->latest('id')->firstOrFail();
-        $item = $order->items()->sole();
-        $this->assertEquals(0, (float) $item->unit_price_vnd);
-        $this->assertEquals(0, (float) $item->total_vnd);
-        $this->assertEquals(0, (float) $order->total_vnd);
+        $this->assertFalse($quote->order()->exists());
     }
 
     public function test_operations_dashboard_renders_zero_counts_cleanly_in_empty_state(): void

@@ -129,7 +129,7 @@ class OperationsHubE2ETest extends AdminTestCase
             ->assertHasNoTableActionErrors();
 
         $this->assertSame($orderCountBefore + 1, Order::count());
-        $this->assertSame('contacted', $quote->fresh()->status);
+        $this->assertSame('closed', $quote->fresh()->status);
 
         $order = Order::latest('id')->firstOrFail();
         $this->assertSame('Công ty Logistics Miền Nam', $order->customer_name);

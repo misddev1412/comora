@@ -10,6 +10,7 @@ use App\Models\Article;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\QuoteRequest;
+use App\Storefront\VisitStatistics;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Pages\Dashboard;
@@ -90,6 +91,7 @@ class OperationsDashboard extends Dashboard
             'publishedArticles' => Article::published()->count(),
             'trendDays' => $trendDays,
             'maxTrend' => $maxTrend,
+            'visits' => app(VisitStatistics::class)->counts(),
             'quotes' => QuoteRequest::latest('id')->limit(6)->get([
                 'id', 'reference', 'customer_name', 'topic', 'status', 'created_at',
             ]),
@@ -105,6 +107,7 @@ class OperationsDashboard extends Dashboard
             'recentProducts' => Product::with('category')->latest('id')->limit(5)->get(),
             'quotesUrl' => QuoteRequestResource::getUrl(),
             'ordersUrl' => OrderResource::getUrl(),
+            'pendingOrdersUrl' => OrderResource::getUrl(parameters: ['filters' => ['status' => ['value' => 'pending']]]),
             'productsUrl' => ProductResource::getUrl(),
             'articlesUrl' => ArticleResource::getUrl(),
         ];

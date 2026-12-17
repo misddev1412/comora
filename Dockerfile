@@ -3,8 +3,10 @@ FROM serversideup/php:8.6-cli-alpine AS php-runtime
 # Laravel uses Predis for the Redis cache.
 USER root
 ARG ALPINE_MIRROR=https://dl-3.alpinelinux.org/alpine
-RUN sed -i "s|https://dl-cdn.alpinelinux.org/alpine|$ALPINE_MIRROR|g" /etc/apk/repositories \
+RUN cp /etc/apk/repositories /tmp/comora-apk-repositories \
+    && sed -i "s|https://dl-cdn.alpinelinux.org/alpine|$ALPINE_MIRROR|g" /etc/apk/repositories \
     && install-php-extensions intl \
+    && mv /tmp/comora-apk-repositories /etc/apk/repositories \
     && rm "$PHP_INI_DIR/conf.d/docker-php-ext-redis.ini"
 USER www-data
 

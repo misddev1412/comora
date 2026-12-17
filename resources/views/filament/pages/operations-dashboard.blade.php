@@ -17,7 +17,7 @@
                 <span class="operations-metric-sub">Tổng {{ number_format($quoteCount, 0, ',', '.') }} yêu cầu</span>
             </a>
 
-            <a class="operations-metric" href="{{ $ordersUrl }}" wire:navigate>
+            <a class="operations-metric" href="{{ $pendingOrdersUrl }}" wire:navigate>
                 <span class="operations-metric-label"><x-filament::icon :icon="Heroicon::OutlinedShoppingBag" /> Đơn chờ xác nhận</span>
                 <strong>{{ number_format($pendingOrders, 0, ',', '.') }}</strong>
                 <span class="operations-metric-sub">Tổng {{ number_format($orderCount, 0, ',', '.') }} đơn hàng</span>
@@ -66,6 +66,21 @@
                 @endforeach
             </div>
         </section>
+
+        <dl class="operations-metrics operations-visit-metrics" aria-label="Lượt truy cập">
+            <div class="operations-metric">
+                <dt><x-filament::icon :icon="Heroicon::OutlinedChartBar" /> Lượt truy cập 7 ngày</dt>
+                <dd>{{ number_format($visits['weekly'], 0, ',', '.') }}</dd>
+            </div>
+            <div class="operations-metric">
+                <dt><x-filament::icon :icon="Heroicon::OutlinedGlobeAlt" /> Tổng lượt truy cập</dt>
+                <dd>{{ number_format($visits['total'], 0, ',', '.') }}</dd>
+            </div>
+            <div class="operations-metric">
+                <dt><x-filament::icon :icon="Heroicon::OutlinedSignal" /> Hoạt động trong 5 phút</dt>
+                <dd>{{ number_format($visits['online'], 0, ',', '.') }}</dd>
+            </div>
+        </dl>
 
         <div class="operations-columns">
             <section class="operations-section" aria-labelledby="recent-quotes">

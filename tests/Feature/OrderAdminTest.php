@@ -1,0 +1,155 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Pages\OperationsDashboard;
+use App\Filament\Resources\OrderResource;
+use App\Filament\Resources\OrderResource\Pages\ListOrders;
+use App\Filament\Resources\QuoteRequestResource;
+use App\Filament\Resources\QuoteRequestResource\Pages\ManageQuoteRequests;
+use App\Models\Order;
+use App\Models\QuoteRequest;
+use App\Models\User;
+use App\Orders\CreateOrderFromQuote;
+use App\Storefront\VisitStatistics;
+use Filament\Actions\Testing\TestAction;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
+use Tests\AdminTestCase;
+
+class OrderAdminTest extends AdminTestCase
+{
+    use DatabaseTransactions;
+
+    public function test_admin_confirms_quote_prices_and_creates_one_order_with_snapshots(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $quote = QuoteRequest::create([
+            'reference' => Str::ulid(), 'customer_name' => 'Khách báo giá', 'phone' => '0912345678',
+            'address' => 'Kho khách hàng', 'topic' => 'parts', 'status' => 'contacted',
+            'internal_notes' => 'Giao hàng tại kho',
+        ]);
+        $pricedItem = $quote->items()->create(['product_name' => 'Bộ lọc', 'quantity' => 1, 'price_vnd' => 100000]);
+        $unpricedItem = $quote->items()->create([
+            'product_name' => 'Bạc đạn', 'variant_name' => 'Cỡ lớn', 'sku' => 'BR-L', 'quantity' => 2,
+        ]);
+        $action = TestAction::make('convertToOrder')->table($quote);
+
+        Livewire::test(ManageQuoteRequests::class)->mountAction($action)
+            ->assertSchemaStateSet(['prices' => [$pricedItem->id => 100000, $unpricedItem->id => null]])
+            ->callMountedAction()->assertHasFormErrors(['prices.'.$unpricedItem->id => 'required']);
+        $this->assertNull($quote->order()->first());
+
+        Livewire::test(ManageQuoteRequests::class)->callAction($action, [
+            'prices' => [$pricedItem->id => 100000, $unpricedItem->id => 75000],
+        ])->assertHasNoFormErrors();
+
+        $order = $quote->order()->sole();
+        $this->assertSame('250000.00', $order->total_vnd);
+        $this->assertSame('pending', $order->status);
+        $this->assertSame($quote->phone, $order->phone);
+        $this->assertSame($quote->address, $order->shipping_address);
+        $this->assertStringContainsString($quote->internal_notes, $order->notes);
+        $this->assertSame('closed', $quote->fresh()->status);
+        $this->assertDatabaseHas('order_items', [
+            'order_id' => $order->id, 'product_name' => 'Bạc đạn', 'variant_name' => 'Cỡ lớn',
+            'sku' => 'BR-L', 'quantity' => 2, 'unit_price_vnd' => 75000, 'total_vnd' => 150000,
+        ]);
+        $this->assertSame($order->id, app(CreateOrderFromQuote::class)->create($quote, [])->id);
+        $this->assertSame(1, $quote->order()->count());
+
+        Livewire::test(ManageQuoteRequests::class)
+            ->assertActionHidden($action)
+            ->assertActionVisible(TestAction::make('viewOrder')->table($quote));
+    }
+
+    public function test_total_overflow_leaves_the_quote_open_and_creates_no_order(): void
+    {
+        $quote = QuoteRequest::create([
+            'reference' => Str::ulid(), 'customer_name' => 'Khách báo giá', 'phone' => '0912345678', 'topic' => 'parts',
+        ]);
+        $item = $quote->items()->create(['product_name' => 'Bộ lọc', 'quantity' => 2]);
+
+        try {
+            app(CreateOrderFromQuote::class)->create($quote, [$item->id => CreateOrderFromQuote::MAX_AMOUNT_VND]);
+            $this->fail('An order above the database amount limit was accepted.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('prices.'.$item->id, $exception->errors());
+        }
+
+        $this->assertNull($quote->order()->first());
+        $this->assertSame('new', $quote->fresh()->status);
+    }
+
+    public function test_order_progress_update_preserves_imported_amounts(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $order = Order::create([
+            'legacy_id' => Str::uuid(), 'number' => 'MGA-OLD-1', 'customer_name' => 'Khách cũ',
+            'phone' => '0912345678', 'status' => 'confirmed', 'payment_status' => 'paid',
+            'subtotal_vnd' => 100000, 'shipping_vnd' => '123.45', 'total_vnd' => '100123.45',
+            'paid_vnd' => '100123.45', 'ordered_at' => now(),
+        ]);
+
+        $action = TestAction::make('updateProgress')->table($order);
+        Livewire::test(ListOrders::class)->callAction($action, ['status' => 'bad-status'])
+            ->assertHasFormErrors(['status']);
+        Livewire::test(ListOrders::class)->callAction($action, ['status' => 'shipped', 'notes' => 'Đã bàn giao đơn vị vận chuyển'])
+            ->assertHasNoFormErrors();
+
+        $order->refresh();
+        $this->assertSame('shipped', $order->status);
+        $this->assertSame('Đã bàn giao đơn vị vận chuyển', $order->notes);
+        $this->assertSame('paid', $order->payment_status);
+        $this->assertSame('100123.45', $order->total_vnd);
+        $this->assertSame('100123.45', $order->paid_vnd);
+
+        config(['app.surface' => 'app']);
+        Route::middleware('web')->group(base_path('routes/storefront.php'));
+        Route::getRoutes()->refreshNameLookups();
+        $this->post('/tra-cuu-don-hang', ['number' => $order->number, 'phone' => $order->phone])
+            ->assertOk()->assertSee('Đang giao')->assertSee('Đã thanh toán')
+            ->assertDontSee('Đã bàn giao đơn vị vận chuyển');
+    }
+
+    public function test_dashboard_links_to_pending_orders_and_shows_storefront_metrics(): void
+    {
+        $this->get(OrderResource::getUrl())->assertRedirect();
+        $this->actingAs(User::factory()->create())->get(QuoteRequestResource::getUrl())->assertForbidden();
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+
+        app(VisitStatistics::class)->record((string) Str::uuid());
+        $pendingOrders = OrderResource::getUrl(parameters: ['filters' => ['status' => ['value' => 'pending']]]);
+        $this->get(OperationsDashboard::getUrl())->assertOk()
+            ->assertSee($pendingOrders)->assertSee('Đơn chờ xác nhận')
+            ->assertSee('Lượt truy cập 7 ngày')->assertSee('Hoạt động trong 5 phút');
+
+        Livewire::withQueryParams(['filters' => ['status' => ['value' => 'pending']]])
+            ->test(ListOrders::class)->assertSet('tableFilters.status.value', 'pending');
+    }
+
+    public function test_recording_payment_updates_the_status_and_rejects_excess_amounts(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $order = Order::create([
+            'number' => 'MGA-PAY-1', 'customer_name' => 'Khách đặt đơn',
+            'subtotal_vnd' => '120000.45', 'total_vnd' => '120000.45', 'ordered_at' => now(),
+        ])->refresh();
+        $action = TestAction::make('recordPayment')->table($order);
+
+        Livewire::test(ListOrders::class)->callAction($action, ['paid_vnd' => '120000.46'])
+            ->assertHasFormErrors(['paid_vnd' => 'max']);
+        $this->assertSame('0.00', $order->fresh()->paid_vnd);
+
+        Livewire::test(ListOrders::class)->callAction($action, ['paid_vnd' => '50000.45'])->assertHasNoFormErrors();
+        $this->assertSame('partially_paid', $order->fresh()->payment_status);
+
+        Livewire::test(ListOrders::class)->callAction($action, ['paid_vnd' => '120000.45'])->assertHasNoFormErrors();
+        $order->refresh();
+        $this->assertSame('120000.45', $order->paid_vnd);
+        $this->assertSame('paid', $order->payment_status);
+    }
+}

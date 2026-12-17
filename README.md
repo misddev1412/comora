@@ -53,7 +53,8 @@ Start again with `docker compose --env-file .env.docker up -d --no-build --pull 
 ## Catalog and quote workflow
 
 - PostgreSQL stores two-level categories, brands, forklift models, products, and product-to-model compatibility. Prices are whole VND amounts. An empty price displays a request for a quote.
-- The quote cart uses a Laravel session. A submitted request stores customer contact details and a snapshot of the part name, SKU, quantity, and listed price for each selected item. Staff can open the request in Filament and update its status.
+- The quote cart uses a Laravel session. A submitted request stores customer contact details and a snapshot of the part name, SKU, quantity, and listed price for each selected item. In **Vận hành → Yêu cầu báo giá**, staff can confirm unit prices and create one order per request with line items. Creating the order closes the request and links to the order.
+- In **Vận hành → Đơn hàng**, staff can copy the order number, update the delivery status and internal notes, and record the total amount received. Customers can check delivery and payment status with the order number and the phone number on the order. **Tổng quan** shows orders awaiting confirmation and storefront visit counts.
 - Blade renders the home, category, and product pages on the server. Public pages have canonical URLs and metadata, product pages include `Product` JSON-LD, and `/sitemap.xml` lists published products and their categories. Search results, the quote cart, and the admin use `noindex`.
 - Set `COMORA_APP_URL` and `COMORA_ADMIN_URL` to the deployed origins in the Compose environment. The public URL supplies the base for canonical URLs and the sitemap.
 
@@ -180,6 +181,6 @@ docker compose --env-file .env.docker exec -T app php artisan comora:import-lega
 
 The importer reads an allowlist of PostgreSQL COPY blocks as data and writes through Laravel in one PostgreSQL transaction. A dry run rolls back the writes. Imported UUIDs prevent duplicate products, inquiries, orders, or articles on a repeat run. On the first run, the importer updates the original demo products by their known slugs and keeps their IDs and local thumbnail paths.
 
-The catalog uses a two-level category tree, one primary category per product, optional manufacturer and compatibility records, and a gallery stored with the product. Contact prices remain blank. Historical orders preserve the original VND amounts, including fractional values in source shipping and totals. Staff can view the orders under **Vận hành → Đơn hàng**, handle inquiries under **Yêu cầu báo giá**, and edit the Vietnamese posts under **Nội dung → Bài viết**.
+The catalog uses a two-level category tree, one primary category per product, optional manufacturer and compatibility records, and a gallery stored with the product. Contact prices remain blank. Historical orders preserve the original VND amounts, including fractional values in source shipping and totals. Staff can view and update delivery status under **Vận hành → Đơn hàng**, handle inquiries under **Yêu cầu báo giá**, and edit the Vietnamese posts under **Nội dung → Bài viết**.
 
 Account credentials, customer accounts, sessions, analytics, and integration configuration stay in the source. The target stores contact details only with the corresponding orders and inquiries. Source image URLs are retained for recovery because the old CDN returns HTTP 403. The importer uses existing local demo assets where available.

@@ -5,6 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\OrderResource\Pages\ListOrders;
 use App\Models\Order;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -153,7 +154,8 @@ class OrderResource extends Resource
                     ->visible(fn (?Order $record): bool => $record !== null && $record->items()->exists())
                     ->schema([
                         TextInput::make('product_name')->label('Sản phẩm'),
-                        TextInput::make('sku')->label('Mã SKU'),
+                        TextInput::make('variant_name')->label('Biến thể'),
+                        TextInput::make('sku')->label('Mã phụ tùng'),
                         TextInput::make('quantity')->label('Số lượng'),
                         TextInput::make('unit_price_vnd')->label('Đơn giá (₫)'),
                         TextInput::make('total_vnd')->label('Thành tiền (₫)'),
@@ -202,6 +204,20 @@ class OrderResource extends Resource
                 }),
         ])->recordActions([
             EditAction::make()->label('Xem & cập nhật'),
+            Action::make('updateProgress')->label('Cập nhật tiến độ')->icon(Heroicon::OutlinedPencilSquare)
+                ->authorize(fn (Order $record): bool => static::canEdit($record))
+                ->fillForm(fn (Order $record): array => $record->only(['status', 'notes']))
+                ->schema([
+                    Select::make('status')->label('Trạng thái đơn')->options(Order::STATUSES)->required(),
+                    Textarea::make('notes')->label('Ghi chú nội bộ'),
+                ])
+                ->modalSubmitActionLabel('Lưu tiến độ')
+                ->action(fn (Order $record, array $data): bool => $record->update([
+                    'status' => $data['status'],
+                    'notes' => $data['notes'],
+                ]))
+                ->successNotificationTitle('Đã cập nhật tiến độ'),
+            static::recordPaymentAction(),
             DeleteAction::make()->label('Xóa'),
         ])->toolbarActions([
             BulkActionGroup::make([
@@ -227,6 +243,34 @@ class OrderResource extends Resource
                 DeleteBulkAction::make()->label('Xóa đã chọn'),
             ]),
         ])->defaultSort('ordered_at', 'desc');
+    }
+
+    private static function recordPaymentAction(): Action
+    {
+        return Action::make('recordPayment')->label('Ghi nhận thanh toán')->icon(Heroicon::OutlinedBanknotes)
+            ->authorize(fn (Order $record): bool => static::canEdit($record))
+            ->visible(fn (Order $record): bool => in_array($record->payment_status, ['pending', 'partially_paid', 'paid'], true))
+            ->fillForm(fn (Order $record): array => $record->only(['total_vnd', 'paid_vnd']))
+            ->schema([
+                TextInput::make('total_vnd')->label('Tổng tiền đơn')->suffix('₫')->disabled(),
+                TextInput::make('paid_vnd')->label('Tổng tiền đã thu')->suffix('₫')->required()->numeric()
+                    ->regex('/^[0-9]{1,13}(?:\.[0-9]{1,2})?$/D')
+                    ->maxValue(fn (Order $record): string => (string) $record->total_vnd),
+            ])
+            ->modalSubmitActionLabel('Lưu thanh toán')
+            ->action(function (Order $record, array $data): bool {
+                $paid = $data['paid_vnd'];
+
+                return $record->update([
+                    'paid_vnd' => $paid,
+                    'payment_status' => match (true) {
+                        $paid == $record->total_vnd => 'paid',
+                        $paid > 0 => 'partially_paid',
+                        default => 'pending',
+                    },
+                ]);
+            })
+            ->successNotificationTitle('Đã ghi nhận thanh toán');
     }
 
     public static function getPages(): array

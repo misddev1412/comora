@@ -5,6 +5,8 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\QuoteRequestResource\Pages\ManageQuoteRequests;
 use App\Models\Order;
 use App\Models\QuoteRequest;
+use App\Models\QuoteRequestItem;
+use App\Orders\CreateOrderFromQuote;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
@@ -29,9 +31,9 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use UnitEnum;
 
 class QuoteRequestResource extends Resource
@@ -168,6 +170,9 @@ class QuoteRequestResource extends Resource
 
     public static function table(Table $table): Table
     {
+        $table->modifyQueryUsing(fn (Builder $query): Builder => $query
+            ->withExists('items')->with('order:id,quote_request_id,number'));
+
         return $table->columns([
             TextColumn::make('reference')->label('Mã tham chiếu')->searchable()->copyable(),
             TextColumn::make('customer_name')->label('Khách hàng')->searchable(),
@@ -227,27 +232,11 @@ class QuoteRequestResource extends Resource
                         ->success()
                         ->send();
                 }),
-            Action::make('convertToOrder')
-                ->label('Chuyển thành đơn hàng')
-                ->icon(Heroicon::OutlinedShoppingBag)
-                ->color('primary')
-                ->requiresConfirmation()
-                ->modalHeading('Chuyển báo giá thành đơn hàng')
-                ->modalDescription('Hệ thống sẽ tạo đơn hàng mới ở trạng thái Chờ xác nhận từ các mặt hàng trong yêu cầu này.')
-                ->action(function (QuoteRequest $record): void {
-                    $order = self::convertQuoteToOrder($record);
-
-                    Notification::make()
-                        ->title('Đã tạo đơn hàng '.$order->number)
-                        ->body('Yêu cầu báo giá đã được chuyển thành đơn hàng mới.')
-                        ->success()
-                        ->actions([
-                            Action::make('viewOrder')
-                                ->label('Xem danh sách đơn hàng')
-                                ->url(OrderResource::getUrl('index', ['search' => $order->number])),
-                        ])
-                        ->send();
-                }),
+            static::createOrderAction(),
+            Action::make('viewOrder')->label('Mở đơn hàng')->icon(Heroicon::OutlinedShoppingBag)
+                ->visible(fn (QuoteRequest $record): bool => $record->order !== null)
+                ->authorize(fn (): bool => OrderResource::canViewAny())
+                ->url(fn (QuoteRequest $record): string => OrderResource::getUrl(parameters: ['search' => $record->order?->number])),
             DeleteAction::make()->label('Xóa'),
         ])->toolbarActions([
             BulkActionGroup::make([
@@ -275,66 +264,6 @@ class QuoteRequestResource extends Resource
         ])->defaultSort('created_at', 'desc');
     }
 
-    public static function convertQuoteToOrder(QuoteRequest $quote): Order
-    {
-        return DB::transaction(function () use ($quote): Order {
-            $quote->load('items');
-
-            $subtotal = 0.0;
-            $orderItemsData = [];
-
-            foreach ($quote->items as $item) {
-                $qty = max(1, (int) $item->quantity);
-                $unitPrice = max(0.0, (float) ($item->price_vnd ?? 0));
-                $lineTotal = $qty * $unitPrice;
-                $subtotal += $lineTotal;
-
-                $orderItemsData[] = [
-                    'product_id' => $item->product_id,
-                    'product_name' => $item->product_name,
-                    'sku' => $item->sku,
-                    'quantity' => $qty,
-                    'unit_price_vnd' => $unitPrice,
-                    'total_vnd' => $lineTotal,
-                ];
-            }
-
-            $notesParts = array_filter([
-                filled($quote->message) ? 'Ghi chú khách: '.$quote->message : null,
-                filled($quote->internal_notes) ? 'Ghi chú nội bộ: '.$quote->internal_notes : null,
-                'Chuyển từ báo giá: '.$quote->reference,
-            ]);
-
-            $order = Order::create([
-                'number' => self::generateUniqueOrderNumber(),
-                'customer_name' => $quote->customer_name,
-                'email' => $quote->email,
-                'phone' => $quote->phone,
-                'shipping_address' => $quote->address,
-                'notes' => implode("\n", $notesParts),
-                'status' => 'pending',
-                'payment_status' => 'pending',
-                'subtotal_vnd' => $subtotal,
-                'discount_vnd' => 0,
-                'shipping_vnd' => 0,
-                'tax_vnd' => 0,
-                'total_vnd' => $subtotal,
-                'paid_vnd' => 0,
-                'ordered_at' => now(),
-            ]);
-
-            foreach ($orderItemsData as $itemData) {
-                $order->items()->create($itemData);
-            }
-
-            if ($quote->status === 'new') {
-                $quote->update(['status' => 'contacted']);
-            }
-
-            return $order;
-        });
-    }
-
     public static function generateUniqueOrderNumber(): string
     {
         $prefix = 'DH-'.now()->format('Ymd').'-';
@@ -344,6 +273,32 @@ class QuoteRequestResource extends Resource
         } while (Order::where('number', $number)->exists());
 
         return $number;
+    }
+
+    private static function createOrderAction(): Action
+    {
+        return Action::make('convertToOrder')->label('Tạo đơn hàng')->icon(Heroicon::OutlinedShoppingBag)->color('primary')
+            ->authorize(fn (QuoteRequest $record): bool => static::canEdit($record) && OrderResource::canCreate())
+            ->visible(fn (QuoteRequest $record): bool => $record->items_exists && $record->order === null)
+            ->modalDescription('Xác nhận đơn giá cho từng mặt hàng. Yêu cầu báo giá sẽ được đóng khi tạo đơn.')
+            ->modalSubmitActionLabel('Tạo đơn hàng')
+            ->fillForm(fn (QuoteRequest $record): array => ['prices' => $record->items->pluck('price_vnd', 'id')->all()])
+            ->schema(fn (QuoteRequest $record): array => $record->items->map(fn (QuoteRequestItem $item): TextInput => TextInput::make('prices.'.$item->id)
+                ->label(implode(' · ', array_filter([$item->product_name, $item->variant_name, $item->sku])))
+                ->helperText('Số lượng đặt: '.$item->quantity)
+                ->suffix('₫')->integer()->minValue(0)->maxValue(CreateOrderFromQuote::MAX_AMOUNT_VND)->required()
+            )->all())
+            ->action(function (QuoteRequest $record, array $data, Action $action, CreateOrderFromQuote $orders): void {
+                try {
+                    $order = $orders->create($record, $data['prices'] ?? []);
+                } catch (ValidationException $exception) {
+                    Notification::make()->danger()->title('Chưa thể tạo đơn hàng')->body($exception->getMessage())->send();
+                    $action->halt();
+                }
+
+                Notification::make()->success()->title('Đã tạo đơn hàng')->body($order->number)->send();
+                $action->redirect(OrderResource::getUrl(parameters: ['search' => $order->number]));
+            });
     }
 
     public static function getPages(): array

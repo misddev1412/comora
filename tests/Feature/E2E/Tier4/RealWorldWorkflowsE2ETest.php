@@ -108,7 +108,7 @@ class RealWorldWorkflowsE2ETest extends AdminTestCase
             ->assertHasNoTableActionErrors();
 
         $order = Order::where('customer_name', 'Công ty Cảng Biển Tân Vũ WF1')->latest('id')->firstOrFail();
-        $this->assertSame('contacted', $quote->fresh()->status);
+        $this->assertSame('closed', $quote->fresh()->status);
         $this->assertSame((string) ($baselinePendingOrders + 1), (string) OrderResource::getNavigationBadge());
         $this->assertSame($order->id, $order->items()->sole()->order?->id);
 

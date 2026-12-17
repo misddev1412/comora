@@ -63,7 +63,7 @@ class CrossFeatureE2ETest extends AdminTestCase
 
         $order = Order::where('customer_name', 'Công ty Giao Nhận Cát Lái')->latest('id')->firstOrFail();
 
-        $this->assertSame('contacted', $quote->fresh()->status);
+        $this->assertSame('closed', $quote->fresh()->status);
         $this->assertSame($baselineNewQuotes === 0 ? null : (string) $baselineNewQuotes, QuoteRequestResource::getNavigationBadge());
         $this->assertSame((string) ($baselinePendingOrders + 1), (string) OrderResource::getNavigationBadge());
 

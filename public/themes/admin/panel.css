@@ -247,6 +247,7 @@
     background: var(--admin-surface);
     overflow: hidden;
 }
+.operations-visit-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .operations-metric { padding: var(--admin-section-padding); }
 a.operations-metric {
     display: block;
