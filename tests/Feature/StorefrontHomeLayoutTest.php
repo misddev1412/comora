@@ -425,6 +425,29 @@ it('renders every storefront block as an independent instance and links to visib
         ->assertDontSee('id="contact"', false);
 });
 
+it('links homepage catalog blocks to their category detail pages by default', function () {
+    $category = Category::create(['name' => 'Động cơ xe nâng', 'slug' => 'dong-co']);
+    StorefrontHomeLayout::create([
+        'theme' => 'forklift',
+        'revision' => (string) Str::uuid(),
+        'layout' => [
+            'order' => ['catalog'],
+            'sections' => ['catalog' => ['items' => [
+                ['source' => 'browse', 'title' => 'Tra cứu phụ tùng'],
+                ['source' => 'category-'.$category->id, 'title' => $category->name],
+            ]]],
+        ],
+    ]);
+
+    $categoryUrl = route('categories.show', $category->slug);
+    $this->get('/')->assertOk()
+        ->assertSee('href="'.route('products.index').'" data-catalog-link', false)
+        ->assertSee('data-catalog-group-urls="'.e(json_encode([$categoryUrl, null, null, null, null, null], JSON_THROW_ON_ERROR)).'"', false)
+        ->assertSee('href="'.$categoryUrl.'" data-catalog-link', false);
+
+    $this->get($categoryUrl)->assertOk()->assertSee($category->name);
+});
+
 it('publishes reordered catalog blocks with a selected category and supports deleting all of them', function () {
     Route::middleware('web')->group(base_path('routes/admin.php'));
     $category = Category::create(['name' => 'Bộ lọc xe nâng', 'slug' => 'bo-loc']);
@@ -442,6 +465,7 @@ it('publishes reordered catalog blocks with a selected category and supports del
         ->assertOk();
     $this->get('/')->assertOk()->assertSeeInOrder(['Vừa về kho', 'Bộ lọc đang bán', 'Xem bộ lọc', 'Bộ lọc 02'])
         ->assertSee('data-category-group="bo-loc"', false)
+        ->assertSee('href="/phu-tung?q=loc" data-catalog-link', false)
         ->assertDontSee('data-catalog-browse', false);
 
     $payload['revision'] = StorefrontHomeLayout::findOrFail('forklift')->revision;

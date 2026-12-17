@@ -917,7 +917,7 @@
             if (item.action) link.querySelector('span').textContent = item.action;
             if (item.url) {
                 link.href = item.url;
-                link.removeAttribute('data-catalog-expand');
+                link.removeAttribute('data-catalog-group-urls');
             }
             const heading = node.querySelector('[data-catalog-heading]');
             heading.dataset.previewItem = index;
@@ -965,6 +965,7 @@
             if (!node.isConnected) return;
             node.dataset.categoryGroup = result.dataset.categoryGroup;
             if (!item.url) node.querySelector('[data-catalog-link]').href = result.dataset.categoryUrl;
+            if (!item.action) node.querySelector('[data-catalog-link] span').textContent = result.querySelector('[data-catalog-link] span').textContent;
             grid.replaceChildren(...[...result.querySelector('.grid').children].map(child => {
                 const card = node.ownerDocument.importNode(child, true);
                 for (const link of card.querySelectorAll('a:not([data-home-record])')) link.tabIndex = -1;

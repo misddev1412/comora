@@ -339,9 +339,9 @@ function catalogFor(section) {
     const parts = section
     const tabs = section.querySelector('[data-home-element="tabs"]')
     const grid = section.querySelector('[data-home-element="grid"]')
-    const browse = parts.querySelector('[data-catalog-expand]')
-    const browseLabel = browse?.querySelector('span')
-    const collapsedLabel = browseLabel?.textContent
+    const browse = section.querySelector('[data-catalog-group-urls]')
+    const catalogUrl = browse?.href
+    const groupUrls = browse ? JSON.parse(browse.dataset.catalogGroupUrls) : []
     let category = 0
     let query = ''
     let limit = 8
@@ -358,7 +358,7 @@ function catalogFor(section) {
             `<button type="button" class="${index === category ? 'active' : ''}" onclick="selectCat(${index}, this)">${name}</button>`).join('')
         grid.innerHTML = list.slice(0, limit).map(card).join('')
             || `<div style="grid-column:1/-1"><p>Chưa tìm thấy mã này trong danh sách mẫu.</p><button class=cta onclick="consult('Tìm phụ tùng')">Nhờ MGA tra mã</button></div>`
-        if (browseLabel) browseLabel.textContent = limit === 8 ? collapsedLabel : 'Thu gọn'
+        if (browse) browse.href = groupUrls[category - 1] ?? catalogUrl
     }
 
     function filter(index, term, count) {
@@ -368,12 +368,6 @@ function catalogFor(section) {
         render()
     }
 
-    browse?.addEventListener('click', event => {
-        event.preventDefault()
-        if (section === primaryCatalog()?.querySelector('[data-catalog-browse]')) search.value = ''
-        filter(0, '', limit === 8 ? Infinity : 8)
-        parts.scrollIntoView()
-    })
     const controller = {parts, filter, matchingProducts}
     catalogControllers.set(section, controller)
     render()

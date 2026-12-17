@@ -3,9 +3,11 @@
 @include('store.home-sections.assets')
 
 @php
-    $catalogCategories = $homePreview || $homeLayout->firstVisible('catalog') !== null
-        ? $homeLayout->catalogCategories()->keyBy(fn ($category) => 'category-'.$category->id)
+    $categoriesBySlug = $homePreview || $homeLayout->firstVisible('catalog') !== null
+        ? $homeLayout->catalogCategories()->keyBy('slug')
         : collect();
+    $catalogCategories = $categoriesBySlug->keyBy(fn ($category) => 'category-'.$category->id);
+    $catalogGroupUrls = array_map(fn ($slug) => $categoriesBySlug->has($slug) ? route('categories.show', $slug) : null, config('forklift.category_slugs'));
     $catalogProducts = $homeCategoryGroups->mapWithKeys(fn ($group) => [
         'category-'.$group['category']->id => $group['products'],
     ]);

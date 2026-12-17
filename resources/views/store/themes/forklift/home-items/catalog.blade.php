@@ -6,7 +6,7 @@
     $link = ($item['url'] ?? '') ?: ($category
         ? route('categories.show', $category->slug)
         : ($promotion ? 'https://phutungxenangvn.net/products?filter=sale' : route('products.index')));
-    $caption = ($item['action'] ?? '') ?: ($promotion ? 'Xem khuyến mãi' : ($browse ? 'Xem tất cả' : 'Xem thêm'));
+    $caption = ($item['action'] ?? '') ?: ($promotion ? 'Xem khuyến mãi' : ($browse || $category ? 'Xem tất cả' : 'Xem thêm'));
     $heading = $item['title'];
 @endphp
 @if ($promotion)
@@ -30,7 +30,7 @@
         <div class="row">
             <h2 data-catalog-heading><i data-i="{{ $browse ? 'box' : ($source === 'featured' ? 'star' : 'spark') }}" aria-hidden="true"></i><span class="sectionName" data-item-text="title">{{ $heading }}</span></h2>
             <span class="rule" aria-hidden="true"></span>
-            <a href="{{ $link }}" data-catalog-link @if ($browse && blank($item['url'] ?? null)) data-catalog-expand @endif>
+            <a href="{{ $link }}" data-catalog-link @if ($browse && blank($item['url'] ?? null)) data-catalog-group-urls="{{ json_encode($catalogGroupUrls, JSON_THROW_ON_ERROR) }}" @endif>
                 <span>{{ $caption }}</span> <i data-i="arrow"></i>
             </a>
         </div>
