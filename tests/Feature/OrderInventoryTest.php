@@ -121,6 +121,8 @@ class OrderInventoryTest extends AdminTestCase
         $this->assertSame('pending', $first->fresh()->status);
         $this->assertSame('pending', $second->fresh()->status);
         $this->assertNull($first->fresh()->stock_deductions);
+        $this->assertFalse($first->activities()->exists());
+        $this->assertFalse($second->activities()->exists());
     }
 
     public function test_creating_a_confirmed_order_checks_stock_and_does_not_create_incomplete_orders(): void

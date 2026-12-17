@@ -33,4 +33,9 @@ class Order extends Model
     {
         return $this->hasMany(OrderItem::class);
     }
+
+    public function activities(): HasMany
+    {
+        return $this->hasMany(OrderActivity::class);
+    }
 }

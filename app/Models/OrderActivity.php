@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
+
+class OrderActivity extends Model
+{
+    public const FIELDS = [
+        'status' => 'Trạng thái đơn',
+        'payment_status' => 'Trạng thái thanh toán',
+        'paid_vnd' => 'Số tiền đã thu',
+        'total_vnd' => 'Tổng tiền đơn',
+    ];
+
+    public const EVENTS = [
+        'created' => 'Tạo đơn hàng',
+        'created_from_quote' => 'Tạo đơn từ báo giá',
+        'updated' => 'Cập nhật đơn hàng',
+        'payment_recorded' => 'Ghi nhận thanh toán',
+        'deleted' => 'Xóa đơn hàng',
+    ];
+
+    public const UPDATED_AT = null;
+
+    protected $fillable = ['actor_id', 'actor_name', 'order_number', 'event', 'changes'];
+
+    protected function casts(): array
+    {
+        return ['changes' => 'array'];
+    }
+
+    public static function record(Order $order, string $event, array $before): void
+    {
+        $changes = [];
+        foreach (array_keys(self::FIELDS) as $field) {
+            $previous = $before[$field] ?? null;
+            $current = $event === 'deleted' ? null : $order->getRawOriginal($field);
+            if ($current !== $previous) {
+                $changes[$field] = ['before' => $previous, 'after' => $current];
+            }
+        }
+
+        if ($changes === []) {
+            return;
+        }
+
+        $actor = Auth::user();
+        $order->activities()->create([
+            'order_number' => $order->number,
+            'actor_id' => $actor?->getAuthIdentifier(),
+            'actor_name' => $actor?->name,
+            'event' => $event,
+            'changes' => $changes,
+        ]);
+    }
+}

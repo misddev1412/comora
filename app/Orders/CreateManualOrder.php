@@ -21,7 +21,11 @@ class CreateManualOrder
         unset($data['manual_items']);
 
         if ($items === []) {
-            return Order::create($data);
+            return DB::transaction(function () use ($data): Order {
+                $order = Order::create($data);
+
+                return $this->inventory->initialize($order, $data['status'] ?? 'pending');
+            }, 3);
         }
 
         $totals = self::totals($items, $data);
@@ -71,7 +75,7 @@ class CreateManualOrder
             ]));
             $order->items()->createMany($lines);
 
-            return $this->inventory->update($order, ['status' => $data['status'] ?? 'pending']);
+            return $this->inventory->initialize($order, $data['status'] ?? 'pending');
         }, 3);
     }
 

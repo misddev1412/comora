@@ -3,6 +3,7 @@
 namespace App\Orders;
 
 use App\Models\Order;
+use App\Models\OrderActivity;
 use App\Models\QuoteRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -67,6 +68,7 @@ class CreateOrderFromQuote
 
             $order->items()->createMany($lines);
             $quote->update(['status' => 'closed']);
+            OrderActivity::record($order->refresh(), 'created_from_quote', []);
 
             return $order;
         }, 3);

@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Forms\ManualOrderItems;
 use App\Filament\Resources\OrderResource\Pages\ListOrders;
+use App\Filament\Resources\OrderResource\Pages\ViewOrderHistory;
 use App\Models\Order;
 use App\Orders\OrderInventory;
 use BackedEnum;
@@ -230,6 +231,9 @@ class OrderResource extends Resource
                 ))
                 ->successNotificationTitle('Đã cập nhật tiến độ'),
             static::recordPaymentAction(),
+            Action::make('history')->label('Lịch sử')->icon(Heroicon::OutlinedClock)
+                ->authorize(fn (Order $record): bool => static::canView($record))
+                ->url(fn (Order $record): string => static::getUrl('history', ['record' => $record])),
             DeleteAction::make()->label('Xóa')
                 ->using(fn (Order $record, Action $action, OrderInventory $inventory): bool => static::deleteOrders($record->newCollection([$record]), $action, $inventory) === 1),
         ])->toolbarActions([
@@ -298,23 +302,14 @@ class OrderResource extends Resource
                     ->maxValue(fn (Order $record): string => (string) $record->total_vnd),
             ])
             ->modalSubmitActionLabel('Lưu thanh toán')
-            ->action(function (Order $record, array $data): bool {
-                $paid = $data['paid_vnd'];
-
-                return $record->update([
-                    'paid_vnd' => $paid,
-                    'payment_status' => match (true) {
-                        $paid == $record->total_vnd => 'paid',
-                        $paid > 0 => 'partially_paid',
-                        default => 'pending',
-                    },
-                ]);
-            })
+            ->action(fn (Order $record, array $data, ListOrders $livewire, OrderInventory $inventory): Order => static::withFormErrors(
+                $livewire, fn (): Order => $inventory->recordPayment($record, (string) $data['paid_vnd']),
+            ))
             ->successNotificationTitle('Đã ghi nhận thanh toán');
     }
 
     public static function getPages(): array
     {
-        return ['index' => ListOrders::route('/')];
+        return ['index' => ListOrders::route('/'), 'history' => ViewOrderHistory::route('/{record}/history')];
     }
 }

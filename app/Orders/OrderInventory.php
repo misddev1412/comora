@@ -3,6 +3,7 @@
 namespace App\Orders;
 
 use App\Models\Order;
+use App\Models\OrderActivity;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use Illuminate\Database\Eloquent\Collection;
@@ -19,6 +20,30 @@ class OrderInventory
             $order = Order::query()->lockForUpdate()->findOrFail($record->getKey());
 
             return $this->apply($order, $data);
+        }, 3);
+    }
+
+    public function initialize(Order $order, string $status): Order
+    {
+        return $this->apply($order, ['status' => $status], 'created');
+    }
+
+    public function recordPayment(Order $record, string $paid): Order
+    {
+        return DB::transaction(function () use ($record, $paid): Order {
+            $order = Order::query()->lockForUpdate()->findOrFail($record->getKey());
+            if (! in_array($order->payment_status, ['pending', 'partially_paid', 'paid'], true) || $paid > $order->total_vnd) {
+                throw ValidationException::withMessages(['paid_vnd' => 'Thông tin thanh toán đã thay đổi. Kiểm tra lại trạng thái và tổng tiền đơn.']);
+            }
+
+            return $this->apply($order, [
+                'paid_vnd' => $paid,
+                'payment_status' => match (true) {
+                    $paid == $order->total_vnd => 'paid',
+                    $paid > 0 => 'partially_paid',
+                    default => 'pending',
+                },
+            ], 'payment_recorded');
         }, 3);
     }
 
@@ -43,6 +68,7 @@ class OrderInventory
                         'status' => 'Đơn '.$order->number.' đã trừ tồn kho. Hãy hủy đơn để hoàn tồn trước khi xóa.',
                     ]);
                 }
+                OrderActivity::record($order, 'deleted', $order->getRawOriginal());
                 $order->delete();
             }
 
@@ -55,7 +81,7 @@ class OrderInventory
         return Order::query()->whereKey($records->modelKeys())->orderBy('id')->lockForUpdate()->get();
     }
 
-    private function apply(Order $order, array $data): Order
+    private function apply(Order $order, array $data, string $event = 'updated'): Order
     {
         $status = $data['status'] ?? $order->status;
 
@@ -68,7 +94,12 @@ class OrderInventory
             $order->stock_deductions = $this->deduct($order);
         }
 
+        $before = $event === 'created' ? [] : $order->getRawOriginal();
         $order->fill($data)->save();
+
+        if ($event === 'created' || $order->wasChanged(array_keys(OrderActivity::FIELDS))) {
+            OrderActivity::record($order->refresh(), $event, $before);
+        }
 
         return $order;
     }
