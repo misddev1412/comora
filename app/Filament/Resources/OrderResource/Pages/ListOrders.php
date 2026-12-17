@@ -5,12 +5,14 @@ namespace App\Filament\Resources\OrderResource\Pages;
 use App\Filament\Concerns\LinksTablePageSize;
 use App\Filament\Resources\OrderResource;
 use App\Models\Order;
+use App\Orders\CreateManualOrder;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ManageRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ListOrders extends ManageRecords
@@ -24,7 +26,20 @@ class ListOrders extends ManageRecords
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->label('Tạo đơn hàng'),
+            CreateAction::make()->label('Tạo đơn hàng')
+                ->using(function (array $data, CreateManualOrder $orders): Order {
+                    try {
+                        return $orders->create($data);
+                    } catch (ValidationException $exception) {
+                        $path = $this->getMountedActionSchema()->getStatePath();
+                        $errors = [];
+                        foreach ($exception->errors() as $field => $messages) {
+                            $errors[$path.'.'.$field] = $messages;
+                        }
+
+                        throw ValidationException::withMessages($errors);
+                    }
+                }),
             Action::make('exportCsv')
                 ->label('Xuất CSV')
                 ->icon(Heroicon::OutlinedArrowDownTray)

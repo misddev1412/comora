@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Forms\ManualOrderItems;
 use App\Filament\Resources\OrderResource\Pages\ListOrders;
 use App\Models\Order;
 use BackedEnum;
@@ -90,9 +91,9 @@ class OrderResource extends Resource
         };
     }
 
-    public static function formatVnd(mixed $value): string
+    public static function formatVnd(mixed $state): string
     {
-        $numeric = (float) ($value ?? 0);
+        $numeric = (float) ($state ?? 0);
         $decimals = str_ends_with(number_format($numeric, 2, '.', ''), '.00') ? 0 : 2;
 
         return number_format($numeric, $decimals, ',', '.').' ₫';
@@ -130,6 +131,7 @@ class OrderResource extends Resource
                     ->label('Thanh toán')
                     ->options(Order::PAYMENT_STATUSES)
                     ->default('pending')
+                    ->hidden(ManualOrderItems::hasItems(...))
                     ->in(array_keys(Order::PAYMENT_STATUSES))
                     ->required(),
                 DateTimePicker::make('ordered_at')
@@ -146,6 +148,7 @@ class OrderResource extends Resource
                     ->columnSpanFull(),
             ])->columns(2),
             Section::make('Sản phẩm và số tiền')->schema([
+                ManualOrderItems::field(),
                 Repeater::make('items')
                     ->label('Mặt hàng')
                     ->relationship()
@@ -160,11 +163,15 @@ class OrderResource extends Resource
                         TextInput::make('unit_price_vnd')->label('Đơn giá (₫)'),
                         TextInput::make('total_vnd')->label('Thành tiền (₫)'),
                     ])->columns(2)->columnSpanFull(),
-                TextInput::make('subtotal_vnd')->label('Tạm tính (₫)')->numeric()->minValue(0)->default(0)->required(),
-                TextInput::make('discount_vnd')->label('Giảm giá (₫)')->numeric()->minValue(0)->default(0)->required(),
-                TextInput::make('shipping_vnd')->label('Vận chuyển (₫)')->numeric()->minValue(0)->default(0)->required(),
-                TextInput::make('tax_vnd')->label('Thuế (₫)')->numeric()->minValue(0)->default(0)->required(),
-                TextInput::make('total_vnd')->label('Tổng cộng (₫)')->numeric()->minValue(0)->default(0)->required(),
+                TextInput::make('subtotal_vnd')->label('Tạm tính (₫)')->numeric()->minValue(0)->default(0)->required()
+                    ->hidden(ManualOrderItems::hasItems(...)),
+                ManualOrderItems::total('subtotal', 'Tạm tính'),
+                TextInput::make('discount_vnd')->label('Giảm giá (₫)')->numeric()->minValue(0)->default(0)->required()->live(debounce: 350, condition: ManualOrderItems::hasItems(...)),
+                TextInput::make('shipping_vnd')->label('Vận chuyển (₫)')->numeric()->minValue(0)->default(0)->required()->live(debounce: 350, condition: ManualOrderItems::hasItems(...)),
+                TextInput::make('tax_vnd')->label('Thuế (₫)')->numeric()->minValue(0)->default(0)->required()->live(debounce: 350, condition: ManualOrderItems::hasItems(...)),
+                TextInput::make('total_vnd')->label('Tổng cộng (₫)')->numeric()->minValue(0)->default(0)->required()
+                    ->hidden(ManualOrderItems::hasItems(...)),
+                ManualOrderItems::total('total', 'Tổng cộng'),
                 TextInput::make('paid_vnd')->label('Đã thanh toán (₫)')->numeric()->minValue(0)->default(0)->required(),
             ])->columns(2),
         ]);
@@ -184,9 +191,9 @@ class OrderResource extends Resource
                 ->formatStateUsing(fn (string $state) => Order::PAYMENT_STATUSES[$state] ?? $state)
                 ->color(fn (string $state) => self::paymentStatusColor($state)),
             TextColumn::make('total_vnd')->label('Tổng tiền')->sortable()
-                ->formatStateUsing(fn ($value) => self::formatVnd($value)),
+                ->formatStateUsing(self::formatVnd(...)),
             TextColumn::make('paid_vnd')->label('Đã thanh toán')->sortable()->toggleable(isToggledHiddenByDefault: true)
-                ->formatStateUsing(fn ($value) => self::formatVnd($value)),
+                ->formatStateUsing(self::formatVnd(...)),
             TextColumn::make('ordered_at')->label('Ngày đặt')->dateTime('d/m/Y H:i', 'Asia/Ho_Chi_Minh')->sortable(),
         ])->filters([
             SelectFilter::make('status')->label('Trạng thái')->options(Order::STATUSES),

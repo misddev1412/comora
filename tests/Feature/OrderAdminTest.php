@@ -7,7 +7,9 @@ use App\Filament\Resources\OrderResource;
 use App\Filament\Resources\OrderResource\Pages\ListOrders;
 use App\Filament\Resources\QuoteRequestResource;
 use App\Filament\Resources\QuoteRequestResource\Pages\ManageQuoteRequests;
+use App\Models\Category;
 use App\Models\Order;
+use App\Models\Product;
 use App\Models\QuoteRequest;
 use App\Models\User;
 use App\Orders\CreateOrderFromQuote;
@@ -23,6 +25,69 @@ use Tests\AdminTestCase;
 class OrderAdminTest extends AdminTestCase
 {
     use DatabaseTransactions;
+
+    public function test_manual_order_saves_the_calculated_total_with_catalog_snapshots(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $category = Category::create(['name' => 'Mặt hàng kiểm thử', 'slug' => 'manual-order-items']);
+        $part = Product::create([
+            'category_id' => $category->id, 'name' => 'Bộ lọc', 'slug' => 'manual-filter', 'sku' => 'LOC-1', 'price_vnd' => 120000,
+        ]);
+        $configurable = Product::create([
+            'category_id' => $category->id, 'name' => 'Bánh xe', 'slug' => 'manual-wheel', 'variants_enabled' => true,
+        ]);
+        $variant = $configurable->variants()->create(['name' => 'Cỡ lớn', 'sku' => 'BANH-L', 'price_vnd' => 175000]);
+        $items = [
+            ['product_id' => $part->id, 'quantity' => 2, 'unit_price_vnd' => '120000.25'],
+            ['product_id' => $configurable->id, 'product_variant_id' => $variant->id, 'quantity' => 1, 'unit_price_vnd' => 175000],
+        ];
+
+        Livewire::test(ListOrders::class)->callAction('create', [
+            'number' => 'DH-MANUAL-CATALOG', 'customer_name' => 'Khách đặt qua điện thoại',
+            'manual_items' => $items, 'subtotal_vnd' => 1, 'total_vnd' => 2,
+            'discount_vnd' => '10000.25', 'shipping_vnd' => 25000, 'tax_vnd' => '5000.50', 'paid_vnd' => 150000,
+        ])->assertHasNoActionErrors();
+
+        $order = Order::where('number', 'DH-MANUAL-CATALOG')->sole();
+        $this->assertSame('415000.50', $order->subtotal_vnd);
+        $this->assertSame('435000.75', $order->total_vnd);
+        $this->assertSame('partially_paid', $order->payment_status);
+        $this->assertSame(2, $order->items()->count());
+        $this->assertDatabaseHas('order_items', [
+            'order_id' => $order->id, 'product_id' => $configurable->id, 'product_variant_id' => $variant->id,
+            'product_name' => 'Bánh xe', 'variant_name' => 'Cỡ lớn', 'sku' => 'BANH-L', 'total_vnd' => 175000,
+        ]);
+        $this->get(OrderResource::getUrl(parameters: ['search' => $order->number]))
+            ->assertOk()->assertSee('435.000,75 ₫');
+    }
+
+    public function test_manual_order_rejects_mismatched_variants_and_invalid_totals(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $category = Category::create(['name' => 'Mặt hàng kiểm thử', 'slug' => 'manual-order-validation']);
+        $part = Product::create([
+            'category_id' => $category->id, 'name' => 'Bánh xe', 'slug' => 'manual-order-validated-wheel', 'variants_enabled' => true,
+        ]);
+        $otherProduct = Product::create([
+            'category_id' => $category->id, 'name' => 'Vòng bi', 'slug' => 'manual-order-other-bearing', 'variants_enabled' => true,
+        ]);
+        $variant = $part->variants()->create(['name' => 'Cỡ lớn']);
+        $wrongVariant = $otherProduct->variants()->create(['name' => 'Cỡ nhỏ']);
+        $data = ['number' => 'DH-MANUAL-INVALID', 'customer_name' => 'Khách kiểm thử'];
+        $line = ['product_id' => $part->id, 'product_variant_id' => $variant->id, 'quantity' => 1, 'unit_price_vnd' => 10000];
+
+        Livewire::test(ListOrders::class)->callAction('create', $data + [
+            'manual_items' => [array_replace($line, ['product_variant_id' => $wrongVariant->id])],
+        ])->assertHasActionErrors();
+        Livewire::test(ListOrders::class)->callAction('create', $data + [
+            'manual_items' => [$line], 'paid_vnd' => 10001,
+        ])->assertHasActionErrors(['paid_vnd']);
+        Livewire::test(ListOrders::class)->callAction('create', $data + [
+            'manual_items' => [$line], 'discount_vnd' => 10001,
+        ])->assertHasActionErrors(['manual_items']);
+
+        $this->assertDatabaseMissing('orders', ['number' => $data['number']]);
+    }
 
     public function test_admin_confirms_quote_prices_and_creates_one_order_with_snapshots(): void
     {

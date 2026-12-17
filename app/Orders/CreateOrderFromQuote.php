@@ -43,7 +43,7 @@ class CreateOrderFromQuote
 
                 $lineTotal = $price * $item->quantity;
                 $subtotal += $lineTotal;
-                $lines[] = $item->only(['product_id', 'product_name', 'variant_name', 'sku', 'quantity']) + [
+                $lines[] = $item->only(['product_id', 'product_variant_id', 'product_name', 'variant_name', 'sku', 'quantity']) + [
                     'unit_price_vnd' => $price,
                     'total_vnd' => $lineTotal,
                 ];
