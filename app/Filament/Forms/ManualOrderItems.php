@@ -6,6 +6,7 @@ use App\Filament\Resources\OrderResource;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Orders\CreateManualOrder;
+use App\Orders\OrderPayment;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -41,7 +42,7 @@ class ManualOrderItems
                         ->where('product_id', $get('product_id'))->find($state)?->price_vnd)),
                 TextInput::make('quantity')->label('Số lượng')->integer()->default(1)->minValue(1)->maxValue(2147483647)
                     ->required()->live(debounce: 350),
-                TextInput::make('unit_price_vnd')->label('Đơn giá')->suffix('₫')->numeric()->regex(CreateManualOrder::AMOUNT_PATTERN)
+                TextInput::make('unit_price_vnd')->label('Đơn giá')->suffix('₫')->numeric()->regex(OrderPayment::AMOUNT_PATTERN)
                     ->required()->live(debounce: 350),
                 TextEntry::make('line_amount')->label('Thành tiền')->state(fn (Get $get): string => self::format(CreateManualOrder::lineTotal($get()))),
             ]);

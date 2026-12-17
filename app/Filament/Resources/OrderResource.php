@@ -7,6 +7,7 @@ use App\Filament\Resources\OrderResource\Pages\ListOrders;
 use App\Filament\Resources\OrderResource\Pages\ViewOrderHistory;
 use App\Models\Order;
 use App\Orders\OrderInventory;
+use App\Orders\OrderPayment;
 use BackedEnum;
 use Closure;
 use Filament\Actions\Action;
@@ -133,6 +134,7 @@ class OrderResource extends Resource
                     ->maxLength(255),
                 Select::make('payment_status')
                     ->label('Thanh toán')
+                    ->helperText('Chọn trạng thái theo số tiền đã thu và tổng tiền đơn.')
                     ->options(Order::PAYMENT_STATUSES)
                     ->default('pending')
                     ->hidden(ManualOrderItems::hasItems(...))
@@ -293,12 +295,12 @@ class OrderResource extends Resource
     {
         return Action::make('recordPayment')->label('Ghi nhận thanh toán')->icon(Heroicon::OutlinedBanknotes)
             ->authorize(fn (Order $record): bool => static::canEdit($record))
-            ->visible(fn (Order $record): bool => in_array($record->payment_status, ['pending', 'partially_paid', 'paid'], true))
+            ->visible(fn (Order $record): bool => in_array($record->payment_status, OrderPayment::COLLECTION_STATES, true))
             ->fillForm(fn (Order $record): array => $record->only(['total_vnd', 'paid_vnd']))
             ->schema([
                 TextInput::make('total_vnd')->label('Tổng tiền đơn')->suffix('₫')->disabled(),
                 TextInput::make('paid_vnd')->label('Tổng tiền đã thu')->suffix('₫')->required()->numeric()
-                    ->regex('/^[0-9]{1,13}(?:\.[0-9]{1,2})?$/D')
+                    ->regex(OrderPayment::AMOUNT_PATTERN)
                     ->maxValue(fn (Order $record): string => (string) $record->total_vnd),
             ])
             ->modalSubmitActionLabel('Lưu thanh toán')

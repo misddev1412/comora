@@ -32,17 +32,13 @@ class OrderInventory
     {
         return DB::transaction(function () use ($record, $paid): Order {
             $order = Order::query()->lockForUpdate()->findOrFail($record->getKey());
-            if (! in_array($order->payment_status, ['pending', 'partially_paid', 'paid'], true) || $paid > $order->total_vnd) {
+            if (! in_array($order->payment_status, OrderPayment::COLLECTION_STATES, true)) {
                 throw ValidationException::withMessages(['paid_vnd' => 'Thông tin thanh toán đã thay đổi. Kiểm tra lại trạng thái và tổng tiền đơn.']);
             }
 
             return $this->apply($order, [
                 'paid_vnd' => $paid,
-                'payment_status' => match (true) {
-                    $paid == $order->total_vnd => 'paid',
-                    $paid > 0 => 'partially_paid',
-                    default => 'pending',
-                },
+                'payment_status' => OrderPayment::statusForAmounts($paid, $order->total_vnd),
             ], 'payment_recorded');
         }, 3);
     }
@@ -83,19 +79,27 @@ class OrderInventory
 
     private function apply(Order $order, array $data, string $event = 'updated'): Order
     {
-        $status = $data['status'] ?? $order->status;
+        $before = $event === 'created' ? [] : $order->getRawOriginal();
+        $previousStatus = $order->status;
+        $order->fill($data);
+        if ($event === 'updated' && $order->isDirty(OrderPayment::FIELDS)) {
+            $payment = $order->only(OrderPayment::FIELDS);
+            if (OrderPayment::changed($before, $payment)) {
+                OrderPayment::validate($payment);
+            }
+        }
+        $status = $order->status;
 
         if ($status === 'cancelled' && $order->stock_deductions !== null) {
             $this->restore($order);
             $order->stock_deductions = null;
         } elseif ($order->stock_deductions === null
             && in_array($status, self::FULFILLMENT_STATUSES, true)
-            && ! in_array($order->status, self::FULFILLMENT_STATUSES, true)) {
+            && ! in_array($previousStatus, self::FULFILLMENT_STATUSES, true)) {
             $order->stock_deductions = $this->deduct($order);
         }
 
-        $before = $event === 'created' ? [] : $order->getRawOriginal();
-        $order->fill($data)->save();
+        $order->save();
 
         if ($event === 'created' || $order->wasChanged(array_keys(OrderActivity::FIELDS))) {
             OrderActivity::record($order->refresh(), $event, $before);

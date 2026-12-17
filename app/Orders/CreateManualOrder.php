@@ -9,8 +9,6 @@ use Illuminate\Validation\ValidationException;
 
 class CreateManualOrder
 {
-    public const AMOUNT_PATTERN = '/^[0-9]{1,13}(?:\.[0-9]{1,2})?$/D';
-
     private const MAX_HUNDREDTHS = 999_999_999_999_999;
 
     public function __construct(private OrderInventory $inventory) {}
@@ -21,6 +19,8 @@ class CreateManualOrder
         unset($data['manual_items']);
 
         if ($items === []) {
+            OrderPayment::validate($data);
+
             return DB::transaction(function () use ($data): Order {
                 $order = Order::create($data);
 
@@ -33,12 +33,11 @@ class CreateManualOrder
             throw ValidationException::withMessages(['manual_items' => 'Kiểm tra số lượng, đơn giá và các khoản điều chỉnh. Tổng tiền phải nằm trong giới hạn và không được âm.']);
         }
 
-        $paid = self::amount($data['paid_vnd'] ?? 0);
-        if ($paid === null || $paid > $totals['total']) {
-            throw ValidationException::withMessages(['paid_vnd' => 'Số tiền đã thu phải hợp lệ và không được vượt quá tổng tiền đơn.']);
-        }
+        $paid = $data['paid_vnd'] ?? 0;
+        $total = self::decimal($totals['total']);
+        $paymentStatus = OrderPayment::statusForAmounts($paid, $total);
 
-        return DB::transaction(function () use ($data, $items, $totals, $paid): Order {
+        return DB::transaction(function () use ($data, $items, $totals, $total, $paid, $paymentStatus): Order {
             $products = Product::query()->with('variants')->whereKey(array_unique(array_column($items, 'product_id')))->get()->keyBy('id');
             $lines = [];
             foreach ($items as $item) {
@@ -57,7 +56,7 @@ class CreateManualOrder
                     'variant_name' => $variant?->name,
                     'sku' => $variant ? $variant->sku : $product->sku,
                     'quantity' => (int) $item['quantity'],
-                    'unit_price_vnd' => self::decimal(self::amount($item['unit_price_vnd'])),
+                    'unit_price_vnd' => self::decimal(OrderPayment::amount($item['unit_price_vnd'])),
                     'total_vnd' => self::decimal(self::lineTotal($item)),
                 ];
             }
@@ -65,13 +64,9 @@ class CreateManualOrder
             $order = Order::create(array_replace($data, [
                 'status' => 'pending',
                 'subtotal_vnd' => self::decimal($totals['subtotal']),
-                'total_vnd' => self::decimal($totals['total']),
-                'paid_vnd' => self::decimal($paid),
-                'payment_status' => match (true) {
-                    $paid === 0 => 'pending',
-                    $paid === $totals['total'] => 'paid',
-                    default => 'partially_paid',
-                },
+                'total_vnd' => $total,
+                'paid_vnd' => $paid,
+                'payment_status' => $paymentStatus,
             ]));
             $order->items()->createMany($lines);
 
@@ -92,7 +87,7 @@ class CreateManualOrder
         }
 
         [$discount, $shipping, $tax] = array_map(
-            fn (string $key): ?int => self::amount($adjustments[$key] ?? 0),
+            fn (string $key): ?int => OrderPayment::amount($adjustments[$key] ?? 0),
             ['discount_vnd', 'shipping_vnd', 'tax_vnd'],
         );
         if ($discount === null || $shipping === null || $tax === null) {
@@ -106,7 +101,7 @@ class CreateManualOrder
 
     public static function lineTotal(array $item): ?int
     {
-        $price = self::amount($item['unit_price_vnd'] ?? null);
+        $price = OrderPayment::amount($item['unit_price_vnd'] ?? null);
         $quantity = filter_var($item['quantity'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 2147483647]]);
 
         return $price === null || $quantity === false || $price > intdiv(self::MAX_HUNDREDTHS, $quantity) ? null : $price * $quantity;
@@ -115,16 +110,5 @@ class CreateManualOrder
     public static function decimal(int $hundredths): string
     {
         return sprintf('%d.%02d', intdiv($hundredths, 100), $hundredths % 100);
-    }
-
-    private static function amount(mixed $value): ?int
-    {
-        if (! is_scalar($value) || ! preg_match(self::AMOUNT_PATTERN, (string) $value)) {
-            return null;
-        }
-
-        [$whole, $fraction] = array_pad(explode('.', (string) $value, 2), 2, '');
-
-        return (int) $whole * 100 + (int) str_pad($fraction, 2, '0');
     }
 }

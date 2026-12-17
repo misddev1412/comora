@@ -26,6 +26,63 @@ class OrderAdminTest extends AdminTestCase
 {
     use DatabaseTransactions;
 
+    public function test_manual_order_without_items_requires_consistent_payment(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $data = ['number' => 'DH-RECONCILE', 'customer_name' => 'Khách kiểm thử', 'total_vnd' => '1000.50'];
+
+        Livewire::test(ListOrders::class)->callAction('create', $data + ['payment_status' => 'paid', 'paid_vnd' => '1000.49'])
+            ->assertHasActionErrors(['payment_status']);
+        Livewire::test(ListOrders::class)->callAction('create', $data + ['payment_status' => 'paid', 'paid_vnd' => '1000.51'])
+            ->assertHasActionErrors(['paid_vnd']);
+        $this->assertDatabaseMissing('orders', ['number' => $data['number']]);
+
+        Livewire::test(ListOrders::class)->callAction('create', $data + ['payment_status' => 'paid', 'paid_vnd' => '1000.50'])
+            ->assertHasNoActionErrors();
+        $this->assertDatabaseHas('orders', ['number' => $data['number'], 'payment_status' => 'paid', 'paid_vnd' => '1000.50']);
+    }
+
+    public function test_invalid_payment_edit_does_not_confirm_an_order_or_deduct_stock(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $category = Category::create(['name' => 'Kho đối soát', 'slug' => 'payment-stock']);
+        $product = Product::create(['category_id' => $category->id, 'name' => 'Bộ lọc', 'slug' => 'payment-filter', 'stock_quantity' => 5]);
+        $order = Order::create([
+            'number' => 'DH-EDIT-PAYMENT', 'customer_name' => 'Khách kiểm thử', 'ordered_at' => now(),
+            'subtotal_vnd' => '1000.50', 'total_vnd' => '1000.50', 'paid_vnd' => '400.25', 'payment_status' => 'partially_paid',
+        ]);
+        $order->items()->create(['product_id' => $product->id, 'product_name' => $product->name, 'quantity' => 1, 'unit_price_vnd' => 1000, 'total_vnd' => 1000]);
+
+        Livewire::test(ListOrders::class)->callTableAction('edit', $order, ['status' => 'confirmed', 'total_vnd' => '400.24'])
+            ->assertHasTableActionErrors(['paid_vnd']);
+        Livewire::test(ListOrders::class)->callTableAction('edit', $order, ['status' => 'confirmed', 'payment_status' => 'paid'])
+            ->assertHasTableActionErrors(['payment_status']);
+        $this->assertSame('pending', $order->fresh()->status);
+        $this->assertSame(5, $product->fresh()->stock_quantity);
+        $this->assertFalse($order->activities()->exists());
+
+        Livewire::test(ListOrders::class)->callTableAction('edit', $order, ['status' => 'confirmed', 'total_vnd' => '400.25', 'payment_status' => 'paid'])
+            ->assertHasNoTableActionErrors();
+        $this->assertSame(4, $product->fresh()->stock_quantity);
+        $this->assertSame('paid', $order->fresh()->payment_status);
+    }
+
+    public function test_unrelated_edits_preserve_historical_payment_values(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $order = Order::create([
+            'number' => 'DH-PAYMENT-LEGACY', 'customer_name' => 'Khách cũ', 'ordered_at' => now(),
+            'subtotal_vnd' => '1000.00', 'total_vnd' => '1000.00', 'paid_vnd' => '400.25', 'payment_status' => 'paid',
+        ]);
+
+        Livewire::test(ListOrders::class)->callTableAction('edit', $order, ['notes' => 'Bổ sung địa chỉ', 'total_vnd' => '1000'])
+            ->assertHasNoTableActionErrors();
+        $this->assertSame('Bổ sung địa chỉ', $order->fresh()->notes);
+        $this->assertSame('paid', $order->fresh()->payment_status);
+        $this->assertSame('400.25', $order->fresh()->paid_vnd);
+        $this->assertFalse($order->activities()->exists());
+    }
+
     public function test_manual_order_saves_the_calculated_total_with_catalog_snapshots(): void
     {
         $this->actingAs(User::factory()->create(['is_admin' => true]));
