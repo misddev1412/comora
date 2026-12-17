@@ -11,7 +11,7 @@
     @endphp
     <x-store.breadcrumbs :links="$crumbs" :current="$pageTitle" />
 
-    <div class="category-detail-hero">
+    <div class="category-detail-hero catalog-listing-hero">
         <div class="category-detail-intro detail-enter">
             <h1>{{ $pageTitle }}</h1>
             @if ($term === '')

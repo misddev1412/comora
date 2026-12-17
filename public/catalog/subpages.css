@@ -105,6 +105,7 @@ body[data-theme=classic] .subpage {
 
 @media (max-width: 760px) {
     .subpage { width: calc(100% - 28px); padding-top: 17px; }
+    .sub-breadcrumbs a { display: inline-block; padding-block: 4px; }
     .sub-catalog, .sub-detail { grid-template-columns: minmax(0, 1fr); gap: 15px; }
     .subpage .sub-categories > ul { display: flex; gap: 3px; overflow-x: auto; padding: 5px; }
     .subpage .sub-categories > ul > li { flex: none; border: 0; }
@@ -115,6 +116,16 @@ body[data-theme=classic] .subpage {
     .sub-product-grid-single { grid-template-columns: minmax(0, 1fr); }
     .subpage .sub-product-grid-single .product-card > a { grid-template-columns: minmax(90px, 36%) minmax(0, 1fr); }
     .subpage .product-copy { padding: 10px; }
+    .subpage .sub-pagination a {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        padding-inline: 10px;
+        border: 1px solid var(--sub-line);
+        border-radius: 8px;
+        background: var(--sub-surface);
+    }
     .sub-variant-picker select { font-size: 1rem; min-height: 44px; }
     .sub-actions .sub-button { min-height: 44px; }
 }

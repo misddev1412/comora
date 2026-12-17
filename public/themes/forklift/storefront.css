@@ -214,6 +214,8 @@ dialog.mobile-navigation::backdrop { background: #08192e99; }
 }
 
 @media (max-width: 760px) {
+    :root { scroll-padding-block-end: calc(max(16px, env(safe-area-inset-bottom)) + 52px); }
+
     .benefits {
         grid-template-columns: minmax(0, 1fr);
         gap: 0;
@@ -299,6 +301,16 @@ dialog.mobile-navigation::backdrop { background: #08192e99; }
     }
     #salesList a div { flex-wrap: wrap; overflow-wrap: anywhere; }
     .foot { overflow-wrap: anywhere; }
+    footer .legal { padding-block-end: calc(max(16px, env(safe-area-inset-bottom)) + 52px); }
+
+    .filmControls, .reviewNav { flex-wrap: wrap; gap: 6px; }
+    .filmControls > :is(button, .filmPause), .reviewNav > button { width: 44px; height: 44px; }
+    .filmControls .filmDots, .reviewNav .pages { flex-wrap: wrap; gap: 3px; min-width: 0; }
+    .filmDots button, .reviewNav .pages button { width: 28px; height: 44px; padding-inline: 5px; }
+    .reviewNav { position: static; padding: 0 20px 16px; }
+    .reviewTrack figure figcaption { padding-bottom: 16px; }
+    :is(#copyNote, [data-home-element="copyNote"]),
+    :is(#inquiry, [data-home-element="inquiry"]) :is(input, select) { min-height: 44px; }
 }
 @media (max-width: 360px) {
     .top .salesMenu .hot { justify-content: center; width: 44px; padding: 0; }
@@ -321,8 +333,10 @@ dialog.mobile-navigation::backdrop { background: #08192e99; }
     outline-offset: 2px;
 }
 @media (max-width: 760px) {
+    .dock { grid-auto-flow: column; gap: 8px; }
     .dock[data-dock-side="left"] { inset-inline-start: 9px; }
-    .dock [data-back-to-top] { width: 44px; height: 44px; }
+    .dock button { width: 44px; height: 44px; }
+    body:has(:is(input:not([type=hidden]), select, textarea):focus) .dock { visibility: hidden; }
 }
 
 .menu nav .directory-sidebar-link { display: none; }

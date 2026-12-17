@@ -427,12 +427,49 @@ body:has(.product-image-dialog[open]) { overflow: hidden; }
     .product-page-layout.has-directory-sidebar, .product-detail-hero, .product-detail-lower.has-product-columns,
     .category-detail-catalog.has-directory-sidebar { grid-template-columns: minmax(0, 1fr); }
     .product-detail-hero .product-media-stage { aspect-ratio: 1.55; }
+    .product-detail-thumbnails:has(> :only-child) { display: none; }
     .product-detail-lower > .detail-section + .detail-section { margin-top: 0; }
+    .product-detail .editorial-content :is(h1, h2) {
+        font-size: 1.2rem;
+        line-height: 1.35;
+        letter-spacing: normal;
+        text-wrap: balance;
+    }
     .article-detail-cover { aspect-ratio: 16 / 10; }
     .category-detail-hero { flex-wrap: wrap; align-items: flex-start; }
     .category-detail-intro { flex-basis: 100%; }
     .category-detail-image { width: min(52%, 200px); }
     .category-detail-icon { display: none; }
+    [data-theme="forklift"] .catalog-listing-hero {
+        padding: 0;
+        background: transparent;
+        color: var(--sub-ink);
+    }
+    [data-theme="forklift"] .catalog-listing-hero .catalog-intro-copy { color: var(--sub-muted); }
+    [data-theme="forklift"] .catalog-listing-hero .category-detail-search { display: none; }
+
+    .category-detail-groups:has(> :nth-child(2)) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .category-detail-groups > a {
+        justify-content: space-between;
+        gap: 6px;
+        min-width: 0;
+        padding-inline: 10px;
+        font-size: .875rem;
+    }
+    .category-detail-groups > a > [aria-hidden] { flex: none; }
+}
+
+@media (max-width: 760px), (max-height: 480px) {
+    .product-detail .product-image-dialog[open] {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        height: min(82dvh, 760px);
+        max-height: calc(100dvh - 24px);
+    }
+    .product-image-dialog-viewport { height: auto; min-height: 0; }
 }
 
 @media (max-width: 420px) {
@@ -584,9 +621,15 @@ body:has(.product-image-dialog[open]) { overflow: hidden; }
     [data-theme="classic"] .quote-detail-form { scroll-margin-top: 14rem; }
 }
 
+@media (max-width: 760px) {
+    .quote-detail-form :is(input:not([type=hidden]), select, textarea), .quote-detail-quantity input {
+        font-size: 1rem;
+    }
+    .quote-detail-quantity :is(input, button) { min-height: 44px; }
+}
+
 @media (max-width: 420px) {
     .quote-detail-fields { grid-template-columns: minmax(0, 1fr); }
-    .quote-detail-quantity input, .quote-detail-quantity button { min-height: 44px; }
 }
 
 .catalog-intro-copy {
