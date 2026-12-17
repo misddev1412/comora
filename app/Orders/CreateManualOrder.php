@@ -13,6 +13,8 @@ class CreateManualOrder
 
     private const MAX_HUNDREDTHS = 999_999_999_999_999;
 
+    public function __construct(private OrderInventory $inventory) {}
+
     public function create(array $data): Order
     {
         $items = $data['manual_items'] ?? [];
@@ -57,6 +59,7 @@ class CreateManualOrder
             }
 
             $order = Order::create(array_replace($data, [
+                'status' => 'pending',
                 'subtotal_vnd' => self::decimal($totals['subtotal']),
                 'total_vnd' => self::decimal($totals['total']),
                 'paid_vnd' => self::decimal($paid),
@@ -68,7 +71,7 @@ class CreateManualOrder
             ]));
             $order->items()->createMany($lines);
 
-            return $order;
+            return $this->inventory->update($order, ['status' => $data['status'] ?? 'pending']);
         }, 3);
     }
 

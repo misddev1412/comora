@@ -87,7 +87,7 @@ class OperationsDashboard extends Dashboard
             'paidRevenue' => $paidRevenue,
             'publishedParts' => Product::published()->count(),
             'draftParts' => Product::where('is_published', false)->count(),
-            'outOfStockCount' => Product::published()->where('stock_quantity', '<=', 0)->count(),
+            'outOfStockCount' => Product::outOfStock()->count(),
             'publishedArticles' => Article::published()->count(),
             'trendDays' => $trendDays,
             'maxTrend' => $maxTrend,
@@ -99,8 +99,7 @@ class OperationsDashboard extends Dashboard
                 'id', 'number', 'customer_name', 'status', 'payment_status', 'total_vnd', 'ordered_at',
             ]),
             'outOfStockProducts' => Product::with('category')
-                ->published()
-                ->where('stock_quantity', '<=', 0)
+                ->outOfStock()
                 ->latest('updated_at')
                 ->limit(5)
                 ->get(),
@@ -109,6 +108,7 @@ class OperationsDashboard extends Dashboard
             'ordersUrl' => OrderResource::getUrl(),
             'pendingOrdersUrl' => OrderResource::getUrl(parameters: ['filters' => ['status' => ['value' => 'pending']]]),
             'productsUrl' => ProductResource::getUrl(),
+            'outOfStockUrl' => ProductResource::getUrl(parameters: ['tab' => 'out_of_stock']),
             'articlesUrl' => ArticleResource::getUrl(),
         ];
     }

@@ -26,7 +26,7 @@ class Order extends Model
 
     protected function casts(): array
     {
-        return ['ordered_at' => 'immutable_datetime'];
+        return ['ordered_at' => 'immutable_datetime', 'stock_deductions' => 'array'];
     }
 
     public function items(): HasMany

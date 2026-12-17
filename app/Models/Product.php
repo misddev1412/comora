@@ -38,6 +38,16 @@ class Product extends Model
         return $query->where('is_published', true);
     }
 
+    public function scopeOutOfStock(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $products): Builder => $products
+            ->where(fn (Builder $simple): Builder => $simple->where('variants_enabled', false)->where('stock_quantity', 0))
+            ->orWhere(fn (Builder $configurable): Builder => $configurable->where('variants_enabled', true)
+                ->has('variants')
+                ->whereDoesntHave('variants', fn (Builder $variants): Builder => $variants
+                    ->where(fn (Builder $stock): Builder => $stock->whereNull('stock_quantity')->orWhere('stock_quantity', '>', 0)))));
+    }
+
     public function scopeWithVariantAvailability(Builder $query): Builder
     {
         return $query->withCount([

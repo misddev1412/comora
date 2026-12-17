@@ -12,7 +12,6 @@ use Filament\Resources\Pages\ManageRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ListOrders extends ManageRecords
@@ -27,19 +26,9 @@ class ListOrders extends ManageRecords
     {
         return [
             CreateAction::make()->label('Tạo đơn hàng')
-                ->using(function (array $data, CreateManualOrder $orders): Order {
-                    try {
-                        return $orders->create($data);
-                    } catch (ValidationException $exception) {
-                        $path = $this->getMountedActionSchema()->getStatePath();
-                        $errors = [];
-                        foreach ($exception->errors() as $field => $messages) {
-                            $errors[$path.'.'.$field] = $messages;
-                        }
-
-                        throw ValidationException::withMessages($errors);
-                    }
-                }),
+                ->using(fn (array $data, CreateManualOrder $orders): Order => OrderResource::withFormErrors(
+                    $this, fn (): Order => $orders->create($data),
+                )),
             Action::make('exportCsv')
                 ->label('Xuất CSV')
                 ->icon(Heroicon::OutlinedArrowDownTray)

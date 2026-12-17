@@ -5,7 +5,9 @@ namespace App\Filament\Resources;
 use App\Filament\Forms\ManualOrderItems;
 use App\Filament\Resources\OrderResource\Pages\ListOrders;
 use App\Models\Order;
+use App\Orders\OrderInventory;
 use BackedEnum;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
@@ -29,6 +31,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Validation\ValidationException;
 use UnitEnum;
 
 class OrderResource extends Resource
@@ -210,7 +213,10 @@ class OrderResource extends Resource
                         ->when($data['until'] ?? null, fn (Builder $q, $date) => $q->whereDate('ordered_at', '<=', $date));
                 }),
         ])->recordActions([
-            EditAction::make()->label('Xem & cập nhật'),
+            EditAction::make()->label('Xem & cập nhật')
+                ->using(fn (Order $record, array $data, ListOrders $livewire, OrderInventory $inventory): Order => static::withFormErrors(
+                    $livewire, fn (): Order => $inventory->update($record, $data),
+                )),
             Action::make('updateProgress')->label('Cập nhật tiến độ')->icon(Heroicon::OutlinedPencilSquare)
                 ->authorize(fn (Order $record): bool => static::canEdit($record))
                 ->fillForm(fn (Order $record): array => $record->only(['status', 'notes']))
@@ -219,13 +225,13 @@ class OrderResource extends Resource
                     Textarea::make('notes')->label('Ghi chú nội bộ'),
                 ])
                 ->modalSubmitActionLabel('Lưu tiến độ')
-                ->action(fn (Order $record, array $data): bool => $record->update([
-                    'status' => $data['status'],
-                    'notes' => $data['notes'],
-                ]))
+                ->action(fn (Order $record, array $data, ListOrders $livewire, OrderInventory $inventory): Order => static::withFormErrors(
+                    $livewire, fn (): Order => $inventory->update($record, $data),
+                ))
                 ->successNotificationTitle('Đã cập nhật tiến độ'),
             static::recordPaymentAction(),
-            DeleteAction::make()->label('Xóa'),
+            DeleteAction::make()->label('Xóa')
+                ->using(fn (Order $record, Action $action, OrderInventory $inventory): bool => static::deleteOrders($record->newCollection([$record]), $action, $inventory) === 1),
         ])->toolbarActions([
             BulkActionGroup::make([
                 BulkAction::make('updateStatus')
@@ -238,8 +244,8 @@ class OrderResource extends Resource
                             ->in(array_keys(Order::STATUSES))
                             ->required(),
                     ])
-                    ->action(function (Collection $records, array $data): void {
-                        $records->each->update(['status' => $data['status']]);
+                    ->action(function (Collection $records, array $data, ListOrders $livewire, OrderInventory $inventory): void {
+                        static::withFormErrors($livewire, fn () => $inventory->updateStatus($records, $data['status']));
 
                         Notification::make()
                             ->title('Đã cập nhật trạng thái cho '.$records->count().' đơn hàng')
@@ -247,9 +253,36 @@ class OrderResource extends Resource
                             ->send();
                     })
                     ->deselectRecordsAfterCompletion(),
-                DeleteBulkAction::make()->label('Xóa đã chọn'),
+                DeleteBulkAction::make()->label('Xóa đã chọn')
+                    ->using(fn (Collection $records, DeleteBulkAction $action, OrderInventory $inventory) => $action
+                        ->reportBulkProcessingSuccessfulRecordsCount(static::deleteOrders($records, $action, $inventory))),
             ]),
         ])->defaultSort('ordered_at', 'desc');
+    }
+
+    public static function withFormErrors(ListOrders $livewire, Closure $save): mixed
+    {
+        try {
+            return $save();
+        } catch (ValidationException $exception) {
+            $path = $livewire->getSchema($livewire->getMountedActionSchemaName())->getStatePath();
+            $errors = [];
+            foreach ($exception->errors() as $field => $messages) {
+                $errors[$path.'.'.$field] = $messages;
+            }
+
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    private static function deleteOrders(Collection $records, Action $action, OrderInventory $inventory): int
+    {
+        try {
+            return $inventory->delete($records);
+        } catch (ValidationException $exception) {
+            Notification::make()->danger()->title($exception->getMessage())->send();
+            $action->halt();
+        }
     }
 
     private static function recordPaymentAction(): Action

@@ -1,0 +1,182 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Pages\OperationsDashboard;
+use App\Filament\Resources\OrderResource\Pages\ListOrders;
+use App\Filament\Resources\ProductResource\Pages\ManageProducts;
+use App\Models\Category;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\ProductVariant;
+use App\Models\QuoteRequest;
+use App\Models\User;
+use App\Orders\CreateOrderFromQuote;
+use Filament\Actions\Testing\TestAction;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Str;
+use Livewire\Livewire;
+use Tests\AdminTestCase;
+
+class OrderInventoryTest extends AdminTestCase
+{
+    use DatabaseTransactions;
+
+    public function test_dashboard_and_catalog_use_the_same_known_zero_stock_rule(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $before = Product::outOfStock()->count();
+        $simple = $this->product(['stock_quantity' => 0, 'is_published' => true]);
+        $emptyVariants = $this->product(['variants_enabled' => true, 'stock_quantity' => 20, 'is_published' => false]);
+        $emptyVariants->variants()->create(['name' => 'A', 'stock_quantity' => 0]);
+        $emptyVariants->variants()->create(['name' => 'B', 'stock_quantity' => 0]);
+        $inStockVariant = $this->product(['variants_enabled' => true, 'stock_quantity' => 0]);
+        $inStockVariant->variants()->create(['name' => 'C', 'stock_quantity' => 2]);
+        $unknownVariant = $this->product(['variants_enabled' => true, 'stock_quantity' => 0]);
+        $unknownVariant->variants()->create(['name' => 'D', 'stock_quantity' => 0]);
+        $unknownVariant->variants()->create(['name' => 'E']);
+        $noVariants = $this->product(['variants_enabled' => true, 'stock_quantity' => 0]);
+        $unknownSimple = $this->product();
+
+        Livewire::test(ManageProducts::class)->set('activeTab', 'out_of_stock')
+            ->assertCanSeeTableRecords([$simple, $emptyVariants])
+            ->assertCanNotSeeTableRecords([$inStockVariant, $unknownVariant, $noVariants, $unknownSimple]);
+        $this->get(OperationsDashboard::getUrl())->assertOk()
+            ->assertSee(number_format($before + 2, 0, ',', '.').' hết hàng')
+            ->assertSee('tab=out_of_stock')->assertSeeInOrder([$emptyVariants->name, '0 trong kho']);
+    }
+
+    public function test_confirm_and_cancel_adjust_only_the_selected_stock_once(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $simple = $this->product(['stock_quantity' => 10]);
+        $configurable = $this->product(['variants_enabled' => true, 'stock_quantity' => 50]);
+        $variant = $configurable->variants()->create(['name' => 'Đã chọn', 'stock_quantity' => 7]);
+        $otherVariant = $configurable->variants()->create(['name' => 'Khác', 'stock_quantity' => 9]);
+        $order = $this->order();
+        $this->line($order, $simple, 2);
+        $this->line($order, $simple, 3);
+        $this->line($order, $configurable, 4, $variant);
+
+        $progress = TestAction::make('updateProgress')->table($order);
+        foreach (['confirmed', 'confirmed', 'shipped'] as $status) {
+            Livewire::test(ListOrders::class)->callAction($progress, ['status' => $status])->assertHasNoActionErrors();
+            $this->assertSame(5, $simple->fresh()->stock_quantity);
+            $this->assertSame(3, $variant->fresh()->stock_quantity);
+        }
+        $this->assertSame(50, $configurable->fresh()->stock_quantity);
+        $this->assertSame(9, $otherVariant->fresh()->stock_quantity);
+
+        Livewire::test(ListOrders::class)->callTableAction('delete', $order);
+        $this->assertModelExists($order);
+        $unconfirmed = $this->order();
+        Livewire::test(ListOrders::class)->callTableBulkAction('delete', [$unconfirmed, $order]);
+        $this->assertModelExists($unconfirmed);
+
+        // Returning stock must use the quantities already deducted, even if a line is later corrected.
+        $order->items()->where('product_variant_id', $variant->id)->update(['quantity' => 1]);
+        foreach (['cancelled', 'cancelled'] as $status) {
+            Livewire::test(ListOrders::class)->callAction($progress, ['status' => $status])->assertHasNoActionErrors();
+            $this->assertSame(10, $simple->fresh()->stock_quantity);
+            $this->assertSame(7, $variant->fresh()->stock_quantity);
+        }
+        $this->assertNull($order->fresh()->stock_deductions);
+    }
+
+    public function test_converted_quote_deducts_the_linked_variant_when_edited_into_fulfillment(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $product = $this->product(['variants_enabled' => true]);
+        $variant = $product->variants()->create(['name' => 'Cỡ lớn', 'stock_quantity' => 4]);
+        $quote = QuoteRequest::create([
+            'reference' => Str::ulid(), 'customer_name' => 'Khách báo giá', 'phone' => '0900000001', 'topic' => 'parts',
+        ]);
+        $item = $quote->items()->create([
+            'product_id' => $product->id, 'product_variant_id' => $variant->id, 'product_name' => $product->name,
+            'variant_name' => $variant->name, 'price_vnd' => 20000, 'quantity' => 2,
+        ]);
+
+        $order = app(CreateOrderFromQuote::class)->create($quote, [$item->id => 20000]);
+        $this->assertSame(4, $variant->fresh()->stock_quantity);
+        Livewire::test(ListOrders::class)->callTableAction('edit', $order, ['status' => 'processing'])
+            ->assertHasNoTableActionErrors();
+        $this->assertSame(2, $variant->fresh()->stock_quantity);
+        Livewire::test(ListOrders::class)->callTableBulkAction('updateStatus', [$order], ['status' => 'cancelled'])
+            ->assertHasNoTableBulkActionErrors();
+        $this->assertSame(4, $variant->fresh()->stock_quantity);
+    }
+
+    public function test_bulk_confirmation_does_not_partially_change_orders_when_stock_is_insufficient(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $product = $this->product(['stock_quantity' => 4]);
+        $first = $this->order();
+        $second = $this->order();
+        $this->line($first, $product, 3);
+        $this->line($second, $product, 2);
+
+        Livewire::test(ListOrders::class)->callTableBulkAction('updateStatus', [$first, $second], ['status' => 'confirmed'])
+            ->assertHasTableBulkActionErrors(['status']);
+        $this->assertSame(4, $product->fresh()->stock_quantity);
+        $this->assertSame('pending', $first->fresh()->status);
+        $this->assertSame('pending', $second->fresh()->status);
+        $this->assertNull($first->fresh()->stock_deductions);
+    }
+
+    public function test_creating_a_confirmed_order_checks_stock_and_does_not_create_incomplete_orders(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $unknown = $this->product();
+        $available = $this->product(['stock_quantity' => 3]);
+        $data = ['number' => 'STOCK-CREATE', 'customer_name' => 'Khách kiểm thử', 'status' => 'confirmed'];
+
+        Livewire::test(ListOrders::class)->callAction('create', $data + [
+            'manual_items' => [['product_id' => $unknown->id, 'quantity' => 1, 'unit_price_vnd' => 1000]],
+        ])->assertHasActionErrors(['status']);
+        $this->assertDatabaseMissing('orders', ['number' => $data['number']]);
+
+        Livewire::test(ListOrders::class)->callAction('create', $data + [
+            'manual_items' => [['product_id' => $available->id, 'quantity' => 3, 'unit_price_vnd' => 1000]],
+        ])->assertHasNoActionErrors();
+        $this->assertSame(0, $available->fresh()->stock_quantity);
+        $this->assertDatabaseHas('orders', ['number' => $data['number'], 'status' => 'confirmed']);
+    }
+
+    public function test_cancel_does_not_restore_stock_for_orders_confirmed_before_tracking(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $product = $this->product(['stock_quantity' => 8]);
+        $existing = $this->order(['status' => 'confirmed']);
+        $pending = $this->order();
+        $this->line($existing, $product, 4);
+        $this->line($pending, $product, 2);
+
+        Livewire::test(ListOrders::class)->callTableBulkAction('updateStatus', [$existing, $pending], ['status' => 'cancelled'])
+            ->assertHasNoTableBulkActionErrors();
+        $this->assertSame(8, $product->fresh()->stock_quantity);
+    }
+
+    private function product(array $attributes = []): Product
+    {
+        $id = (string) Str::ulid();
+        $category = Category::create(['name' => 'Danh mục '.$id, 'slug' => 'stock-'.strtolower($id)]);
+
+        return Product::create($attributes + ['category_id' => $category->id, 'slug' => 'stock-part-'.strtolower($id), 'name' => 'Mặt hàng '.$id]);
+    }
+
+    private function order(array $attributes = []): Order
+    {
+        return Order::create($attributes + [
+            'number' => 'STOCK-'.Str::ulid(), 'customer_name' => 'Khách kiểm thử', 'status' => 'pending',
+            'subtotal_vnd' => 0, 'total_vnd' => 0, 'ordered_at' => now(),
+        ]);
+    }
+
+    private function line(Order $order, Product $product, int $quantity, ?ProductVariant $variant = null): void
+    {
+        $order->items()->create([
+            'product_id' => $product->id, 'product_name' => $product->name, 'product_variant_id' => $variant?->id, 'variant_name' => $variant?->name,
+            'quantity' => $quantity, 'unit_price_vnd' => 0, 'total_vnd' => 0,
+        ]);
+    }
+}

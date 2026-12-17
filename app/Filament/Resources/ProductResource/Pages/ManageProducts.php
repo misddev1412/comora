@@ -35,10 +35,6 @@ class ManageProducts extends ListRecords
 
     public function getTabs(): array
     {
-        $outOfStockScope = fn (Builder $query): Builder => $query->where(fn (Builder $q) => $q
-            ->where(fn (Builder $s) => $s->where('variants_enabled', false)->where('stock_quantity', 0))
-            ->orWhere(fn (Builder $v) => $v->where('variants_enabled', true)->whereDoesntHave('variants', fn (Builder $vq) => $vq->where('stock_quantity', '>', 0))));
-
         return [
             'all' => Tab::make('Tất cả')
                 ->badge(Product::count()),
@@ -55,9 +51,9 @@ class ManageProducts extends ListRecords
                 ->badgeColor('warning')
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('is_featured', true)),
             'out_of_stock' => Tab::make('Hết hàng')
-                ->badge(Product::query()->tap($outOfStockScope)->count())
+                ->badge(Product::outOfStock()->count())
                 ->badgeColor('danger')
-                ->modifyQueryUsing($outOfStockScope),
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->outOfStock()),
         ];
     }
 

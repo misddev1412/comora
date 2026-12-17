@@ -164,7 +164,7 @@
             <section class="operations-section" aria-labelledby="out-of-stock-parts">
                 <header class="operations-section-header">
                     <h2 id="out-of-stock-parts">Cảnh báo hết hàng</h2>
-                    <a href="{{ $productsUrl }}" wire:navigate>
+                    <a href="{{ $outOfStockUrl }}" wire:navigate>
                         Quản lý kho <x-filament::icon :icon="Heroicon::OutlinedArrowRight" />
                     </a>
                 </header>
@@ -174,13 +174,13 @@
                             <a href="{{ ProductResource::getUrl('edit', ['record' => $product]) }}" wire:navigate>
                                 <span class="operations-product-copy">
                                     <strong>{{ $product->name }}</strong>
-                                    <span>{{ $product->sku ?: 'Chưa có SKU' }} · Tồn kho: {{ $product->stock_quantity }}</span>
+                                    <span>{{ $product->sku ?: 'Chưa có SKU' }} · 0 trong kho</span>
                                 </span>
                                 <x-filament::icon :icon="Heroicon::OutlinedChevronRight" />
                             </a>
                         </li>
                     @empty
-                        <li class="operations-empty">Tất cả sản phẩm đang bán đều còn tồn kho.</li>
+                        <li class="operations-empty">Chưa ghi nhận sản phẩm hết hàng.</li>
                     @endforelse
                 </ul>
             </section>

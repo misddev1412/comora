@@ -361,7 +361,7 @@ class RealWorldWorkflowsE2ETest extends AdminTestCase
         $category = $this->createCategory();
         $outOfStockPart = $this->createProduct($category, [
             'name' => 'Cảm biến góc lái Hết Hàng WF5',
-            'stock_quantity' => 0,
+            'stock_quantity' => 2,
             'is_published' => true,
         ]);
 
@@ -397,6 +397,7 @@ class RealWorldWorkflowsE2ETest extends AdminTestCase
 
         $this->assertSame('confirmed', $convertedOrder->fresh()->status);
         $this->assertSame('confirmed', $existingPendingOrder->fresh()->status);
+        $this->assertSame(0, $outOfStockPart->fresh()->stock_quantity);
 
         // Step 4: Verify out-of-stock tab in products and dashboard visibility
         Livewire::test(ManageProducts::class)
@@ -545,17 +546,14 @@ class RealWorldWorkflowsE2ETest extends AdminTestCase
 
         $this->assertSame('partially_paid', $order->fresh()->payment_status);
 
-        // Step 3: Complete payment & mark delivered; update product stock to 0
+        // Step 3: Complete payment & mark delivered; inventory has already been deducted.
         $this->editOrderViaResource($order, [
             'status' => 'delivered',
             'payment_status' => 'paid',
             'paid_vnd' => 5200000,
         ]);
 
-        Livewire::test(EditProduct::class, ['record' => $part->id])
-            ->fillForm(['stock_quantity' => 0])
-            ->call('save')
-            ->assertHasNoFormErrors();
+        $this->assertSame(0, $part->fresh()->stock_quantity);
 
         // Step 4: Verify pending badge decremented, out-of-stock tab shows part, and dashboard reflects KPIs
         $this->assertSame($baselinePending === 0 ? null : (string) $baselinePending, OrderResource::getNavigationBadge());
