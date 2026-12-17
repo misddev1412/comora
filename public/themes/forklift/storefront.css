@@ -275,9 +275,22 @@ dialog.mobile-navigation::backdrop { background: #08192e99; }
 }
 .service-card-icon { flex: none; }
 .service-card small:empty { display: none; }
-.dock[data-dock-side="left"] { inset-inline-start: 16px; inset-inline-end: auto; }
+.dock { justify-items: end; }
+.dock[data-dock-side="left"] { inset-inline-start: 16px; inset-inline-end: auto; justify-items: start; }
+.dock [data-back-to-top] {
+    order: -1;
+    border: 1px solid #cad7e3;
+    background: #fff;
+    color: var(--n);
+}
+.dock [data-back-to-top][hidden] { display: none; }
+.dock [data-back-to-top]:focus-visible {
+    outline: 2px solid #2274bb;
+    outline-offset: 2px;
+}
 @media (max-width: 760px) {
     .dock[data-dock-side="left"] { inset-inline-start: 9px; }
+    .dock [data-back-to-top] { width: 44px; height: 44px; }
 }
 
 .menu nav .directory-sidebar-link { display: none; }

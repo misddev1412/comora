@@ -61,6 +61,7 @@
 @php($dock = $homeLayout->dock())
 <div class="dock" data-dock-side="{{ $dock['side'] }}" data-dock-first="{{ $dock['first'] }}"
     style="--dock-offset: {{ (int) $dock['offset'] }}px">
+<button type="button" data-back-to-top data-i="arrow-up" aria-label="Về đầu trang" title="Về đầu trang" hidden></button>
 @foreach ($dock['first'] === 'phone' ? ['phone', 'cart'] : ['cart', 'phone'] as $icon)
     @if ($icon === 'cart')
         <button data-i="cart" aria-label="Mở giỏ hàng" onclick="basket()">

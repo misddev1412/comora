@@ -1,4 +1,5 @@
 const paths={
+    'arrow-up':'M12 19V5m-6 6 6-6 6 6',
 mail:'M2 5h20v14H2ZM2 5l10 8L22 5',
 card:'M2 5h20v14H2ZM2 10h20M6 15h4',
 pin:'M20 10c0 5-8 12-8 12s-8-7-8-12a8 8 0 1 1 16 0ZM15 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
@@ -16,6 +17,21 @@ const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'
 document.querySelectorAll('[data-i]').forEach(el => el.insertAdjacentHTML('afterbegin', icon(el.dataset.i)))
 
 const $ = selector => document.querySelector(selector)
+const backToTop = $('[data-back-to-top]')
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+
+function updateBackToTop() {
+    backToTop.hidden = window.scrollY < 360
+}
+
+backToTop.addEventListener('click', () => {
+    $('.store-brand').focus({preventScroll: true})
+    window.scrollTo({top: 0, behavior: reducedMotion.matches ? 'instant' : 'smooth'})
+})
+window.addEventListener('scroll', updateBackToTop, {passive: true})
+window.addEventListener('pageshow', updateBackToTop)
+updateBackToTop()
+
 const dialog = $('#panel').closest('dialog')
 const themeAsset = name => document.body.dataset.themeAssets + '/' + name
 const cartUrl = document.body.dataset.cartUrl
