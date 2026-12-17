@@ -1,6 +1,8 @@
 <header>
 <div class="wrap top">
-<a href="{{ route('home') }}">
+<button class="mobile-menu-toggle" type="button" data-mobile-menu-open data-i="menu" aria-label="Mở menu"
+    aria-haspopup="dialog" aria-controls="mobile-navigation" aria-expanded="false" hidden></button>
+<a class="store-brand" href="{{ route('home') }}">
 <img class=logo src="{{ $storeLogo ?? asset('themes/forklift/logo.png') }}" alt="{{ $storeName }}">
 </a>
 <form action="{{ route('products.index') }}" method="get" role="search">
@@ -13,7 +15,7 @@
     $primaryPhone = $homeLayout->items('phones')[0] ?? null;
 @endphp
 <div class=salesMenu data-hide-empty="phones" @if (!$primaryPhone) hidden @endif>
-<button class=hot aria-expanded="false" aria-controls="salesList" data-i="phone">
+<button class=hot aria-label="Liên hệ tư vấn" aria-expanded="false" aria-controls="salesList" data-i="phone">
 <div>
 <small>Tư vấn · <strong data-primary-phone="name">{{ $primaryPhone['name'] ?? '' }}</strong></small><span data-primary-phone="number">{{ $primaryPhone['number'] ?? '' }}</span></div>
 <svg class=chev viewBox="0 0 24 24" aria-hidden=true>
@@ -28,7 +30,13 @@
 </button>
 </div>
 </header>
-<div class=menu>
+<div class="menu">
+<dialog id="mobile-navigation" class="mobile-navigation" aria-labelledby="mobile-navigation-title">
+    <div class="mobile-navigation-header">
+        <h2 id="mobile-navigation-title">Menu</h2>
+        <button type="button" data-mobile-menu-close aria-label="Đóng menu" autofocus>×</button>
+    </div>
+</dialog>
 <nav class=wrap aria-label="Điều hướng chính">
 @php
     $headerLinks = $storeMenus['header'];

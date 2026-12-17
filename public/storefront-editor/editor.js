@@ -1604,7 +1604,8 @@
                 return;
             }
             if (event.target.closest('[data-category-retry]')) return;
-            if (event.target.closest('[data-directory] > summary, .directory-sidebar > details > summary')) return;
+            if (event.target.closest('#mobile-navigation, [data-mobile-menu-open], [data-directory] > summary, .directory-sidebar > details > summary') &&
+                !event.target.closest('#mobile-navigation a')) return;
             const sidebarItem = event.target.closest(sidebarEditSelector);
             if (sidebarItem) {
                 if (!sidebarItem.matches('summary')) event.preventDefault();
@@ -1725,7 +1726,7 @@
             event.stopImmediatePropagation();
         }, true);
         for (const control of doc.querySelectorAll('a, button, input, textarea, select')) {
-            if (control === primaryPhone) continue;
+            if (control === primaryPhone || control.matches('[data-mobile-menu-open], [data-mobile-menu-close]')) continue;
             if (control.closest('header') && !control.closest('[data-directory]')) control.inert = true;
             if (!control.matches(sidebarEditSelector + ', [data-home-record], [data-catalog-edit], .preview-section-toolbar button')) control.setAttribute('tabindex', '-1');
         }

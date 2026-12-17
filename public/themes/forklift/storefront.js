@@ -67,11 +67,15 @@ salesToggle.onclick=()=>toggleSales(salesList.inert)
 document.addEventListener('click',e=>{if(!e.target.closest('.salesMenu')||e.target.closest('#salesList a'))toggleSales(false)})
 document.addEventListener('focusin',e=>{if(!e.target.closest('.salesMenu'))toggleSales(false)})
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!salesList.inert){toggleSales(false);salesToggle.focus()}})
-dialog.addEventListener('click',e=>{
- if(e.target!==dialog)return
- const r=dialog.getBoundingClientRect()
- if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()
-})
+function closeOnBackdrop(event) {
+    const panel = event.currentTarget
+    if (event.target !== panel) return
+    const {left, right, top, bottom} = panel.getBoundingClientRect()
+    if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) {
+        panel.close()
+    }
+}
+dialog.addEventListener('click', closeOnBackdrop)
 
 function initReviews(section){
  const get=selector=>section.querySelector(selector)
@@ -384,6 +388,7 @@ function showAll() {
 }
 
 function directory() {
+    if (mobileViewport.matches) openMobileNavigation()
     const sidebarLink = $('.directory-sidebar-link')
     if (sidebarLink?.offsetWidth) {
         const sidebar = $(sidebarLink.hash)
@@ -401,13 +406,48 @@ function directory() {
 }
 
 const directoryMenu = $('[data-directory]')
+const navigation = directoryMenu.closest('nav')
+const navigationContainer = navigation.parentElement
+const mobileNavigation = $('#mobile-navigation')
+const mobileToggle = $('[data-mobile-menu-open]')
+const mobileViewport = matchMedia('(max-width: 960px)')
+
+function openMobileNavigation() {
+    if (mobileNavigation.open) return
+    mobileNavigation.showModal()
+    mobileToggle.setAttribute('aria-expanded', 'true')
+}
+
+function placeNavigation() {
+    if (mobileNavigation.open) mobileNavigation.close()
+    directoryMenu.open = false
+    const destination = mobileViewport.matches ? mobileNavigation : navigationContainer
+    destination.append(navigation)
+    mobileToggle.hidden = !mobileViewport.matches
+}
+
+placeNavigation()
+mobileViewport.addEventListener('change', placeNavigation)
+mobileToggle.addEventListener('click', openMobileNavigation)
+mobileNavigation.querySelector('[data-mobile-menu-close]').addEventListener('click', () => mobileNavigation.close())
+mobileNavigation.addEventListener('click', closeOnBackdrop)
+mobileNavigation.addEventListener('close', () => {
+    mobileToggle.setAttribute('aria-expanded', 'false')
+    directoryMenu.open = false
+})
+navigation.addEventListener('click', event => {
+    if (mobileNavigation.open && event.target.closest('a[href]') && !event.defaultPrevented) {
+        mobileNavigation.close()
+    }
+})
+
 document.addEventListener('click', event => {
     if (!directoryMenu.contains(event.target) && !event.target.closest('[data-service-action="directory"]')) {
         directoryMenu.open = false
     }
 })
 directoryMenu.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || !directoryMenu.open) return
+    if (event.key !== 'Escape' || !directoryMenu.open || mobileNavigation.open) return
     directoryMenu.open = false
     directoryMenu.querySelector('summary').focus()
 })
