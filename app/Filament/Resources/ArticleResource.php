@@ -9,10 +9,17 @@ use App\Filament\Resources\ArticleResource\Pages\EditArticle;
 use App\Filament\Resources\ArticleResource\Pages\ManageArticles;
 use App\Models\Article;
 use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ReplicateAction;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
@@ -21,13 +28,20 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ViewColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Str;
 use Livewire\Component;
 use UnitEnum;
 
 class ArticleResource extends Resource
 {
     protected static ?string $model = Article::class;
+
+    protected static ?string $recordTitleAttribute = 'title';
 
     protected static ?string $modelLabel = 'Bài viết';
 
@@ -38,6 +52,11 @@ class ArticleResource extends Resource
     protected static string|UnitEnum|null $navigationGroup = 'Nội dung';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedNewspaper;
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['title', 'slug'];
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -74,7 +93,13 @@ class ArticleResource extends Resource
     public static function table(Table $table): Table
     {
         return $table->columns([
-            TextColumn::make('title')->label('Tiêu đề')->searchable()->wrap(),
+            ViewColumn::make('image_path')->label('Ảnh')->view('filament.tables.media-thumbnail')->disabledClick()
+                ->state(fn (Article $record): ?array => filled($record->image_path) ? [
+                    'url' => str_starts_with($record->image_path, 'https://') ? $record->image_path : asset($record->image_path),
+                    'name' => $record->title,
+                    'video' => false,
+                ] : null),
+            TextColumn::make('title')->label('Tiêu đề')->searchable(['title', 'slug'])->sortable()->wrap(),
             TextColumn::make('publication_status')->label('Trạng thái')->badge()
                 ->state(fn (Article $record): string => $record->publicationStatus())
                 ->color(fn (string $state): string => match ($state) {
@@ -84,7 +109,91 @@ class ArticleResource extends Resource
                 }),
             TextColumn::make('published_at')->label('Xuất bản')
                 ->dateTime('d/m/Y H:i', 'Asia/Ho_Chi_Minh')->placeholder('Bản nháp')->sortable(),
-        ])->recordActions([EditAction::make()->label('Chỉnh sửa')])->defaultSort('id', 'desc');
+            TextColumn::make('updated_at')->label('Cập nhật')
+                ->dateTime('d/m/Y H:i', 'Asia/Ho_Chi_Minh')->sortable()->toggleable(isToggledHiddenByDefault: true),
+        ])->filters([
+            SelectFilter::make('publication_status')->label('Trạng thái')->options([
+                'published' => 'Đã xuất bản',
+                'scheduled' => 'Đã lên lịch',
+                'draft' => 'Bản nháp',
+            ])->query(function (Builder $query, array $data): Builder {
+                return match ($data['value'] ?? null) {
+                    'published' => $query->whereNotNull('published_at')->where('published_at', '<=', now()),
+                    'scheduled' => $query->whereNotNull('published_at')->where('published_at', '>', now()),
+                    'draft' => $query->whereNull('published_at'),
+                    default => $query,
+                };
+            }),
+        ])->recordActions([
+            EditAction::make()->label('Chỉnh sửa'),
+            Action::make('publish')
+                ->label('Xuất bản ngay')
+                ->icon(Heroicon::OutlinedCheckCircle)
+                ->color('success')
+                ->visible(fn (Article $record): bool => $record->published_at === null || $record->published_at->isFuture())
+                ->action(function (Article $record): void {
+                    $record->update(['published_at' => now()]);
+                    Notification::make()->title('Đã xuất bản bài viết')->success()->send();
+                }),
+            Action::make('unpublish')
+                ->label('Chuyển về nháp')
+                ->icon(Heroicon::OutlinedEyeSlash)
+                ->color('gray')
+                ->visible(fn (Article $record): bool => $record->published_at !== null)
+                ->action(function (Article $record): void {
+                    $record->update(['published_at' => null]);
+                    Notification::make()->title('Đã chuyển bài viết về bản nháp')->success()->send();
+                }),
+            Action::make('storefront')
+                ->label('Xem cửa hàng')
+                ->icon(Heroicon::OutlinedArrowUpRight)
+                ->color('gray')
+                ->url(fn (Article $record): string => rtrim((string) config('app.storefront_url'), '/').'/tin-tuc/'.$record->slug, shouldOpenInNewTab: true),
+            ReplicateAction::make('replicate')
+                ->label('Nhân bản')
+                ->icon(Heroicon::OutlinedDocumentDuplicate)
+                ->color('gray')
+                ->beforeReplicaSaved(function (Article $replica, Article $record): void {
+                    $replica->title = $record->title.' (Bản sao)';
+                    $replica->slug = self::uniqueReplicaSlug($record->slug);
+                    $replica->published_at = null;
+                })
+                ->successNotificationTitle('Đã nhân bản bài viết ở trạng thái Bản nháp'),
+            DeleteAction::make()->label('Xóa'),
+        ])->toolbarActions([
+            BulkActionGroup::make([
+                BulkAction::make('publish')
+                    ->label('Xuất bản ngay')
+                    ->icon(Heroicon::OutlinedCheckCircle)
+                    ->color('success')
+                    ->action(function (Collection $records): void {
+                        $records->each->update(['published_at' => now()]);
+                        Notification::make()->title('Đã xuất bản '.$records->count().' bài viết')->success()->send();
+                    })
+                    ->deselectRecordsAfterCompletion(),
+                BulkAction::make('unpublish')
+                    ->label('Chuyển về nháp')
+                    ->icon(Heroicon::OutlinedEyeSlash)
+                    ->color('gray')
+                    ->action(function (Collection $records): void {
+                        $records->each->update(['published_at' => null]);
+                        Notification::make()->title('Đã chuyển '.$records->count().' bài viết về bản nháp')->success()->send();
+                    })
+                    ->deselectRecordsAfterCompletion(),
+                DeleteBulkAction::make()->label('Xóa đã chọn'),
+            ]),
+        ])->defaultSort('id', 'desc');
+    }
+
+    public static function uniqueReplicaSlug(string $baseSlug): string
+    {
+        $base = Str::limit($baseSlug, 220, '');
+
+        do {
+            $candidate = $base.'-copy-'.strtolower(Str::random(5));
+        } while (Article::where('slug', $candidate)->exists());
+
+        return $candidate;
     }
 
     public static function getPages(): array

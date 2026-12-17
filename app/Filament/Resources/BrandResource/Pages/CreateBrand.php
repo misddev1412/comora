@@ -15,7 +15,6 @@ class CreateBrand extends CreateRecord
     public function getFormContentComponent(): Component
     {
         return parent::getFormContentComponent()->extraAttributes([
-            'class' => 'product-editor-form',
             'novalidate' => true,
         ]);
     }

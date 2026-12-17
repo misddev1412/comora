@@ -11,17 +11,36 @@
     </div>
     <div class="admin-builder">
         <form wire:submit="save" class="admin-form">
-            <label class="admin-form-field">
-                Giao diện quản trị
-                <x-filament::input.wrapper>
-                    <x-filament::input.select wire:model.live="themeId">
-                        <option value="">Tạo giao diện mới</option>
-                        @foreach ($themes as $id => $name)<option value="{{ $id }}">{{ $name }}</option>@endforeach
-                    </x-filament::input.select>
-                </x-filament::input.wrapper>
-            </label>
+            <div class="admin-form-field-row">
+                <label class="admin-form-field">
+                    Giao diện quản trị
+                    <x-filament::input.wrapper>
+                        <x-filament::input.select
+                            x-effect="$el.value = String($wire.themeId ?? '')"
+                            x-on:change="
+                                const next = $event.target.value === '' ? null : Number($event.target.value);
+                                if ($wire.hasChanges) {
+                                    $event.target.value = String($wire.themeId ?? '');
+                                }
+                                $wire.switchTheme(next);
+                            "
+                        >
+                            <option value="" @selected($themeId === null)>Tạo giao diện mới</option>
+                            @foreach ($themes as $id => $name)<option value="{{ $id }}" @selected($themeId === $id)>{{ $name }}</option>@endforeach
+                        </x-filament::input.select>
+                    </x-filament::input.wrapper>
+                </label>
+                @if ($hasChanges)
+                    <span role="status" class="admin-form-dirty-indicator">Có thay đổi chưa lưu</span>
+                @endif
+            </div>
             {{ $this->form }}
             <div class="admin-form-actions">
+                @if ($this->deleteThemeAction->isVisible())
+                    <div class="admin-form-actions-danger">
+                        {{ $this->deleteThemeAction }}
+                    </div>
+                @endif
                 <x-filament::button :icon="\App\Filament\ActionIcons::SAVE" type="submit" color="gray" outlined>Lưu bản nháp</x-filament::button>
                 <x-filament::button :icon="\App\Filament\ActionIcons::SAVE" type="button" wire:click="applyTheme">Lưu và áp dụng</x-filament::button>
             </div>

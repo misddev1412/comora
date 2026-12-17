@@ -15,6 +15,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Page;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Components\Attributes\Exposed;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -35,6 +36,9 @@ class ManageCategories extends Page
     #[Url(except: '')]
     public string $search = '';
 
+    #[Url(except: 'all')]
+    public string $placement = 'all';
+
     #[Url(except: 15)]
     public int $perPage = 15;
 
@@ -48,6 +52,16 @@ class ManageCategories extends Page
 
     public function updatedSearch(): void
     {
+        $this->expandedCategories = [];
+        $this->resetPage();
+    }
+
+    public function updatedPlacement(): void
+    {
+        if (! in_array($this->placement, ['all', 'home', 'hidden_sidebar'], true)) {
+            $this->placement = 'all';
+        }
+
         $this->expandedCategories = [];
         $this->resetPage();
     }
@@ -75,6 +89,8 @@ class ManageCategories extends Page
         $search = trim($this->search);
         $term = '%'.addcslashes(mb_substr($search, 0, 120), '\\%_').'%';
         $roots = Category::query()->whereNull('parent_id')->withCount(['products', 'children'])
+            ->when($this->placement === 'home', fn (Builder $query) => $query->where('show_on_home', true))
+            ->when($this->placement === 'hidden_sidebar', fn (Builder $query) => $query->where('show_in_sidebar', false))
             ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
                 ->whereLike('name', $term)
                 ->orWhereHas('children', fn (Builder $query) => $query->whereLike('name', $term))))
@@ -91,9 +107,26 @@ class ManageCategories extends Page
 
         return [
             'roots' => $roots,
-            'reorderEnabled' => $search === '',
+            'reorderEnabled' => $search === '' && $this->placement === 'all',
             'usesCustomSidebar' => array_key_exists('children', StorefrontMenus::directory($theme, StorefrontMenus::forTheme($theme))),
         ];
+    }
+
+    #[Exposed]
+    public function expandAll(): void
+    {
+        abort_unless(CategoryResource::canAccess(), 403);
+
+        $rootIds = Category::query()->whereNull('parent_id')->has('children')->pluck('id')->all();
+        $this->expandedCategories = array_fill_keys($rootIds, true);
+    }
+
+    #[Exposed]
+    public function collapseAll(): void
+    {
+        abort_unless(CategoryResource::canAccess(), 403);
+
+        $this->expandedCategories = [];
     }
 
     #[Exposed]
@@ -115,6 +148,41 @@ class ManageCategories extends Page
     private function pageSize(): int
     {
         return in_array($this->perPage, [10, 15, 25, 50], true) ? $this->perPage : 15;
+    }
+
+    public function deleteCategoryAction(): Action
+    {
+        return Action::make('deleteCategory')
+            ->label('Xóa')
+            ->icon(Heroicon::OutlinedTrash)
+            ->color('danger')
+            ->requiresConfirmation()
+            ->modalHeading('Xóa danh mục')
+            ->modalDescription('Bạn có chắc chắn muốn xóa danh mục này không?')
+            ->modalSubmitActionLabel('Xóa danh mục')
+            ->authorize(fn (array $arguments): bool => ($category = Category::find($arguments['id'] ?? null))
+                && CategoryResource::canDelete($category))
+            ->action(function (array $arguments): void {
+                $category = Category::findOrFail((int) $arguments['id']);
+
+                if ($reason = CategoryResource::deleteBlockedReason($category)) {
+                    Notification::make()
+                        ->title('Không thể xóa danh mục')
+                        ->body($reason)
+                        ->danger()
+                        ->send();
+
+                    return;
+                }
+
+                unset($this->expandedCategories[$category->id]);
+                $category->delete();
+
+                Notification::make()
+                    ->title('Đã xóa danh mục')
+                    ->success()
+                    ->send();
+            });
     }
 
     public function quickEditCategoryAction(): Action
@@ -170,7 +238,7 @@ class ManageCategories extends Page
     #[Exposed]
     public function moveCategory(int $id, ?int $targetId, string $position): void
     {
-        if (trim($this->search) !== '' || ! in_array($position, ['before', 'after', 'inside', 'root'], true)
+        if (trim($this->search) !== '' || $this->placement !== 'all' || ! in_array($position, ['before', 'after', 'inside', 'root'], true)
             || ($position !== 'root' && $targetId === null)) {
             return;
         }

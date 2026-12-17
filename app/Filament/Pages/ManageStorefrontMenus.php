@@ -104,6 +104,19 @@ class ManageStorefrontMenus extends Page
         Notification::make()->title('Đã lưu menu')->success()->send();
     }
 
+    public function confirmResetMenusAction(): Action
+    {
+        return Action::make('confirmResetMenus')
+            ->label('Khôi phục mặc định')
+            ->icon(ActionIcons::RESET)
+            ->color('danger')
+            ->requiresConfirmation()
+            ->modalHeading('Khôi phục menu mặc định')
+            ->modalDescription('Khôi phục menu mặc định của giao diện này? Các thay đổi tùy chỉnh sẽ bị xóa.')
+            ->modalSubmitActionLabel('Khôi phục mặc định')
+            ->action(fn () => $this->resetMenus());
+    }
+
     public function resetMenus(): void
     {
         abort_unless(isset(Storefront::THEMES[$this->theme]), 404);

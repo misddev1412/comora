@@ -15,6 +15,6 @@ class ManageForkliftModels extends ManageRecords
 
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()];
+        return [CreateAction::make()->label('Thêm dòng xe nâng')];
     }
 }

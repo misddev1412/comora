@@ -3,8 +3,19 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Brand extends Model
 {
     protected $fillable = ['name', 'description', 'logo_url', 'website', 'is_partner'];
+
+    public function products(): HasMany
+    {
+        return $this->hasMany(Product::class);
+    }
+
+    public function forkliftModels(): HasMany
+    {
+        return $this->hasMany(ForkliftModel::class);
+    }
 }

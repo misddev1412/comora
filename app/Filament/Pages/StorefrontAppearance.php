@@ -7,6 +7,7 @@ use App\Media\ImageSize;
 use App\Models\StorefrontSetting;
 use App\Storefront\Storefront;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -66,6 +67,30 @@ class StorefrontAppearance extends Page
     public function getHeading(): string
     {
         return Storefront::THEMES[$this->editingTheme] ?? 'Giao diện cửa hàng';
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('adminThemeBuilder')
+                ->label('Giao diện quản trị')
+                ->icon(Heroicon::OutlinedSwatch)
+                ->color('gray')
+                ->outlined()
+                ->url(AdminThemeBuilder::getUrl()),
+        ];
+    }
+
+    public function confirmActivateAction(): Action
+    {
+        return Action::make('confirmActivate')
+            ->label('Lưu và áp dụng')
+            ->icon(Heroicon::OutlinedCheckCircle)
+            ->requiresConfirmation()
+            ->modalHeading('Áp dụng giao diện cửa hàng')
+            ->modalDescription('Lưu các thay đổi và áp dụng giao diện này cho toàn bộ cửa hàng?')
+            ->modalSubmitActionLabel('Lưu và áp dụng')
+            ->action(fn () => $this->activate());
     }
 
     public function form(Schema $schema): Schema

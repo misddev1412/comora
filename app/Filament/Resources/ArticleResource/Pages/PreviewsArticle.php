@@ -14,7 +14,7 @@ trait PreviewsArticle
 {
     public function getFormContentComponent(): Component
     {
-        return parent::getFormContentComponent()->extraAttributes(['novalidate' => true, 'class' => 'product-editor-form']);
+        return parent::getFormContentComponent()->extraAttributes(['novalidate' => true]);
     }
 
     protected function getFormActions(): array

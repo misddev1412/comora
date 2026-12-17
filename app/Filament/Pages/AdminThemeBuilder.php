@@ -3,11 +3,13 @@
 namespace App\Filament\Pages;
 
 use App\Admin\AdminAppearance;
+use App\Filament\ActionIcons;
 use App\Filament\Forms\ImageField;
 use App\Models\AdminTheme;
 use App\Models\StorefrontSetting;
 use App\Storefront\Storefront;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -18,6 +20,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Js;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use UnitEnum;
 
@@ -36,21 +39,87 @@ class AdminThemeBuilder extends Page
 
     public array $data = [];
 
+    #[Locked]
+    public array $savedSnapshot = [];
+
+    #[Locked]
+    public bool $hasChanges = false;
+
     public function mount(): void
     {
         if (! request()->query->has('theme')) {
             $this->themeId = app(AdminAppearance::class)->activeTheme?->id;
         }
 
-        $this->updatedThemeId();
+        $this->loadSelectedTheme();
     }
 
     public function updatedThemeId(): void
     {
-        $theme = $this->themeId === null ? null : AdminTheme::findOrFail($this->themeId);
-        $this->form->fill(['name' => $theme?->name] + ($theme
-            ? AdminAppearance::normalize($theme->settings)
-            : app(AdminAppearance::class)->settings));
+        $this->loadSelectedTheme();
+    }
+
+    public function updatedData(): void
+    {
+        $this->hasChanges = $this->hasUnsavedChanges();
+    }
+
+    public function hasUnsavedChanges(): bool
+    {
+        return $this->normalizedState($this->data) !== $this->savedSnapshot;
+    }
+
+    public function switchTheme(?int $themeId): void
+    {
+        if ($themeId === $this->themeId) {
+            return;
+        }
+
+        if ($this->hasUnsavedChanges()) {
+            $this->mountAction('confirmSwitchTheme', ['themeId' => $themeId]);
+
+            return;
+        }
+
+        $this->themeId = $themeId;
+        $this->loadSelectedTheme();
+    }
+
+    public function confirmSwitchThemeAction(): Action
+    {
+        return Action::make('confirmSwitchTheme')
+            ->requiresConfirmation()
+            ->color('warning')
+            ->modalHeading('Bỏ các thay đổi chưa lưu?')
+            ->modalDescription('Các thay đổi hiện tại chưa được lưu sẽ bị mất khi chuyển sang giao diện khác.')
+            ->modalSubmitActionLabel('Bỏ thay đổi và chuyển')
+            ->action(function (array $arguments): void {
+                $nextId = $arguments['themeId'] ?? null;
+                $this->themeId = $nextId === null ? null : (int) $nextId;
+                $this->loadSelectedTheme();
+            });
+    }
+
+    public function deleteThemeAction(): Action
+    {
+        return Action::make('deleteTheme')
+            ->label('Xóa giao diện')
+            ->icon(ActionIcons::DELETE)
+            ->color('danger')
+            ->outlined()
+            ->requiresConfirmation()
+            ->modalHeading('Xóa giao diện quản trị?')
+            ->modalDescription(function (): string {
+                $name = $this->themeId !== null ? AdminTheme::whereKey($this->themeId)->value('name') : null;
+
+                return $name !== null
+                    ? "Giao diện \"{$name}\" sẽ bị xóa vĩnh viễn và không thể khôi phục."
+                    : 'Giao diện này sẽ bị xóa vĩnh viễn và không thể khôi phục.';
+            })
+            ->modalSubmitActionLabel('Xóa giao diện')
+            ->modalSubmitAction(fn (Action $action): Action => $action->icon(ActionIcons::DELETE))
+            ->visible(fn (): bool => $this->themeId !== null)
+            ->action(fn () => $this->deleteTheme());
     }
 
     public function form(Schema $schema): Schema
@@ -58,7 +127,8 @@ class AdminThemeBuilder extends Page
         return $schema->components([
             Section::make('Nhận diện')->schema([
                 TextInput::make('name')->label('Tên giao diện')->required()->maxLength(100)
-                    ->unique('admin_themes', 'name', ignorable: fn () => AdminTheme::find($this->themeId)),
+                    ->unique('admin_themes', 'name', ignorable: fn () => AdminTheme::find($this->themeId))
+                    ->live(debounce: 250),
                 TextInput::make('brand')->label('Tên hiển thị')->required()->maxLength(100)->live(debounce: 250),
                 ImageField::make('logo', 'admin', preview: 'logo')->label('URL logo')->url()->regex('~^https://~')->live(debounce: 350),
             ]),
@@ -116,6 +186,7 @@ class AdminThemeBuilder extends Page
         return [
             'themes' => AdminTheme::orderBy('name')->pluck('name', 'id'),
             'appearance' => app(AdminAppearance::class),
+            'hasUnsavedChanges' => $this->hasUnsavedChanges(),
             'preview' => [
                 'brand' => $settings['brand'],
                 'logo' => $settings['logo'],
@@ -123,6 +194,77 @@ class AdminThemeBuilder extends Page
                 'primary' => AdminAppearance::primaryPalette($settings['accent']),
             ],
         ];
+    }
+
+    private function loadSelectedTheme(): void
+    {
+        $theme = $this->themeId === null ? null : AdminTheme::findOrFail($this->themeId);
+        $this->form->fill(['name' => $theme?->name] + ($theme
+            ? AdminAppearance::normalize($theme->settings)
+            : app(AdminAppearance::class)->settings));
+        $this->savedSnapshot = $this->normalizedState($this->data);
+        $this->hasChanges = false;
+    }
+
+    private function normalizedState(array $state): array
+    {
+        return ['name' => trim((string) ($state['name'] ?? ''))] + AdminAppearance::normalize($state);
+    }
+
+    private function deleteTheme(): void
+    {
+        if ($this->themeId === null) {
+            Notification::make()
+                ->title('Chưa chọn giao diện để xóa')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
+        $result = DB::transaction(function (): array {
+            DB::select('SELECT pg_advisory_xact_lock(?)', [79191201]);
+
+            $theme = AdminTheme::find($this->themeId);
+
+            if ($theme === null) {
+                return ['status' => 'missing'];
+            }
+
+            if ($theme->is_active) {
+                return ['status' => 'active', 'name' => $theme->name];
+            }
+
+            $name = $theme->name;
+            $theme->delete();
+
+            return ['status' => 'deleted', 'name' => $name];
+        });
+
+        if ($result['status'] === 'active') {
+            Notification::make()
+                ->title('Không thể xóa giao diện đang được áp dụng')
+                ->body('Hãy chuyển sang giao diện khác hoặc dùng giao diện cửa hàng trước khi xóa.')
+                ->danger()
+                ->send();
+
+            return;
+        }
+
+        if ($result['status'] === 'missing') {
+            Notification::make()
+                ->title('Giao diện không còn tồn tại')
+                ->warning()
+                ->send();
+        } else {
+            Notification::make()
+                ->title("Đã xóa giao diện \"{$result['name']}\"")
+                ->success()
+                ->send();
+        }
+
+        $this->themeId = AdminTheme::where('is_active', true)->value('id');
+        $this->loadSelectedTheme();
     }
 
     private function persist(bool $apply): void
@@ -146,6 +288,8 @@ class AdminThemeBuilder extends Page
         });
 
         $this->themeId = $theme->id;
+        $this->savedSnapshot = $this->normalizedState($this->data);
+        $this->hasChanges = false;
         Notification::make()->title($apply ? 'Đã áp dụng giao diện quản trị' : 'Đã lưu bản nháp')->success()->send();
 
         if ($apply) {

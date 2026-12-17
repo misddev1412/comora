@@ -29,6 +29,8 @@ class CategoryResource extends Resource
 {
     protected static ?string $model = Category::class;
 
+    protected static ?string $recordTitleAttribute = 'name';
+
     protected static ?string $modelLabel = 'Danh mục';
 
     protected static ?string $pluralModelLabel = 'Danh mục';
@@ -40,6 +42,24 @@ class CategoryResource extends Resource
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleGroup;
 
     protected static ?int $navigationSort = 2;
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name', 'slug'];
+    }
+
+    public static function deleteBlockedReason(Category $category): ?string
+    {
+        if ($category->children()->exists()) {
+            return 'Không thể xóa danh mục đang có danh mục con. Hãy chuyển hoặc xóa các danh mục con trước.';
+        }
+
+        if ($category->products()->exists()) {
+            return 'Không thể xóa danh mục đang có sản phẩm liên kết. Hãy chuyển sản phẩm sang danh mục khác trước.';
+        }
+
+        return null;
+    }
 
     public static function form(Schema $schema): Schema
     {

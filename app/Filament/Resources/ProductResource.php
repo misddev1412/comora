@@ -6,24 +6,38 @@ use App\Filament\Resources\ProductResource\Pages\CreateProduct;
 use App\Filament\Resources\ProductResource\Pages\EditProduct;
 use App\Filament\Resources\ProductResource\Pages\ManageProducts;
 use App\Filament\Resources\ProductResource\Schemas\ProductForm;
+use App\Models\Category;
 use App\Models\Product;
 use App\Storefront\Storefront;
 use BackedEnum;
+use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\ReplicateAction;
+use Filament\Forms\Components\Select;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ViewColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Str;
 use UnitEnum;
 
 class ProductResource extends Resource
 {
     protected static ?string $model = Product::class;
+
+    protected static ?string $recordTitleAttribute = 'name';
 
     protected static ?string $modelLabel = 'Sản phẩm';
 
@@ -36,6 +50,11 @@ class ProductResource extends Resource
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCube;
 
     protected static ?int $navigationSort = 1;
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name', 'sku'];
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -62,6 +81,7 @@ class ProductResource extends Resource
                     ->description(fn (Product $record) => $record->sku === null ? null : 'SKU · '.$record->sku)
                     ->wrap(),
                 TextColumn::make('category.name')->label('Danh mục')->sortable(),
+                TextColumn::make('brand.name')->label('Thương hiệu')->placeholder('—')->sortable()->toggleable(),
                 TextColumn::make('price_vnd')->label('Giá')->state(fn (Product $record): string => $record->priceLabel()),
                 TextColumn::make('stock_quantity')->label('Tồn kho')->sortable(['inventory_quantity'])
                     ->state(fn (Product $record): string => match (true) {
@@ -76,16 +96,143 @@ class ProductResource extends Resource
                             $record->variants_count - $record->available_variants_count - $record->unconfirmed_variants_count,
                             $record->unconfirmed_variants_count)
                         : null),
+                IconColumn::make('is_featured')->label('Nổi bật')->boolean()->toggleable(),
                 TextColumn::make('is_published')->label('Trạng thái')->badge()
                     ->formatStateUsing(fn (bool $state) => $state ? 'Đang hiển thị' : 'Bản nháp')
                     ->color(fn (bool $state) => $state ? 'success' : 'gray'),
+                TextColumn::make('updated_at')->label('Cập nhật')->dateTime('d/m/Y H:i', 'Asia/Ho_Chi_Minh')->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 SelectFilter::make('category')->label('Danh mục')->relationship('category', 'name'),
+                SelectFilter::make('brand')->label('Thương hiệu')->relationship('brand', 'name'),
                 TernaryFilter::make('is_published')->label('Hiển thị'),
+                TernaryFilter::make('is_featured')->label('Nổi bật'),
+                TernaryFilter::make('variants_enabled')->label('Dùng biến thể'),
+                SelectFilter::make('stock_status')->label('Tình trạng kho')->options([
+                    'in_stock' => 'Còn hàng',
+                    'out_of_stock' => 'Hết hàng',
+                    'untracked' => 'Chưa cập nhật',
+                ])->query(function (Builder $query, array $data): Builder {
+                    return match ($data['value'] ?? null) {
+                        'in_stock' => $query->where(fn (Builder $q) => $q
+                            ->where(fn (Builder $s) => $s->where('variants_enabled', false)->where('stock_quantity', '>', 0))
+                            ->orWhere(fn (Builder $v) => $v->where('variants_enabled', true)->whereHas('variants', fn (Builder $vq) => $vq->where('stock_quantity', '>', 0)))),
+                        'out_of_stock' => $query->where(fn (Builder $q) => $q
+                            ->where(fn (Builder $s) => $s->where('variants_enabled', false)->where('stock_quantity', 0))
+                            ->orWhere(fn (Builder $v) => $v->where('variants_enabled', true)->whereDoesntHave('variants', fn (Builder $vq) => $vq->where('stock_quantity', '>', 0)))),
+                        'untracked' => $query->where('variants_enabled', false)->whereNull('stock_quantity'),
+                        default => $query,
+                    };
+                }),
+                SelectFilter::make('price_type')->label('Loại giá')->options([
+                    'priced' => 'Có giá bán',
+                    'contact' => 'Giá liên hệ',
+                ])->query(function (Builder $query, array $data): Builder {
+                    return match ($data['value'] ?? null) {
+                        'priced' => $query->whereNotNull('price_vnd')->where('price_vnd', '>', 0),
+                        'contact' => $query->where(fn (Builder $q) => $q->whereNull('price_vnd')->orWhere('price_vnd', '<=', 0)),
+                        default => $query,
+                    };
+                }),
             ])
-            ->recordActions([EditAction::make()->label('Chỉnh sửa')])
+            ->recordActions([
+                EditAction::make()->label('Chỉnh sửa'),
+                Action::make('storefront')
+                    ->label('Xem cửa hàng')
+                    ->icon(Heroicon::OutlinedArrowUpRight)
+                    ->color('gray')
+                    ->url(fn (Product $record): string => rtrim((string) config('app.storefront_url'), '/').'/san-pham/'.$record->slug, shouldOpenInNewTab: true),
+                ReplicateAction::make('replicate')
+                    ->label('Nhân bản')
+                    ->icon(Heroicon::OutlinedDocumentDuplicate)
+                    ->color('gray')
+                    ->excludeAttributes(['variants_count', 'available_variants_count', 'unconfirmed_variants_count', 'inventory_quantity'])
+                    ->beforeReplicaSaved(function (Product $replica, Product $record): void {
+                        $replica->name = $record->name.' (Bản sao)';
+                        $replica->slug = self::uniqueReplicaSlug($record->slug);
+                        $replica->sku = filled($record->sku) ? self::uniqueReplicaSku($record->sku) : null;
+                        $replica->is_published = false;
+                    })
+                    ->afterReplicaSaved(function (Product $replica, Product $record): void {
+                        $modelIds = $record->forkliftModels()->pluck('forklift_models.id')->all();
+                        if ($modelIds !== []) {
+                            $replica->forkliftModels()->sync($modelIds);
+                        }
+
+                        foreach ($record->variants()->get() as $variant) {
+                            $replica->variants()->create([
+                                'name' => $variant->name,
+                                'sku' => filled($variant->sku) ? $variant->sku.'-COPY-'.strtoupper(Str::random(4)) : null,
+                                'price_vnd' => $variant->price_vnd,
+                                'stock_quantity' => $variant->stock_quantity,
+                                'sort_order' => $variant->sort_order,
+                            ]);
+                        }
+                    })
+                    ->successNotificationTitle('Đã nhân bản sản phẩm ở trạng thái Bản nháp'),
+                DeleteAction::make()->label('Xóa'),
+            ])
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    BulkAction::make('publish')
+                        ->label('Xuất bản')
+                        ->icon(Heroicon::OutlinedEye)
+                        ->color('success')
+                        ->action(function (Collection $records): void {
+                            $records->each->update(['is_published' => true]);
+                            Notification::make()->title('Đã xuất bản '.$records->count().' sản phẩm')->success()->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                    BulkAction::make('unpublish')
+                        ->label('Chuyển về nháp')
+                        ->icon(Heroicon::OutlinedEyeSlash)
+                        ->color('gray')
+                        ->action(function (Collection $records): void {
+                            $records->each->update(['is_published' => false]);
+                            Notification::make()->title('Đã chuyển '.$records->count().' sản phẩm về bản nháp')->success()->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                    BulkAction::make('changeCategory')
+                        ->label('Đổi danh mục')
+                        ->icon(Heroicon::OutlinedRectangleGroup)
+                        ->schema([
+                            Select::make('category_id')
+                                ->label('Danh mục mới')
+                                ->options(fn (): array => Category::query()->orderBy('name')->pluck('name', 'id')->all())
+                                ->searchable()
+                                ->required(),
+                        ])
+                        ->action(function (Collection $records, array $data): void {
+                            $records->each->update(['category_id' => $data['category_id']]);
+                            Notification::make()->title('Đã chuyển danh mục cho '.$records->count().' sản phẩm')->success()->send();
+                        })
+                        ->deselectRecordsAfterCompletion(),
+                    DeleteBulkAction::make()->label('Xóa đã chọn'),
+                ]),
+            ])
             ->defaultSort('id', 'desc');
+    }
+
+    public static function uniqueReplicaSlug(string $baseSlug): string
+    {
+        $base = Str::limit($baseSlug, 220, '');
+
+        do {
+            $candidate = $base.'-copy-'.strtolower(Str::random(5));
+        } while (Product::where('slug', $candidate)->exists());
+
+        return $candidate;
+    }
+
+    public static function uniqueReplicaSku(string $baseSku): string
+    {
+        $base = Str::limit($baseSku, 80, '');
+
+        do {
+            $candidate = $base.'-COPY-'.strtoupper(Str::random(4));
+        } while (Product::where('sku', $candidate)->exists());
+
+        return $candidate;
     }
 
     public static function getPages(): array

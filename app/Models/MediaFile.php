@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Media\MediaStorage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class MediaFile extends Model
 {
@@ -13,6 +14,11 @@ class MediaFile extends Model
     protected function casts(): array
     {
         return ['size' => 'integer', 'is_public' => 'boolean'];
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     public function scopeOwnedBy(Builder $query, ?User $user): Builder

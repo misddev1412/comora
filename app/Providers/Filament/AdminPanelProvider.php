@@ -58,7 +58,10 @@ class AdminPanelProvider extends PanelProvider
             ->brandLogoHeight('2.5rem')
             ->defaultAvatarProvider(InitialsAvatar::class)
             ->login()
+            ->profile(isSimple: false)
             ->spa()
+            ->globalSearchKeyBindings(['command+k', 'ctrl+k'])
+            ->globalSearchDebounce('300ms')
             ->colors(fn () => [
                 'primary' => AdminAppearance::primaryPalette(app(AdminAppearance::class)->settings['accent']),
             ])

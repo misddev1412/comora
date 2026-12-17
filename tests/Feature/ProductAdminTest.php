@@ -242,7 +242,7 @@ class ProductAdminTest extends AdminTestCase
         $this->get(ProductResource::getUrl('create'))->assertOk()
             ->assertSee('Hình ảnh và video')
             ->assertSee('Model tương thích');
-        $this->assertFalse(ForkliftModelResource::shouldRegisterNavigation());
+        $this->assertTrue(ForkliftModelResource::shouldRegisterNavigation());
 
         $create = Livewire::test(CreateProduct::class)
             ->fillForm([

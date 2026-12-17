@@ -22,6 +22,14 @@
                     aria-label="Tìm danh mục" placeholder="Tìm danh mục…" />
             </x-filament::input.wrapper>
             <label>
+                Hiển thị
+                <select wire:model.live="placement" aria-label="Lọc vị trí hiển thị">
+                    <option value="all">Tất cả vị trí</option>
+                    <option value="home">Trang chủ</option>
+                    <option value="hidden_sidebar">Ẩn thanh bên</option>
+                </select>
+            </label>
+            <label>
                 Danh mục gốc mỗi trang
                 <select wire:model.live="perPage">
                     @foreach ([10, 15, 25, 50] as $size)
@@ -29,9 +37,11 @@
                     @endforeach
                 </select>
             </label>
+            <x-filament::button size="sm" color="gray" outlined wire:click="expandAll">Mở rộng tất cả</x-filament::button>
+            <x-filament::button size="sm" color="gray" outlined wire:click="collapseAll">Thu gọn tất cả</x-filament::button>
         </div>
         <p class="category-tree-hint">
-            {{ $reorderEnabled ? 'Kéo vào một hàng để đổi thứ tự. Thả vào vùng danh mục con để chuyển sang nhóm khác.' : 'Xóa tìm kiếm để sắp xếp lại danh mục.' }}
+            {{ $reorderEnabled ? 'Kéo vào một hàng để đổi thứ tự. Thả vào vùng danh mục con để chuyển sang nhóm khác.' : 'Xóa tìm kiếm và bộ lọc để sắp xếp lại danh mục.' }}
         </p>
         @error('tree')
             <p role="alert" class="category-tree-error">{{ $message }}</p>
