@@ -148,6 +148,7 @@ dialog.mobile-navigation::backdrop { background: #08192e99; }
 }
 
 @media (max-width: 960px) {
+    :root { overflow-x: clip; }
     .menu:has(.mobile-navigation nav) { border: 0; box-shadow: none; }
     .menu nav { justify-content: flex-start; gap: 4px 12px; }
     .menu .mobile-navigation nav {
@@ -198,8 +199,10 @@ dialog.mobile-navigation::backdrop { background: #08192e99; }
         outline-offset: -2px;
     }
     .content :is(#tabs,[data-home-element="tabs"]) {
-        padding: 4px;
-        overscroll-behavior-inline: contain;
+        flex-wrap: wrap;
+        gap: 6px;
+        overflow: visible;
+        padding: 2px;
     }
     .content :is(#tabs,[data-home-element="tabs"]) :is(a, button) {
         flex: none;
