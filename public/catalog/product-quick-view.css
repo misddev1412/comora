@@ -50,7 +50,46 @@
     outline-offset: 2px;
 }
 
-@media (hover: hover) and (pointer: fine) {
+@media (max-width: 760px), (hover: none), (pointer: coarse) {
+    [data-product-actions] > .product-card-actions {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+        align-items: stretch;
+        gap: 0;
+        padding: 0;
+        border-top: 1px solid #e7edf3;
+        background: #f7f9fc;
+    }
+
+    [data-product-actions] .product-card-actions :is(a, button) {
+        min-width: 0;
+        padding: 0.35rem 0.25rem;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        color: #183856;
+        font-size: 0.8125rem;
+        line-height: 1.25;
+        text-align: center;
+    }
+
+    [data-product-actions] .product-card-actions button {
+        border-inline-start: 1px solid #e7edf3;
+        color: #52657a;
+        font-weight: 600;
+    }
+
+    [data-product-actions] .product-card-actions :is(a, button):active {
+        background: #e9eff6;
+    }
+
+    [data-product-actions] .product-card-actions :is(a, button):focus-visible {
+        outline-offset: -2px;
+    }
+}
+
+@media (width > 760px) and (hover: hover) and (pointer: fine) {
     .product-card-actions {
         position: absolute;
         z-index: 2;
