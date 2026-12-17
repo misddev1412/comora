@@ -52,7 +52,7 @@ class RestoreDemoCategoriesSeeder extends Seeder
                 $this->link($this->category('Phụ tùng khác', 'phu-tung-khac'), 'Bộ phận xe nâng chưa phân loại'),
                 $this->link($this->category('Xe nâng pallet điện', 'xe-nang-pallet-dien')),
                 ['label' => 'Khuyến mãi sản phẩm hot', 'link_type' => 'external', 'url' => 'https://phutungxenangvn.net/products?filter=sale'],
-                ['label' => 'Phụ tùng cho xe nâng MGA', 'link_type' => 'external', 'url' => 'https://phutungxenangvn.net/collections/bespoke'],
+                ['label' => 'Phụ tùng cho xe nâng MGA', 'link_type' => 'external', 'url' => '/gio-bao-gia#yeu-cau'],
                 ['label' => 'Tất cả các bộ phận xe nâng thương hiệu', 'link_type' => 'external', 'url' => 'https://phutungxenangvn.net/san-pham'],
             ];
 
