@@ -18,7 +18,7 @@ class QuoteRequest extends Model
         'compatibility' => 'Kiểm tra độ tương thích',
     ];
 
-    protected $fillable = ['reference', 'customer_name', 'phone', 'email', 'address', 'topic', 'message', 'status', 'legacy_id', 'subject', 'created_at', 'updated_at'];
+    protected $fillable = ['reference', 'customer_name', 'phone', 'email', 'address', 'topic', 'message', 'internal_notes', 'status', 'legacy_id', 'subject', 'created_at', 'updated_at'];
 
     public function items(): HasMany
     {

@@ -21,4 +21,9 @@ class MediaFilePolicy
     {
         return $this->viewAny($user);
     }
+
+    public function delete(User $user, MediaFile $file): bool
+    {
+        return $this->viewAny($user) && $file->user_id === $user->id;
+    }
 }

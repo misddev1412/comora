@@ -48,7 +48,7 @@
                 <x-filament::button tag="a" :href="route('admin.storefront-theme.preview', $theme)" target="_blank" rel="noopener"
                     :icon="ActionIcons::OPEN" color="gray" outlined>Xem giao diện</x-filament::button>
                 <x-filament::button :icon="ActionIcons::RESET" color="gray" outlined
-                    wire:click="resetMenus" wire:confirm="Khôi phục menu mặc định của giao diện này?">
+                    wire:click="mountAction('confirmResetMenus')">
                     Khôi phục mặc định
                 </x-filament::button>
                 <x-filament::button :icon="ActionIcons::SAVE" wire:click="save" wire:loading.attr="disabled">

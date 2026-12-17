@@ -2,9 +2,15 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Resources\ArticleResource;
+use App\Filament\Resources\OrderResource;
 use App\Filament\Resources\ProductResource;
+use App\Filament\Resources\QuoteRequestResource;
+use App\Models\Article;
+use App\Models\Order;
 use App\Models\Product;
 use App\Models\QuoteRequest;
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Pages\Dashboard;
 use Filament\Support\Icons\Heroicon;
@@ -23,25 +29,84 @@ class OperationsDashboard extends Dashboard
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('catalog')->label('Quản lý sản phẩm')
-                ->icon(Heroicon::OutlinedCube)->url(ProductResource::getUrl()),
-            Action::make('storefront')->label('Mở cửa hàng')
-                ->icon(Heroicon::OutlinedArrowUpRight)->color('gray')->outlined()
+            Action::make('newProduct')
+                ->label('Thêm sản phẩm')
+                ->icon(Heroicon::OutlinedPlusCircle)
+                ->url(ProductResource::getUrl('create')),
+            Action::make('quotes')
+                ->label('Yêu cầu báo giá')
+                ->icon(Heroicon::OutlinedInboxStack)
+                ->color('gray')
+                ->url(QuoteRequestResource::getUrl()),
+            Action::make('orders')
+                ->label('Đơn hàng')
+                ->icon(Heroicon::OutlinedShoppingBag)
+                ->color('gray')
+                ->url(OrderResource::getUrl()),
+            Action::make('storefront')
+                ->label('Mở cửa hàng')
+                ->icon(Heroicon::OutlinedArrowUpRight)
+                ->color('gray')
+                ->outlined()
                 ->url(config('app.storefront_url'), shouldOpenInNewTab: true),
         ];
     }
 
     protected function getViewData(): array
     {
+        $now = CarbonImmutable::now('Asia/Ho_Chi_Minh');
+        $trendDays = [];
+        $maxTrend = 1;
+
+        for ($offset = 6; $offset >= 0; $offset--) {
+            $day = $now->subDays($offset);
+            $start = $day->startOfDay()->utc();
+            $end = $day->endOfDay()->utc();
+
+            $quoteTotal = QuoteRequest::whereBetween('created_at', [$start, $end])->count();
+            $orderTotal = Order::whereBetween('ordered_at', [$start, $end])->count();
+            $maxTrend = max($maxTrend, $quoteTotal, $orderTotal);
+
+            $trendDays[] = [
+                'label' => $day->format('d/m'),
+                'quotes' => $quoteTotal,
+                'orders' => $orderTotal,
+            ];
+        }
+
+        $paidRevenue = (float) Order::whereIn('payment_status', ['paid', 'partially_paid'])
+            ->whereNotIn('status', ['cancelled', 'refunded'])
+            ->sum('paid_vnd');
+
         return [
             'newQuotes' => QuoteRequest::where('status', 'new')->count(),
             'quoteCount' => QuoteRequest::count(),
+            'pendingOrders' => Order::where('status', 'pending')->count(),
+            'orderCount' => Order::count(),
+            'paidRevenue' => $paidRevenue,
             'publishedParts' => Product::published()->count(),
             'draftParts' => Product::where('is_published', false)->count(),
+            'outOfStockCount' => Product::published()->where('stock_quantity', '<=', 0)->count(),
+            'publishedArticles' => Article::published()->count(),
+            'trendDays' => $trendDays,
+            'maxTrend' => $maxTrend,
             'quotes' => QuoteRequest::latest('id')->limit(6)->get([
                 'id', 'reference', 'customer_name', 'topic', 'status', 'created_at',
             ]),
-            'recentProducts' => Product::with('category')->latest('id')->limit(4)->get(),
+            'recentOrders' => Order::latest('ordered_at')->limit(5)->get([
+                'id', 'number', 'customer_name', 'status', 'payment_status', 'total_vnd', 'ordered_at',
+            ]),
+            'outOfStockProducts' => Product::with('category')
+                ->published()
+                ->where('stock_quantity', '<=', 0)
+                ->latest('updated_at')
+                ->limit(5)
+                ->get(),
+            'recentProducts' => Product::with('category')->latest('id')->limit(5)->get(),
+            'quotesUrl' => QuoteRequestResource::getUrl(),
+            'ordersUrl' => OrderResource::getUrl(),
+            'productsUrl' => ProductResource::getUrl(),
+            'articlesUrl' => ArticleResource::getUrl(),
         ];
     }
 }

@@ -31,7 +31,7 @@
                                 @if ($theme === $activeTheme)
                                     <x-filament::button tag="a" :icon="\App\Filament\ActionIcons::EDIT"
                                         :href="route('admin.storefront-live.show')" target="_blank" rel="noopener"
-                                        aria-label="Live Edit trang chủ (mở thẻ mới)">Live Edit trang chủ</x-filament::button>
+                                        aria-label="Chỉnh sửa trực tiếp trang chủ (mở thẻ mới)">Chỉnh sửa trực tiếp trang chủ</x-filament::button>
                                 @endif
                                 <x-filament::button tag="a" color="gray" outlined :icon="\App\Filament\ActionIcons::EDIT"
                                     :href="$editUrl" wire:navigate :aria-label="'Cài đặt '.$name">Cài đặt</x-filament::button>
@@ -71,7 +71,7 @@
                     @if ($editingTheme === $activeTheme)
                         <x-filament::button tag="a" :icon="\App\Filament\ActionIcons::EDIT"
                             :href="route('admin.storefront-live.show')" target="_blank" rel="noopener"
-                            aria-label="Live Edit trang chủ (mở thẻ mới)">Live Edit trang chủ</x-filament::button>
+                            aria-label="Chỉnh sửa trực tiếp trang chủ (mở thẻ mới)">Chỉnh sửa trực tiếp trang chủ</x-filament::button>
                     @endif
                     <x-filament::button type="button" color="gray" outlined :icon="\App\Filament\ActionIcons::OPEN"
                         x-on:click="$refs.draftState.value = JSON.stringify($wire.data); $refs.draftPreview.requestSubmit()"
@@ -96,8 +96,7 @@
                     <x-filament::button :icon="\App\Filament\ActionIcons::SAVE" type="submit" :color="$editingTheme === $activeTheme ? 'primary' : 'gray'"
                         :outlined="$editingTheme !== $activeTheme">Lưu giao diện</x-filament::button>
                     @if ($editingTheme !== $activeTheme)
-                        <x-filament::button :icon="\App\Filament\ActionIcons::SAVE" type="button" wire:click="activate"
-                            wire:confirm="Áp dụng giao diện này cho cửa hàng?">Lưu và áp dụng</x-filament::button>
+                        <x-filament::button :icon="\App\Filament\ActionIcons::SAVE" type="button" wire:click="mountAction('confirmActivate')">Lưu và áp dụng</x-filament::button>
                     @endif
                 </div>
             </form>

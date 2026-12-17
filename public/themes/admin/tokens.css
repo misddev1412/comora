@@ -37,6 +37,11 @@
     --admin-success: #166049;
     --admin-success-bg: #e5f6ee;
     --admin-danger: #a21d25;
+    --admin-danger-bg: #fdecee;
+    --admin-warning: #8a5300;
+    --admin-warning-bg: #fef4dd;
+    --admin-info: #1c5385;
+    --admin-info-bg: #e7f1fb;
 }
 
 :root.dark {
@@ -49,4 +54,9 @@
     --admin-success: #91e7bb;
     --admin-success-bg: #1f4335;
     --admin-danger: #fda4a9;
+    --admin-danger-bg: #461e24;
+    --admin-warning: #f7cd76;
+    --admin-warning-bg: #423117;
+    --admin-info: #93c7f8;
+    --admin-info-bg: #1a334d;
 }

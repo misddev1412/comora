@@ -5,23 +5,35 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\OrderResource\Pages\ListOrders;
 use App\Models\Order;
 use BackedEnum;
-use Filament\Actions\ViewAction;
+use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use UnitEnum;
 
 class OrderResource extends Resource
 {
     protected static ?string $model = Order::class;
+
+    protected static ?string $recordTitleAttribute = 'number';
 
     protected static ?string $modelLabel = 'Đơn hàng';
 
@@ -33,32 +45,125 @@ class OrderResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedShoppingBag;
 
+    protected static ?int $navigationSort = 2;
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['number', 'customer_name', 'phone', 'email'];
+    }
+
+    public static function getNavigationBadge(): ?string
+    {
+        $count = Order::where('status', 'pending')->count();
+
+        return $count > 0 ? (string) $count : null;
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'warning';
+    }
+
+    public static function statusColor(string $state): string
+    {
+        return match ($state) {
+            'pending' => 'warning',
+            'confirmed', 'shipped' => 'info',
+            'processing' => 'primary',
+            'delivered' => 'success',
+            'cancelled' => 'danger',
+            'returned', 'refunded' => 'gray',
+            default => 'gray',
+        };
+    }
+
+    public static function paymentStatusColor(string $state): string
+    {
+        return match ($state) {
+            'pending' => 'warning',
+            'paid' => 'success',
+            'partially_paid' => 'info',
+            'failed', 'cancelled' => 'danger',
+            'refunded' => 'gray',
+            default => 'gray',
+        };
+    }
+
+    public static function formatVnd(mixed $value): string
+    {
+        $numeric = (float) ($value ?? 0);
+        $decimals = str_ends_with(number_format($numeric, 2, '.', ''), '.00') ? 0 : 2;
+
+        return number_format($numeric, $decimals, ',', '.').' ₫';
+    }
+
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
             Section::make('Thông tin đơn')->schema([
-                TextInput::make('number')->label('Mã đơn'),
-                Select::make('status')->label('Trạng thái')->options(Order::STATUSES),
-                TextInput::make('customer_name')->label('Khách hàng'),
-                TextInput::make('phone')->label('Điện thoại'),
-                TextInput::make('email')->label('Email'),
-                Select::make('payment_status')->label('Thanh toán')->options(Order::PAYMENT_STATUSES),
-                Textarea::make('shipping_address')->label('Địa chỉ giao hàng')->columnSpanFull(),
-                Textarea::make('notes')->label('Ghi chú')->columnSpanFull(),
+                TextInput::make('number')
+                    ->label('Mã đơn')
+                    ->default(fn (): string => QuoteRequestResource::generateUniqueOrderNumber())
+                    ->required()
+                    ->maxLength(64)
+                    ->unique(ignoreRecord: true),
+                Select::make('status')
+                    ->label('Trạng thái')
+                    ->options(Order::STATUSES)
+                    ->default('pending')
+                    ->in(array_keys(Order::STATUSES))
+                    ->required(),
+                TextInput::make('customer_name')
+                    ->label('Khách hàng')
+                    ->required()
+                    ->maxLength(255),
+                TextInput::make('phone')
+                    ->label('Điện thoại')
+                    ->tel()
+                    ->maxLength(50),
+                TextInput::make('email')
+                    ->label('Email')
+                    ->email()
+                    ->maxLength(255),
+                Select::make('payment_status')
+                    ->label('Thanh toán')
+                    ->options(Order::PAYMENT_STATUSES)
+                    ->default('pending')
+                    ->in(array_keys(Order::PAYMENT_STATUSES))
+                    ->required(),
+                DateTimePicker::make('ordered_at')
+                    ->label('Ngày đặt')
+                    ->default(fn () => now())
+                    ->required(),
+                Textarea::make('shipping_address')
+                    ->label('Địa chỉ giao hàng')
+                    ->rows(2)
+                    ->columnSpanFull(),
+                Textarea::make('notes')
+                    ->label('Ghi chú')
+                    ->rows(3)
+                    ->columnSpanFull(),
             ])->columns(2),
             Section::make('Sản phẩm và số tiền')->schema([
-                Repeater::make('items')->label('Mặt hàng')->relationship()->disabled()->schema([
-                    TextInput::make('product_name')->label('Sản phẩm'),
-                    TextInput::make('quantity')->label('Số lượng'),
-                    TextInput::make('unit_price_vnd')->label('Đơn giá (₫)'),
-                    TextInput::make('total_vnd')->label('Thành tiền (₫)'),
-                ])->columns(2)->columnSpanFull(),
-                TextInput::make('subtotal_vnd')->label('Tạm tính (₫)'),
-                TextInput::make('discount_vnd')->label('Giảm giá (₫)'),
-                TextInput::make('shipping_vnd')->label('Vận chuyển (₫)'),
-                TextInput::make('tax_vnd')->label('Thuế (₫)'),
-                TextInput::make('total_vnd')->label('Tổng cộng (₫)'),
-                TextInput::make('paid_vnd')->label('Đã thanh toán (₫)'),
+                Repeater::make('items')
+                    ->label('Mặt hàng')
+                    ->relationship()
+                    ->disabled()
+                    ->defaultItems(0)
+                    ->visible(fn (?Order $record): bool => $record !== null && $record->items()->exists())
+                    ->schema([
+                        TextInput::make('product_name')->label('Sản phẩm'),
+                        TextInput::make('sku')->label('Mã SKU'),
+                        TextInput::make('quantity')->label('Số lượng'),
+                        TextInput::make('unit_price_vnd')->label('Đơn giá (₫)'),
+                        TextInput::make('total_vnd')->label('Thành tiền (₫)'),
+                    ])->columns(2)->columnSpanFull(),
+                TextInput::make('subtotal_vnd')->label('Tạm tính (₫)')->numeric()->minValue(0)->default(0)->required(),
+                TextInput::make('discount_vnd')->label('Giảm giá (₫)')->numeric()->minValue(0)->default(0)->required(),
+                TextInput::make('shipping_vnd')->label('Vận chuyển (₫)')->numeric()->minValue(0)->default(0)->required(),
+                TextInput::make('tax_vnd')->label('Thuế (₫)')->numeric()->minValue(0)->default(0)->required(),
+                TextInput::make('total_vnd')->label('Tổng cộng (₫)')->numeric()->minValue(0)->default(0)->required(),
+                TextInput::make('paid_vnd')->label('Đã thanh toán (₫)')->numeric()->minValue(0)->default(0)->required(),
             ])->columns(2),
         ]);
     }
@@ -66,19 +171,62 @@ class OrderResource extends Resource
     public static function table(Table $table): Table
     {
         return $table->columns([
-            TextColumn::make('number')->label('Mã đơn')->searchable(),
+            TextColumn::make('number')->label('Mã đơn')->searchable()->copyable(),
             TextColumn::make('customer_name')->label('Khách hàng')->searchable(),
+            TextColumn::make('phone')->label('Điện thoại')->searchable()->copyable()->toggleable(),
+            TextColumn::make('email')->label('Email')->searchable()->toggleable(isToggledHiddenByDefault: true),
             TextColumn::make('status')->label('Trạng thái')->badge()
-                ->formatStateUsing(fn (string $state) => Order::STATUSES[$state] ?? $state),
+                ->formatStateUsing(fn (string $state) => Order::STATUSES[$state] ?? $state)
+                ->color(fn (string $state) => self::statusColor($state)),
             TextColumn::make('payment_status')->label('Thanh toán')->badge()
-                ->formatStateUsing(fn (string $state) => Order::PAYMENT_STATUSES[$state] ?? $state),
-            TextColumn::make('total_vnd')->label('Tổng tiền')
-                ->formatStateUsing(fn ($value) => number_format($value, str_ends_with((string) $value, '.00') ? 0 : 2, ',', '.').' ₫'),
+                ->formatStateUsing(fn (string $state) => Order::PAYMENT_STATUSES[$state] ?? $state)
+                ->color(fn (string $state) => self::paymentStatusColor($state)),
+            TextColumn::make('total_vnd')->label('Tổng tiền')->sortable()
+                ->formatStateUsing(fn ($value) => self::formatVnd($value)),
+            TextColumn::make('paid_vnd')->label('Đã thanh toán')->sortable()->toggleable(isToggledHiddenByDefault: true)
+                ->formatStateUsing(fn ($value) => self::formatVnd($value)),
             TextColumn::make('ordered_at')->label('Ngày đặt')->dateTime('d/m/Y H:i', 'Asia/Ho_Chi_Minh')->sortable(),
         ])->filters([
             SelectFilter::make('status')->label('Trạng thái')->options(Order::STATUSES),
             SelectFilter::make('payment_status')->label('Thanh toán')->options(Order::PAYMENT_STATUSES),
-        ])->recordActions([ViewAction::make()->label('Xem đơn')])->defaultSort('ordered_at', 'desc');
+            Filter::make('ordered_at')
+                ->label('Ngày đặt hàng')
+                ->schema([
+                    DatePicker::make('from')->label('Từ ngày'),
+                    DatePicker::make('until')->label('Đến ngày'),
+                ])
+                ->query(function (Builder $query, array $data): Builder {
+                    return $query
+                        ->when($data['from'] ?? null, fn (Builder $q, $date) => $q->whereDate('ordered_at', '>=', $date))
+                        ->when($data['until'] ?? null, fn (Builder $q, $date) => $q->whereDate('ordered_at', '<=', $date));
+                }),
+        ])->recordActions([
+            EditAction::make()->label('Xem & cập nhật'),
+            DeleteAction::make()->label('Xóa'),
+        ])->toolbarActions([
+            BulkActionGroup::make([
+                BulkAction::make('updateStatus')
+                    ->label('Cập nhật trạng thái')
+                    ->icon(Heroicon::OutlinedArrowPath)
+                    ->schema([
+                        Select::make('status')
+                            ->label('Trạng thái mới')
+                            ->options(Order::STATUSES)
+                            ->in(array_keys(Order::STATUSES))
+                            ->required(),
+                    ])
+                    ->action(function (Collection $records, array $data): void {
+                        $records->each->update(['status' => $data['status']]);
+
+                        Notification::make()
+                            ->title('Đã cập nhật trạng thái cho '.$records->count().' đơn hàng')
+                            ->success()
+                            ->send();
+                    })
+                    ->deselectRecordsAfterCompletion(),
+                DeleteBulkAction::make()->label('Xóa đã chọn'),
+            ]),
+        ])->defaultSort('ordered_at', 'desc');
     }
 
     public static function getPages(): array

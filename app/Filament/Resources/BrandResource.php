@@ -9,21 +9,30 @@ use App\Filament\Resources\BrandResource\Pages\EditBrand;
 use App\Filament\Resources\BrandResource\Pages\ManageBrands;
 use App\Models\Brand;
 use BackedEnum;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ViewColumn;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Collection;
 use UnitEnum;
 
 class BrandResource extends Resource
 {
     protected static ?string $model = Brand::class;
+
+    protected static ?string $recordTitleAttribute = 'name';
 
     protected static ?string $modelLabel = 'Thương hiệu';
 
@@ -36,6 +45,20 @@ class BrandResource extends Resource
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTag;
 
     protected static ?int $navigationSort = 3;
+
+    public static function getGloballySearchableAttributes(): array
+    {
+        return ['name'];
+    }
+
+    public static function deleteBlockedReason(Brand $brand): ?string
+    {
+        if ($brand->forkliftModels()->exists()) {
+            return 'Không thể xóa thương hiệu đang có dòng xe nâng liên kết. Hãy xóa các dòng xe nâng trước.';
+        }
+
+        return null;
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -62,10 +85,69 @@ class BrandResource extends Resource
     public static function table(Table $table): Table
     {
         return $table->columns([
+            ViewColumn::make('logo_url')->label('Logo')->view('filament.tables.media-thumbnail')->disabledClick()
+                ->state(fn (Brand $record): ?array => filled($record->logo_url) ? [
+                    'url' => $record->logo_url,
+                    'name' => $record->name,
+                    'video' => false,
+                ] : null),
             TextColumn::make('name')->label('Tên')->searchable()->sortable(),
             TextColumn::make('is_partner')->label('Loại')->badge()
-                ->formatStateUsing(fn (bool $state) => $state ? 'Đối tác' : 'Nhà sản xuất'),
-        ])->recordActions([EditAction::make()->label('Chỉnh sửa')]);
+                ->formatStateUsing(fn (bool $state) => $state ? 'Đối tác' : 'Nhà sản xuất')
+                ->color(fn (bool $state) => $state ? 'info' : 'primary'),
+            TextColumn::make('products_count')->counts('products')->label('Sản phẩm')->sortable()->toggleable(),
+            TextColumn::make('forklift_models_count')->counts('forkliftModels')->label('Dòng xe')->sortable()->toggleable(),
+            TextColumn::make('website')->label('Website')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
+        ])->filters([
+            TernaryFilter::make('is_partner')
+                ->label('Loại thương hiệu')
+                ->trueLabel('Đối tác')
+                ->falseLabel('Nhà sản xuất'),
+        ])->recordActions([
+            EditAction::make()->label('Chỉnh sửa'),
+            DeleteAction::make()->label('Xóa')
+                ->before(function (DeleteAction $action, Brand $record): void {
+                    if ($reason = self::deleteBlockedReason($record)) {
+                        Notification::make()
+                            ->title('Không thể xóa thương hiệu')
+                            ->body($reason)
+                            ->danger()
+                            ->send();
+
+                        $action->halt();
+                    }
+                }),
+        ])->toolbarActions([
+            BulkActionGroup::make([
+                DeleteBulkAction::make()->label('Xóa đã chọn')
+                    ->action(function (Collection $records): void {
+                        $deleted = 0;
+                        $blocked = 0;
+
+                        foreach ($records as $brand) {
+                            if (self::deleteBlockedReason($brand) !== null) {
+                                $blocked++;
+
+                                continue;
+                            }
+
+                            $brand->delete();
+                            $deleted++;
+                        }
+
+                        if ($deleted > 0) {
+                            Notification::make()->title("Đã xóa {$deleted} thương hiệu")->success()->send();
+                        }
+
+                        if ($blocked > 0) {
+                            Notification::make()
+                                ->title("Không thể xóa {$blocked} thương hiệu đang có dòng xe nâng liên kết")
+                                ->warning()
+                                ->send();
+                        }
+                    }),
+            ]),
+        ])->defaultSort('name');
     }
 
     public static function getPages(): array

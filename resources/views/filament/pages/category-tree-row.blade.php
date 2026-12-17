@@ -59,7 +59,7 @@
                 @if ($category->show_on_home || ! $category->show_in_sidebar)
                     <div class="category-tree-placements">
                         @if ($category->show_on_home)<span class="category-tree-label">Trang chủ</span>@endif
-                        @unless ($category->show_in_sidebar)<span class="category-tree-label">Ẩn sidebar</span>@endunless
+                        @unless ($category->show_in_sidebar)<span class="category-tree-label">Ẩn thanh bên</span>@endunless
                     </div>
                 @endif
             </div>
@@ -86,6 +86,14 @@
                         color="gray" wire:click="moveCategory({{ $category->id }}, {{ $next->id }}, 'after')" />
                 @endif
             @endif
+            @if ($isRoot)
+                <x-filament::icon-button icon="heroicon-o-plus" label="Thêm danh mục con cho {{ $category->name }}"
+                    tooltip="Thêm danh mục con" color="gray" tag="a"
+                    :href="\App\Filament\Resources\CategoryResource::getUrl('create', ['parent_id' => $category->id])" />
+            @endif
+            <x-filament::icon-button icon="heroicon-o-arrow-top-right-on-square" label="Xem {{ $category->name }} trên cửa hàng"
+                tooltip="Xem trên cửa hàng" color="gray" tag="a" target="_blank" rel="noopener noreferrer"
+                :href="rtrim((string) config('app.storefront_url'), '/').'/danh-muc/'.$category->slug" />
             <x-filament::icon-button class="category-tree-quick-edit" :icon="ActionIcons::QUICK_EDIT"
                 label="Sửa nhanh {{ $category->name }}" tooltip="Sửa nhanh" color="gray"
                 wire:click="mountAction('quickEditCategory', { id: {{ $category->id }} })" />
@@ -94,6 +102,9 @@
                 :href="\App\Filament\Resources\CategoryResource::getUrl('edit', ['record' => $category])" tag="a">
                 Chỉnh sửa
             </x-filament::button>
+            <x-filament::icon-button icon="heroicon-o-trash" label="Xóa {{ $category->name }}"
+                tooltip="Xóa danh mục" color="danger"
+                wire:click="mountAction('deleteCategory', { id: {{ $category->id }} })" />
         </div>
     @endif
 </div>

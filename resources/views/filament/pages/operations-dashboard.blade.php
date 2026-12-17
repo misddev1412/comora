@@ -1,7 +1,8 @@
 @php
-    use App\Filament\Pages\AdminThemeBuilder;
+    use App\Filament\Resources\OrderResource;
     use App\Filament\Resources\ProductResource;
     use App\Filament\Resources\QuoteRequestResource;
+    use App\Models\Order;
     use App\Models\QuoteRequest;
     use App\Storefront\Storefront;
     use Filament\Support\Icons\Heroicon;
@@ -9,30 +10,68 @@
 
 <x-filament-panels::page>
     <div class="operations">
-        <dl class="operations-metrics" aria-label="Số liệu cửa hàng">
-            <div class="operations-metric operations-metric-priority">
-                <dt><x-filament::icon :icon="Heroicon::OutlinedInboxArrowDown" /> Chờ liên hệ</dt>
-                <dd>{{ number_format($newQuotes, 0, ',', '.') }}</dd>
+        <div class="operations-metrics" aria-label="Số liệu vận hành">
+            <a class="operations-metric operations-metric-priority" href="{{ $quotesUrl }}" wire:navigate>
+                <span class="operations-metric-label"><x-filament::icon :icon="Heroicon::OutlinedInboxArrowDown" /> Báo giá mới</span>
+                <strong>{{ number_format($newQuotes, 0, ',', '.') }}</strong>
+                <span class="operations-metric-sub">Tổng {{ number_format($quoteCount, 0, ',', '.') }} yêu cầu</span>
+            </a>
+
+            <a class="operations-metric" href="{{ $ordersUrl }}" wire:navigate>
+                <span class="operations-metric-label"><x-filament::icon :icon="Heroicon::OutlinedShoppingBag" /> Đơn chờ xác nhận</span>
+                <strong>{{ number_format($pendingOrders, 0, ',', '.') }}</strong>
+                <span class="operations-metric-sub">Tổng {{ number_format($orderCount, 0, ',', '.') }} đơn hàng</span>
+            </a>
+
+            <a class="operations-metric" href="{{ $ordersUrl }}" wire:navigate>
+                <span class="operations-metric-label"><x-filament::icon :icon="Heroicon::OutlinedBanknotes" /> Doanh thu đã thu</span>
+                <strong>{{ number_format($paidRevenue, 0, ',', '.') }} ₫</strong>
+                <span class="operations-metric-sub">Đơn đã &amp; đang thanh toán</span>
+            </a>
+
+            <a class="operations-metric" href="{{ $productsUrl }}" wire:navigate>
+                <span class="operations-metric-label"><x-filament::icon :icon="Heroicon::OutlinedCube" /> Sản phẩm đang bán</span>
+                <strong>{{ number_format($publishedParts, 0, ',', '.') }}</strong>
+                <span class="operations-metric-sub">{{ number_format($outOfStockCount, 0, ',', '.') }} hết hàng · {{ number_format($draftParts, 0, ',', '.') }} nháp</span>
+            </a>
+
+            <a class="operations-metric" href="{{ $articlesUrl }}" wire:navigate>
+                <span class="operations-metric-label"><x-filament::icon :icon="Heroicon::OutlinedNewspaper" /> Bài viết đã đăng</span>
+                <strong>{{ number_format($publishedArticles, 0, ',', '.') }}</strong>
+                <span class="operations-metric-sub">Tin tức &amp; kỹ thuật</span>
+            </a>
+        </div>
+
+        <section class="operations-section" aria-labelledby="operations-trend">
+            <header class="operations-section-header">
+                <h2 id="operations-trend">Xu hướng 7 ngày qua (Báo giá &amp; Đơn hàng)</h2>
+                <div style="display:flex;gap:1rem;font-size:.8rem;color:var(--admin-muted);">
+                    <span><strong style="color:var(--admin-accent);">■</strong> Báo giá</span>
+                    <span><strong style="color:#0284c7;">■</strong> Đơn hàng</span>
+                </div>
+            </header>
+            <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:.75rem;align-items:end;padding:1rem 1.25rem;min-height:8rem;">
+                @foreach ($trendDays as $day)
+                    @php
+                        $quotePct = max(4, (int) round(($day['quotes'] / $maxTrend) * 100));
+                        $orderPct = max(4, (int) round(($day['orders'] / $maxTrend) * 100));
+                    @endphp
+                    <div style="display:flex;flex-direction:column;align-items:center;gap:.35rem;">
+                        <div style="display:flex;align-items:flex-end;gap:4px;height:4.5rem;width:100%;justify-content:center;">
+                            <span title="Báo giá: {{ $day['quotes'] }}" style="width:14px;height:{{ $day['quotes'] > 0 ? $quotePct : 4 }}%;background:var(--admin-accent);border-radius:3px 3px 0 0;opacity:{{ $day['quotes'] > 0 ? 1 : .2 }};"></span>
+                            <span title="Đơn hàng: {{ $day['orders'] }}" style="width:14px;height:{{ $day['orders'] > 0 ? $orderPct : 4 }}%;background:#0284c7;border-radius:3px 3px 0 0;opacity:{{ $day['orders'] > 0 ? 1 : .2 }};"></span>
+                        </div>
+                        <span style="font-size:.75rem;color:var(--admin-muted);">{{ $day['label'] }}</span>
+                    </div>
+                @endforeach
             </div>
-            <div class="operations-metric">
-                <dt><x-filament::icon :icon="Heroicon::OutlinedClipboardDocumentList" /> Tổng yêu cầu</dt>
-                <dd>{{ number_format($quoteCount, 0, ',', '.') }}</dd>
-            </div>
-            <div class="operations-metric">
-                <dt><x-filament::icon :icon="Heroicon::OutlinedCube" /> Sản phẩm đang hiện</dt>
-                <dd>{{ number_format($publishedParts, 0, ',', '.') }}</dd>
-            </div>
-            <div class="operations-metric">
-                <dt><x-filament::icon :icon="Heroicon::OutlinedDocument" /> Bản nháp</dt>
-                <dd>{{ number_format($draftParts, 0, ',', '.') }}</dd>
-            </div>
-        </dl>
+        </section>
 
         <div class="operations-columns">
             <section class="operations-section" aria-labelledby="recent-quotes">
                 <header class="operations-section-header">
-                    <h2 id="recent-quotes">Yêu cầu gần đây</h2>
-                    <a href="{{ QuoteRequestResource::getUrl() }}" wire:navigate>
+                    <h2 id="recent-quotes">Yêu cầu báo giá gần đây</h2>
+                    <a href="{{ $quotesUrl }}" wire:navigate>
                         Xem tất cả <x-filament::icon :icon="Heroicon::OutlinedArrowRight" />
                     </a>
                 </header>
@@ -50,7 +89,7 @@
                                         </a>
                                         <span>{{ QuoteRequest::TOPICS[$quote->topic] ?? $quote->topic }}</span>
                                     </td>
-                                    <td><span class="operation-status" data-status="{{ $quote->status }}">{{ QuoteRequest::STATUSES[$quote->status] }}</span></td>
+                                    <td><span class="operation-status" data-status="{{ $quote->status }}">{{ QuoteRequest::STATUSES[$quote->status] ?? $quote->status }}</span></td>
                                     <td><time datetime="{{ $quote->created_at->toAtomString() }}">{{ $quote->created_at->timezone('Asia/Ho_Chi_Minh')->format('d/m · H:i') }}</time></td>
                                 </tr>
                             @empty
@@ -67,10 +106,74 @@
                 </div>
             </section>
 
+            <section class="operations-section" aria-labelledby="recent-orders">
+                <header class="operations-section-header">
+                    <h2 id="recent-orders">Đơn hàng gần đây</h2>
+                    <a href="{{ $ordersUrl }}" wire:navigate>
+                        Xem tất cả <x-filament::icon :icon="Heroicon::OutlinedArrowRight" />
+                    </a>
+                </header>
+                <div class="operations-table-wrap">
+                    <table class="operations-table">
+                        <thead>
+                            <tr><th scope="col">Đơn hàng</th><th scope="col">Trạng thái</th><th scope="col">Tổng tiền</th></tr>
+                        </thead>
+                        <tbody>
+                            @forelse ($recentOrders as $order)
+                                <tr>
+                                    <td>
+                                        <a href="{{ OrderResource::getUrl(parameters: ['search' => $order->number]) }}" wire:navigate>
+                                            {{ $order->number }}
+                                        </a>
+                                        <span>{{ $order->customer_name }}</span>
+                                    </td>
+                                    <td><span class="operation-status" data-status="{{ $order->status }}">{{ Order::STATUSES[$order->status] ?? $order->status }}</span></td>
+                                    <td>{{ OrderResource::formatVnd($order->total_vnd) }}</td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="3" class="operations-empty">
+                                        <x-filament::icon :icon="Heroicon::OutlinedShoppingBag" />
+                                        <strong>Chưa có đơn hàng</strong>
+                                        <span>Đơn hàng mới tạo hoặc chuyển từ báo giá sẽ hiện tại đây.</span>
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+        <div class="operations-columns">
+            <section class="operations-section" aria-labelledby="out-of-stock-parts">
+                <header class="operations-section-header">
+                    <h2 id="out-of-stock-parts">Cảnh báo hết hàng</h2>
+                    <a href="{{ $productsUrl }}" wire:navigate>
+                        Quản lý kho <x-filament::icon :icon="Heroicon::OutlinedArrowRight" />
+                    </a>
+                </header>
+                <ul class="operations-products">
+                    @forelse ($outOfStockProducts as $product)
+                        <li class="operations-media-row">
+                            <a href="{{ ProductResource::getUrl('edit', ['record' => $product]) }}" wire:navigate>
+                                <span class="operations-product-copy">
+                                    <strong>{{ $product->name }}</strong>
+                                    <span>{{ $product->sku ?: 'Chưa có SKU' }} · Tồn kho: {{ $product->stock_quantity }}</span>
+                                </span>
+                                <x-filament::icon :icon="Heroicon::OutlinedChevronRight" />
+                            </a>
+                        </li>
+                    @empty
+                        <li class="operations-empty">Tất cả sản phẩm đang bán đều còn tồn kho.</li>
+                    @endforelse
+                </ul>
+            </section>
+
             <section class="operations-section" aria-labelledby="recent-parts">
                 <header class="operations-section-header">
                     <h2 id="recent-parts">Sản phẩm mới</h2>
-                    <a href="{{ ProductResource::getUrl() }}" wire:navigate>
+                    <a href="{{ $productsUrl }}" wire:navigate>
                         Xem danh mục <x-filament::icon :icon="Heroicon::OutlinedArrowRight" />
                     </a>
                 </header>
@@ -81,10 +184,10 @@
                                 data-media-title="{{ $product->name }}" aria-label="Phóng to ảnh {{ $product->name }}">
                                 <img src="{{ $product->imageUrl() ?? app(Storefront::class)->productFallbackUrl() }}" alt="" width="40" height="40" loading="lazy">
                             </button>
-                            <a href="{{ ProductResource::getUrl(parameters: ['search' => $product->sku ?: $product->name]) }}" wire:navigate>
+                            <a href="{{ ProductResource::getUrl('edit', ['record' => $product]) }}" wire:navigate>
                                 <span class="operations-product-copy">
                                     <strong>{{ $product->name }}</strong>
-                                    <span>{{ $product->category->name }}</span>
+                                    <span>{{ $product->category?->name ?? 'Chưa phân loại' }}</span>
                                 </span>
                                 <x-filament::icon :icon="Heroicon::OutlinedChevronRight" />
                             </a>
@@ -95,12 +198,5 @@
                 </ul>
             </section>
         </div>
-
-        <a class="operations-theme-link" href="{{ AdminThemeBuilder::getUrl() }}" wire:navigate>
-            <x-filament::icon :icon="Heroicon::OutlinedSwatch" />
-            Giao diện đang dùng
-            <strong>{{ app(\App\Admin\AdminAppearance::class)->label() }}</strong>
-            <x-filament::icon :icon="Heroicon::OutlinedArrowRight" />
-        </a>
     </div>
 </x-filament-panels::page>
