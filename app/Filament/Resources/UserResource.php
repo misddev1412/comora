@@ -11,6 +11,7 @@ use Closure;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
@@ -146,7 +147,8 @@ class UserResource extends Resource
                     Toggle::make('is_admin')
                         ->label('Quyền quản trị')
                         ->inline(false)
-                        ->default(true)
+                        ->default(false)
+                        ->live()
                         ->disabled(fn (?User $record): bool => static::isProtectedAdmin($record))
                         ->helperText(function (?User $record): string {
                             if ($record !== null && $record->is_admin) {
@@ -161,7 +163,7 @@ class UserResource extends Resource
                                 }
                             }
 
-                            return 'Cho phép tài khoản đăng nhập và sử dụng trang quản trị.';
+                            return 'Cấp toàn quyền quản trị và quản lý tài khoản.';
                         })
                         ->rule(fn (?User $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($record): void {
                             if ($record === null || ! $record->is_admin || (bool) $value) {
@@ -180,6 +182,12 @@ class UserResource extends Resource
                                 $fail('Không thể gỡ quyền quản trị của quản trị viên cuối cùng.');
                             }
                         }),
+                    Select::make('staff_role')
+                        ->label('Vai trò nhân viên')
+                        ->options(User::STAFF_ROLES)
+                        ->in(array_keys(User::STAFF_ROLES))
+                        ->placeholder('Không có quyền vào admin')
+                        ->visible(fn (Get $get): bool => ! $get('is_admin')),
                 ]),
             Section::make('Mật khẩu')
                 ->columns(['sm' => 2])
@@ -222,7 +230,7 @@ class UserResource extends Resource
                 TextColumn::make('is_admin')
                     ->label('Vai trò')
                     ->badge()
-                    ->formatStateUsing(fn (bool $state): string => $state ? 'Quản trị viên' : 'Người dùng')
+                    ->formatStateUsing(fn (User $record): string => $record->adminRoleLabel())
                     ->color(fn (bool $state): string => $state ? 'success' : 'gray'),
                 TextColumn::make('created_at')
                     ->label('Ngày tạo')

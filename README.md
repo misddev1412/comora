@@ -50,6 +50,17 @@ docker build --target admin -t comora-admin:local .
 
 Start again with `docker compose --env-file .env.docker up -d --no-build --pull never`. Stop the containers with `docker compose --env-file .env.docker stop`.
 
+## Admin permissions
+
+In **Cài đặt → Tài khoản**, administrators can assign a staff role or enable **Quyền quản trị**. Leaving both unset removes access to the admin panel. The staff-role migration preserves access for existing administrators.
+
+| Role | Access |
+| --- | --- |
+| Bán hàng | Process quotes, convert them to orders, create manual orders, and update order contact details and notes. New orders start pending and unpaid. |
+| Kho | Maintain the catalog, stock, and own media. Confirm or cancel orders individually or in bulk, and update carriers and tracking numbers. |
+| Kế toán | View order amounts and history, and record payments. |
+| Quản trị viên | All admin modules, including the full dashboard, account roles, storefront settings, content, and order and quote CSV exports. |
+
 ## Catalog and quote workflow
 
 - PostgreSQL stores two-level categories, brands, forklift models, products, and product-to-model compatibility. Prices are whole VND amounts. An empty price displays a request for a quote.

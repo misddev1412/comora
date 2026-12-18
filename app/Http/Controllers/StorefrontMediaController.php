@@ -14,6 +14,7 @@ class StorefrontMediaController extends Controller
 {
     public function index(Request $request, string $type): JsonResponse
     {
+        Gate::authorize('administer-panel');
         Gate::authorize('viewAny', MediaFile::class);
         $search = Str::substr(trim($request->string('q')->toString()), 0, 120);
         $media = MediaFile::ownedBy($request->user())->where('is_public', true)
@@ -29,6 +30,7 @@ class StorefrontMediaController extends Controller
 
     public function store(Request $request, string $type, MediaStorage $storage): JsonResponse
     {
+        Gate::authorize('administer-panel');
         Gate::authorize('create', MediaFile::class);
         abort_unless(MediaStorage::enabled(), 503, 'Kho lưu trữ media chưa được cấu hình.');
 

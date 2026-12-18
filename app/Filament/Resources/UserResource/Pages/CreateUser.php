@@ -16,10 +16,12 @@ class CreateUser extends CreateRecord
     protected function handleRecordCreation(array $data): Model
     {
         $isAdmin = (bool) ($data['is_admin'] ?? false);
-        unset($data['is_admin']);
+        $staffRole = $data['staff_role'] ?? null;
+        unset($data['is_admin'], $data['staff_role']);
 
         $user = new User($data);
         $user->is_admin = $isAdmin;
+        $user->staff_role = $isAdmin ? null : $staffRole;
         $user->save();
 
         return $user;

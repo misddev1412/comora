@@ -12,7 +12,6 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
-use Filament\Pages\Page;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Support\Components\Attributes\Exposed;
@@ -24,7 +23,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use UnitEnum;
 
-class ManageStorefrontMenus extends Page
+class ManageStorefrontMenus extends AdministratorPage
 {
     protected static ?string $slug = 'storefront-menus';
 

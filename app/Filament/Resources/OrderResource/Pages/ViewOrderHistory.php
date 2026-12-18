@@ -8,6 +8,7 @@ use Filament\Actions\Action;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\Gate;
 use Livewire\WithPagination;
 
 class ViewOrderHistory extends Page
@@ -30,7 +31,7 @@ class ViewOrderHistory extends Page
     {
         $record = $parameters['record'] ?? null;
 
-        return $record instanceof Order && OrderResource::canView($record);
+        return $record instanceof Order && Gate::allows('viewHistory', $record);
     }
 
     public function getSubheading(): string

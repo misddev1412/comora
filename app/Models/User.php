@@ -20,9 +20,25 @@ class User extends Authenticatable implements FilamentUser
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    public const STAFF_ROLES = [
+        'sales' => 'Bán hàng',
+        'warehouse' => 'Kho',
+        'accounting' => 'Kế toán',
+    ];
+
+    public function hasAdminRole(string ...$roles): bool
+    {
+        return $this->is_admin === true || in_array($this->staff_role, $roles, true);
+    }
+
+    public function adminRoleLabel(): string
+    {
+        return $this->is_admin ? 'Quản trị viên' : (self::STAFF_ROLES[$this->staff_role] ?? 'Người dùng');
+    }
+
     public function canAccessPanel(Panel $panel): bool
     {
-        return $panel->getId() === 'admin' && $this->is_admin === true;
+        return $panel->getId() === 'admin' && $this->hasAdminRole(...array_keys(self::STAFF_ROLES));
     }
 
     public function mediaFiles(): HasMany

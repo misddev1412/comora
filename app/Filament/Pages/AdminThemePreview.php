@@ -2,9 +2,7 @@
 
 namespace App\Filament\Pages;
 
-use Filament\Pages\Page;
-
-class AdminThemePreview extends Page
+class AdminThemePreview extends AdministratorPage
 {
     protected static ?string $title = 'Tổng quan';
 

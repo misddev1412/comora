@@ -14,7 +14,6 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
-use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
@@ -26,7 +25,7 @@ use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Locked;
 use UnitEnum;
 
-class StorefrontAppearance extends Page
+class StorefrontAppearance extends AdministratorPage
 {
     protected static ?string $title = 'Giao diện cửa hàng';
 

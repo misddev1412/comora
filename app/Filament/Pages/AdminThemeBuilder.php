@@ -14,7 +14,6 @@ use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
-use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -24,7 +23,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use UnitEnum;
 
-class AdminThemeBuilder extends Page
+class AdminThemeBuilder extends AdministratorPage
 {
     protected static ?string $title = 'Giao diện quản trị';
 

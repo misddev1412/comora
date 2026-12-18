@@ -22,6 +22,7 @@ class ManageQuoteRequests extends ManageRecords
     {
         return [
             Action::make('exportCsv')
+                ->authorize('administer-panel')
                 ->label('Xuất CSV')
                 ->icon(Heroicon::OutlinedArrowDownTray)
                 ->color('gray')

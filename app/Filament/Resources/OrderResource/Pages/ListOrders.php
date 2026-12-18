@@ -12,6 +12,8 @@ use Filament\Resources\Pages\ManageRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ListOrders extends ManageRecords
@@ -27,9 +29,14 @@ class ListOrders extends ManageRecords
         return [
             CreateAction::make()->label('Tạo đơn hàng')
                 ->using(fn (array $data, CreateManualOrder $orders): Order => OrderResource::withFormErrors(
-                    $this, fn (): Order => $orders->create($data),
+                    $this,
+                    fn (): Order => $orders->create(Gate::allows('administer-panel') ? $data : array_replace(
+                        Arr::except($data, ['shipping_carrier', 'tracking_number']),
+                        ['status' => 'pending', 'payment_status' => 'pending', 'paid_vnd' => 0],
+                    )),
                 )),
             Action::make('exportCsv')
+                ->authorize('administer-panel')
                 ->label('Xuất CSV')
                 ->icon(Heroicon::OutlinedArrowDownTray)
                 ->color('gray')

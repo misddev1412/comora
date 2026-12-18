@@ -209,6 +209,7 @@ class QuoteRequestResource extends Resource
         ])->recordActions([
             EditAction::make()->label('Xem & cập nhật'),
             Action::make('markContacted')
+                ->authorize('update')
                 ->label('Đã liên hệ')
                 ->icon(Heroicon::OutlinedCheckCircle)
                 ->color('success')
@@ -222,6 +223,7 @@ class QuoteRequestResource extends Resource
                         ->send();
                 }),
             Action::make('close')
+                ->authorize('update')
                 ->label('Đóng')
                 ->icon(Heroicon::OutlinedXCircle)
                 ->color('gray')
@@ -243,6 +245,7 @@ class QuoteRequestResource extends Resource
         ])->toolbarActions([
             BulkActionGroup::make([
                 BulkAction::make('updateStatus')
+                    ->authorize('update', QuoteRequest::class)
                     ->label('Cập nhật trạng thái')
                     ->icon(Heroicon::OutlinedArrowPath)
                     ->schema([

@@ -14,10 +14,12 @@ class OrderInventory
 {
     private const FULFILLMENT_STATUSES = ['confirmed', 'processing', 'shipped', 'delivered'];
 
-    public function update(Order $record, array $data): Order
+    public function update(Order $record, array $data, bool $canChangeRefundStatus = true): Order
     {
-        return DB::transaction(function () use ($record, $data): Order {
+        return DB::transaction(function () use ($record, $data, $canChangeRefundStatus): Order {
             $order = Order::query()->lockForUpdate()->findOrFail($record->getKey());
+
+            $this->validateRefundTransition($order, $data['status'] ?? $order->status, $canChangeRefundStatus);
 
             return $this->apply($order, $data);
         }, 3);
@@ -44,10 +46,11 @@ class OrderInventory
     }
 
     /** @param Collection<int, Order> $records */
-    public function updateStatus(Collection $records, string $status): void
+    public function updateStatus(Collection $records, string $status, bool $canChangeRefundStatus = true): void
     {
-        DB::transaction(function () use ($records, $status): void {
+        DB::transaction(function () use ($records, $status, $canChangeRefundStatus): void {
             foreach ($this->lockOrders($records) as $order) {
+                $this->validateRefundTransition($order, $status, $canChangeRefundStatus);
                 $this->apply($order, ['status' => $status]);
             }
         }, 3);
@@ -75,6 +78,13 @@ class OrderInventory
     private function lockOrders(Collection $records): Collection
     {
         return Order::query()->whereKey($records->modelKeys())->orderBy('id')->lockForUpdate()->get();
+    }
+
+    private function validateRefundTransition(Order $order, string $status, bool $allowed): void
+    {
+        if (! $allowed && $status !== $order->status && ($status === 'refunded' || $order->status === 'refunded')) {
+            throw ValidationException::withMessages(['status' => 'Chỉ quản trị viên được thay đổi trạng thái hoàn tiền.']);
+        }
     }
 
     private function apply(Order $order, array $data, string $event = 'updated'): Order

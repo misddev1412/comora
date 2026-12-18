@@ -39,7 +39,9 @@ class EditUser extends EditRecord
         /** @var User $record */
         $hasIsAdmin = array_key_exists('is_admin', $data);
         $nextIsAdmin = $hasIsAdmin ? (bool) $data['is_admin'] : null;
-        unset($data['is_admin']);
+        $hasStaffRole = array_key_exists('staff_role', $data);
+        $staffRole = $data['staff_role'] ?? null;
+        unset($data['is_admin'], $data['staff_role']);
 
         if (empty($data['password'])) {
             unset($data['password']);
@@ -47,13 +49,13 @@ class EditUser extends EditRecord
 
         $actor = Filament::auth()->user();
 
-        return DB::transaction(function () use ($record, $data, $hasIsAdmin, $nextIsAdmin, $actor): User {
+        return DB::transaction(function () use ($record, $data, $hasIsAdmin, $nextIsAdmin, $hasStaffRole, $staffRole, $actor): User {
+            DB::select('SELECT pg_advisory_xact_lock(?)', [UserResource::ADMIN_GUARD_LOCK_KEY]);
+
+            $record->refresh();
+
             if ($hasIsAdmin) {
-                DB::select('SELECT pg_advisory_xact_lock(?)', [UserResource::ADMIN_GUARD_LOCK_KEY]);
-
-                $currentIsAdmin = (bool) User::whereKey($record->getKey())->value('is_admin');
-
-                if ($currentIsAdmin && ! $nextIsAdmin) {
+                if ($record->is_admin && ! $nextIsAdmin) {
                     if ($actor instanceof User && $actor->is($record)) {
                         throw ValidationException::withMessages([
                             'data.is_admin' => 'Bạn không thể tự gỡ quyền quản trị của chính mình.',
@@ -68,6 +70,12 @@ class EditUser extends EditRecord
                 }
 
                 $record->is_admin = (bool) $nextIsAdmin;
+            }
+
+            if ($record->is_admin) {
+                $record->staff_role = null;
+            } elseif ($hasStaffRole) {
+                $record->staff_role = $staffRole;
             }
 
             $record->fill($data);

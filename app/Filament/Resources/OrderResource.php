@@ -7,6 +7,7 @@ use App\Filament\Forms\ManualOrderItems;
 use App\Filament\Resources\OrderResource\Pages\ListOrders;
 use App\Filament\Resources\OrderResource\Pages\ViewOrderHistory;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Orders\OrderInventory;
 use App\Orders\OrderPayment;
 use BackedEnum;
@@ -23,6 +24,7 @@ use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -34,6 +36,8 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use UnitEnum;
 
@@ -57,7 +61,9 @@ class OrderResource extends Resource
 
     public static function getGloballySearchableAttributes(): array
     {
-        return ['number', 'customer_name', 'phone', 'email'];
+        return static::canSeeContact()
+            ? ['number', 'customer_name', 'phone', 'email']
+            : ['number', 'customer_name'];
     }
 
     public static function getNavigationBadge(): ?string
@@ -114,13 +120,15 @@ class OrderResource extends Resource
                     ->default(fn (): string => QuoteRequestResource::generateUniqueOrderNumber())
                     ->required()
                     ->maxLength(64)
-                    ->unique(ignoreRecord: true),
+                    ->unique(ignoreRecord: true)
+                    ->visible(static::canEditOrderDetails(...)),
                 Select::make('status')
                     ->label('Trạng thái')
                     ->options(Order::STATUSES)
                     ->default('pending')
                     ->in(array_keys(Order::STATUSES))
-                    ->required(),
+                    ->required()
+                    ->visible(fn (): bool => Gate::allows('administer-panel')),
                 TextInput::make('customer_name')
                     ->label('Khách hàng')
                     ->required()
@@ -135,24 +143,26 @@ class OrderResource extends Resource
                     ->helperText('Chọn trạng thái theo số tiền đã thu và tổng tiền đơn.')
                     ->options(Order::PAYMENT_STATUSES)
                     ->default('pending')
+                    ->visible(fn (): bool => Gate::allows('administer-panel'))
                     ->hidden(ManualOrderItems::hasItems(...))
                     ->in(array_keys(Order::PAYMENT_STATUSES))
                     ->required(),
                 DateTimePicker::make('ordered_at')
                     ->label('Ngày đặt')
                     ->default(fn () => now())
-                    ->required(),
+                    ->required()
+                    ->visible(static::canEditOrderDetails(...)),
                 Textarea::make('shipping_address')
                     ->label('Địa chỉ giao hàng')
                     ->rows(2)
                     ->columnSpanFull(),
-                ...static::shippingFields(),
+                ...static::shippingFields(adminOnly: true),
                 Textarea::make('notes')
                     ->label('Ghi chú')
                     ->rows(3)
                     ->columnSpanFull(),
             ])->columns(2),
-            Section::make('Sản phẩm và số tiền')->schema([
+            Section::make('Sản phẩm và số tiền')->visible(static::canEditOrderDetails(...))->schema([
                 ManualOrderItems::field(),
                 Repeater::make('items')
                     ->label('Mặt hàng')
@@ -177,9 +187,15 @@ class OrderResource extends Resource
                 TextInput::make('total_vnd')->label('Tổng cộng (₫)')->numeric()->minValue(0)->default(0)->required()
                     ->hidden(ManualOrderItems::hasItems(...)),
                 ManualOrderItems::total('total', 'Tổng cộng'),
-                TextInput::make('paid_vnd')->label('Đã thanh toán (₫)')->numeric()->minValue(0)->default(0)->required(),
+                TextInput::make('paid_vnd')->label('Đã thanh toán (₫)')->numeric()->minValue(0)->default(0)->required()
+                    ->visible(fn (): bool => Gate::allows('administer-panel')),
             ])->columns(2),
         ]);
+    }
+
+    private static function canEditOrderDetails(string $operation): bool
+    {
+        return $operation === 'create' || Gate::allows('administer-panel');
     }
 
     public static function table(Table $table): Table
@@ -187,22 +203,28 @@ class OrderResource extends Resource
         return $table->columns([
             TextColumn::make('number')->label('Mã đơn')->searchable()->copyable(),
             TextColumn::make('customer_name')->label('Khách hàng')->searchable(),
-            TextColumn::make('phone')->label('Điện thoại')->searchable()->copyable()->toggleable(),
-            TextColumn::make('email')->label('Email')->searchable()->toggleable(isToggledHiddenByDefault: true),
+            TextColumn::make('phone')->label('Điện thoại')->searchable()->copyable()->toggleable()
+                ->visible(fn (): bool => static::canSeeContact()),
+            TextColumn::make('email')->label('Email')->searchable()->toggleable(isToggledHiddenByDefault: true)
+                ->visible(fn (): bool => static::canSeeContact()),
             TextColumn::make('status')->label('Trạng thái')->badge()
                 ->formatStateUsing(fn (string $state) => Order::STATUSES[$state] ?? $state)
                 ->color(fn (string $state) => self::statusColor($state)),
             TextColumn::make('payment_status')->label('Thanh toán')->badge()
+                ->visible(static::canSeeAmounts(...))
                 ->formatStateUsing(fn (string $state) => Order::PAYMENT_STATUSES[$state] ?? $state)
                 ->color(fn (string $state) => self::paymentStatusColor($state)),
             TextColumn::make('total_vnd')->label('Tổng tiền')->sortable()
+                ->visible(static::canSeeAmounts(...))
                 ->formatStateUsing(self::formatVnd(...)),
             TextColumn::make('paid_vnd')->label('Đã thanh toán')->sortable()->toggleable(isToggledHiddenByDefault: true)
+                ->visible(static::canSeeAmounts(...))
                 ->formatStateUsing(self::formatVnd(...)),
             TextColumn::make('ordered_at')->label('Ngày đặt')->dateTime('d/m/Y H:i', 'Asia/Ho_Chi_Minh')->sortable(),
         ])->filters([
             SelectFilter::make('status')->label('Trạng thái')->options(Order::STATUSES),
-            SelectFilter::make('payment_status')->label('Thanh toán')->options(Order::PAYMENT_STATUSES),
+            SelectFilter::make('payment_status')->label('Thanh toán')->options(Order::PAYMENT_STATUSES)
+                ->visible(static::canSeeAmounts(...)),
             Filter::make('ordered_at')
                 ->label('Ngày đặt hàng')
                 ->schema([
@@ -217,41 +239,65 @@ class OrderResource extends Resource
         ])->recordActions([
             EditAction::make()->label('Xem & cập nhật')
                 ->using(fn (Order $record, array $data, ListOrders $livewire, OrderInventory $inventory): Order => static::withFormErrors(
-                    $livewire, fn (): Order => $inventory->update($record, $data),
+                    $livewire,
+                    fn (): Order => $inventory->update($record, Gate::allows('administer-panel')
+                        ? $data
+                        : Arr::only($data, ['customer_name', 'phone', 'email', 'shipping_address', 'notes'])),
                 )),
             Action::make('updateProgress')->label('Cập nhật tiến độ')->icon(Heroicon::OutlinedPencilSquare)
-                ->authorize(fn (Order $record): bool => static::canEdit($record))
+                ->authorize('fulfill')
                 ->fillForm(fn (Order $record): array => $record->only(['status', 'notes', 'shipping_carrier', 'tracking_number']))
                 ->schema([
-                    Select::make('status')->label('Trạng thái đơn')->options(Order::STATUSES)->required(),
+                    TextEntry::make('shipping_address')->label('Địa chỉ giao hàng')->placeholder('Chưa có địa chỉ'),
+                    TextEntry::make('shipment_items')->label('Mặt hàng')
+                        ->state(fn (Order $record): array => $record->items->map(
+                            fn (OrderItem $item): string => collect([$item->product_name, $item->variant_name, $item->sku])->filter()->join(' · ').' × '.$item->quantity,
+                        )->all())
+                        ->listWithLineBreaks()
+                        ->placeholder('Chưa có mặt hàng'),
+                    Select::make('status')->label('Trạng thái đơn')
+                        ->options(static::fulfillmentStatuses(...))
+                        ->in(fn (): array => array_keys(static::fulfillmentStatuses()))
+                        ->disabled(fn (Order $record): bool => $record->status === 'refunded' && Gate::denies('administer-panel'))
+                        ->required(),
                     ...static::shippingFields(),
                     Textarea::make('notes')->label('Ghi chú nội bộ'),
                 ])
                 ->modalSubmitActionLabel('Lưu tiến độ')
                 ->action(fn (Order $record, array $data, ListOrders $livewire, OrderInventory $inventory): Order => static::withFormErrors(
-                    $livewire, fn (): Order => $inventory->update($record, $data),
+                    $livewire,
+                    fn (): Order => $inventory->update(
+                        $record,
+                        Arr::only($data, ['status', 'notes', 'shipping_carrier', 'tracking_number']),
+                        canChangeRefundStatus: Gate::allows('administer-panel'),
+                    ),
                 ))
                 ->successNotificationTitle('Đã cập nhật tiến độ'),
             static::recordPaymentAction(),
             Action::make('history')->label('Lịch sử')->icon(Heroicon::OutlinedClock)
-                ->authorize(fn (Order $record): bool => static::canView($record))
+                ->authorize('viewHistory')
                 ->url(fn (Order $record): string => static::getUrl('history', ['record' => $record])),
             DeleteAction::make()->label('Xóa')
                 ->using(fn (Order $record, Action $action, OrderInventory $inventory): bool => static::deleteOrders($record->newCollection([$record]), $action, $inventory) === 1),
         ])->toolbarActions([
             BulkActionGroup::make([
                 BulkAction::make('updateStatus')
+                    ->authorize('fulfill', Order::class)
                     ->label('Cập nhật trạng thái')
                     ->icon(Heroicon::OutlinedArrowPath)
                     ->schema([
                         Select::make('status')
                             ->label('Trạng thái mới')
-                            ->options(Order::STATUSES)
-                            ->in(array_keys(Order::STATUSES))
+                            ->options(static::fulfillmentStatuses(...))
+                            ->in(fn (): array => array_keys(static::fulfillmentStatuses()))
                             ->required(),
                     ])
                     ->action(function (Collection $records, array $data, ListOrders $livewire, OrderInventory $inventory): void {
-                        static::withFormErrors($livewire, fn () => $inventory->updateStatus($records, $data['status']));
+                        static::withFormErrors($livewire, fn () => $inventory->updateStatus(
+                            $records,
+                            $data['status'],
+                            canChangeRefundStatus: Gate::allows('administer-panel'),
+                        ));
 
                         Notification::make()
                             ->title('Đã cập nhật trạng thái cho '.$records->count().' đơn hàng')
@@ -266,12 +312,29 @@ class OrderResource extends Resource
         ])->defaultSort('ordered_at', 'desc');
     }
 
+    private static function fulfillmentStatuses(): array
+    {
+        return Gate::allows('administer-panel') ? Order::STATUSES : Arr::except(Order::STATUSES, 'refunded');
+    }
+
+    private static function canSeeContact(): bool
+    {
+        return Gate::allows('create', Order::class) || Gate::allows('fulfill', Order::class);
+    }
+
+    private static function canSeeAmounts(): bool
+    {
+        return Gate::allows('create', Order::class) || Gate::allows('recordPayment', Order::class);
+    }
+
     /** @return list<TextInput> */
-    private static function shippingFields(): array
+    private static function shippingFields(bool $adminOnly = false): array
     {
         return [
-            TextInput::make('shipping_carrier')->label('Đơn vị vận chuyển')->maxLength(120),
+            TextInput::make('shipping_carrier')->label('Đơn vị vận chuyển')->maxLength(120)
+                ->visible(fn (): bool => ! $adminOnly || Gate::allows('administer-panel')),
             TextInput::make('tracking_number')->label('Mã vận đơn')->maxLength(100)
+                ->visible(fn (): bool => ! $adminOnly || Gate::allows('administer-panel'))
                 ->helperText('Khách xem thông tin giao vận sau khi tra cứu bằng mã đơn và số điện thoại.'),
         ];
     }
@@ -304,7 +367,7 @@ class OrderResource extends Resource
     private static function recordPaymentAction(): Action
     {
         return Action::make('recordPayment')->label('Ghi nhận thanh toán')->icon(Heroicon::OutlinedBanknotes)
-            ->authorize(fn (Order $record): bool => static::canEdit($record))
+            ->authorize('recordPayment')
             ->visible(fn (Order $record): bool => in_array($record->payment_status, OrderPayment::COLLECTION_STATES, true))
             ->fillForm(fn (Order $record): array => $record->only(['total_vnd', 'paid_vnd']))
             ->schema([

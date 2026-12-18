@@ -15,6 +15,7 @@ use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Pages\Dashboard;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\Gate;
 
 class OperationsDashboard extends Dashboard
 {
@@ -33,12 +34,14 @@ class OperationsDashboard extends Dashboard
             Action::make('newProduct')
                 ->label('Thêm sản phẩm')
                 ->icon(Heroicon::OutlinedPlusCircle)
-                ->url(ProductResource::getUrl('create')),
+                ->url(ProductResource::getUrl('create'))
+                ->authorize(fn (): bool => ProductResource::canCreate()),
             Action::make('quotes')
                 ->label('Yêu cầu báo giá')
                 ->icon(Heroicon::OutlinedInboxStack)
                 ->color('gray')
-                ->url(QuoteRequestResource::getUrl()),
+                ->url(QuoteRequestResource::getUrl())
+                ->authorize(fn (): bool => QuoteRequestResource::canViewAny()),
             Action::make('orders')
                 ->label('Đơn hàng')
                 ->icon(Heroicon::OutlinedShoppingBag)
@@ -49,12 +52,17 @@ class OperationsDashboard extends Dashboard
                 ->icon(Heroicon::OutlinedArrowUpRight)
                 ->color('gray')
                 ->outlined()
-                ->url(config('app.storefront_url'), shouldOpenInNewTab: true),
+                ->url(config('app.storefront_url'), shouldOpenInNewTab: true)
+                ->authorize('administer-panel'),
         ];
     }
 
     protected function getViewData(): array
     {
+        if (Gate::denies('administer-panel')) {
+            return [];
+        }
+
         $now = CarbonImmutable::now('Asia/Ho_Chi_Minh');
         $trendDays = [];
         $maxTrend = 1;

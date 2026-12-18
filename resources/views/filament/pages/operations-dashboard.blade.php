@@ -9,6 +9,7 @@
 @endphp
 
 <x-filament-panels::page>
+    @can('administer-panel')
     <div class="operations">
         <div class="operations-metrics" aria-label="Số liệu vận hành">
             <a class="operations-metric operations-metric-priority" href="{{ $quotesUrl }}" wire:navigate>
@@ -214,4 +215,7 @@
             </section>
         </div>
     </div>
+    @else
+        <p class="text-sm">{{ auth()->user()->adminRoleLabel() }}</p>
+    @endcan
 </x-filament-panels::page>

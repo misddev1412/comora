@@ -8,7 +8,6 @@ use BackedEnum;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
-use Filament\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -16,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use UnitEnum;
 
-class StorefrontContacts extends Page
+class StorefrontContacts extends AdministratorPage
 {
     private const CONTACT_THEME = 'forklift';
 
