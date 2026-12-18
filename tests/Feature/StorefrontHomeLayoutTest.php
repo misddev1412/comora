@@ -173,6 +173,41 @@ it('uses the published primary hotline on product and tracking pages in both the
     }
 });
 
+it('renders header, body and footer hotlines independently and preserves them when publishing content', function () {
+    Route::middleware('web')->group(base_path('routes/admin.php'));
+    $this->actingAs(User::factory()->create(['is_admin' => true]));
+    $setting = StorefrontSetting::create(['id' => 1, 'theme' => 'forklift']);
+    $header = [['name' => 'Đầu trang riêng', 'number' => '0901 111 111']];
+    $body = [['name' => 'Nội dung riêng', 'number' => '0902 222 222']];
+    $footer = [['name' => 'Chân trang riêng', 'number' => '0903 333 333']];
+    $saved = StorefrontHomeLayout::create([
+        'theme' => 'forklift', 'revision' => Str::uuid(),
+        'layout' => ['order' => ['contact'], 'sections' => ['phones' => ['items' => $body]],
+            'contact_phones' => ['header' => $header, 'footer' => $footer]],
+    ]);
+
+    $this->get('/')->assertOk()->assertSeeInOrder([
+        'id=salesList', 'tel:0901111111', 'id="contact"', 'tel:0902222222', 'id=numbers', 'tel:0903333333',
+    ], false);
+
+    $nextBody = [['name' => 'Nội dung sau xuất bản', 'number' => '0904 444 444']];
+    $this->putJson('/live-edit-storefront', [
+        'theme' => 'forklift', 'revision' => $saved->revision,
+        'layout' => ['order' => ['contact'], 'sections' => ['phones' => ['items' => $nextBody]]],
+    ])->assertOk();
+    expect($saved->fresh()->layout['contact_phones']['header'])->toBe($header)
+        ->and($saved->fresh()->layout['contact_phones']['footer'])->toBe($footer)
+        ->and($saved->fresh()->layout['sections']['phones']['items'])->toBe($nextBody);
+
+    foreach (['forklift', 'classic'] as $theme) {
+        $setting->update(['theme' => $theme]);
+        $this->app->forgetScopedInstances();
+        $this->get('/tra-cuu-don-hang')->assertOk()
+            ->assertSeeInOrder(['tel:0901111111', 'tel:0904444444', 'tel:0903333333'], false)
+            ->assertDontSee('tel:0902222222');
+    }
+});
+
 it('accepts sparse overrides and rejects unknown fields, invalid colors and duplicate sections', function () {
     $home = new HomeLayout('classic');
     $layout = [

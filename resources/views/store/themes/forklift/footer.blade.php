@@ -39,8 +39,8 @@
 <h3>TRỤ SỞ CHÍNH</h3>
 <p class=infoLine data-i="office">
 <strong class="footerKey">Văn phòng giao dịch:</strong> 37/6 Khu Phố Tây, Phường Vĩnh Phú, Thị Xã Thuận An, Tỉnh Bình Dương</p>
-<div id=numbers data-item-list="phones" data-phone-footer data-hide-empty="phones" @if (!$homeLayout->items('phones')) hidden @endif>
-@include('store.themes.forklift.home-sections.phone-list', ['footerPhones' => true])
+<div id=numbers @if (!$storePhones['footer']) hidden @endif>
+@include('store.themes.forklift.home-sections.phone-list', ['footerPhones' => true, 'phoneItems' => $storePhones['footer']])
 </div>
 </div>
 <div class=officeMap>
@@ -72,6 +72,9 @@
     @endif
 @endforeach
 </div>
+<template data-body-contacts data-item-list="phones">
+@include('store.themes.forklift.home-sections.phone-list', ['phoneItems' => $storePhones['body']])
+</template>
 <dialog>
 <button class=close aria-label="Đóng" onclick="this.parentNode.close()">×</button>
 <div id=panel>

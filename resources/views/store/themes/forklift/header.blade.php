@@ -12,18 +12,18 @@
 <button type="submit">Tìm kiếm</button>
 </form>
 @php
-    $primaryPhone = $homeLayout->items('phones')[0] ?? null;
+    $primaryPhone = $storePhones['header'][0] ?? null;
 @endphp
-<div class=salesMenu data-hide-empty="phones" @if (!$primaryPhone) hidden @endif>
+<div class=salesMenu @if (!$primaryPhone) hidden @endif>
 <button class=hot aria-label="Liên hệ tư vấn" aria-expanded="false" aria-controls="salesList" data-i="phone">
 <div>
-<small>Tư vấn · <strong data-primary-phone="name">{{ $primaryPhone['name'] ?? '' }}</strong></small><span data-primary-phone="number">{{ $primaryPhone['number'] ?? '' }}</span></div>
+<small>Tư vấn · <strong>{{ $primaryPhone['name'] ?? '' }}</strong></small><span>{{ $primaryPhone['number'] ?? '' }}</span></div>
 <svg class=chev viewBox="0 0 24 24" aria-hidden=true>
 <path d="m6 9 6 6 6-6"/>
 </svg>
 </button>
-<div id=salesList class=phones data-item-list="phones" inert>
-@include('store.themes.forklift.home-sections.phone-list')
+<div id=salesList class=phones inert>
+@include('store.themes.forklift.home-sections.phone-list', ['phoneItems' => $storePhones['header']])
 </div>
 </div>
 <button data-i="cart" onclick="basket()">Giỏ hàng <b id=count>{{ array_sum(session('quote.cart', [])) }}</b>

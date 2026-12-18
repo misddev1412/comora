@@ -55,15 +55,22 @@ class ContentAdminTest extends AdminTestCase
         $form = Livewire::test(StorefrontContacts::class);
         $firstPhone = array_values($form->instance()->data['phones'])[0];
         $this->assertSame(['name' => 'Hotline cũ', 'number' => '0911 222 333'], $firstPhone);
+        $this->assertSame($firstPhone, array_values($form->instance()->data['header'])[0]);
+        $this->assertSame($firstPhone, array_values($form->instance()->data['footer'])[0]);
         $form->fillForm(['phones' => [['name' => 'Kho', 'number' => '09------']]])->call('save')->assertHasErrors();
         $this->assertSame('0911 222 333', $record->fresh()->layout['sections']['phones']['data']['number-1']);
 
         $phones = [['name' => 'Kho', 'number' => '+84 912 345 678'], ['name' => 'Kỹ thuật', 'number' => '0901 223 344']];
-        $form->fillForm(['phones' => $phones])->call('save')->assertHasNoErrors();
+        $header = [['name' => 'Đầu trang', 'number' => '0901 111 111']];
+        $footer = [['name' => 'Chân trang', 'number' => '0903 333 333']];
+        $form->fillForm(['header' => $header, 'phones' => $phones, 'footer' => $footer])->call('save')->assertHasNoErrors();
+        $form->fillForm(['footer' => []])->call('save')->assertHasNoErrors();
         $stale->fillForm(['phones' => [['name' => 'Bản cũ', 'number' => '0999 999 999']]])
             ->call('save')->assertHasErrors('data.phones');
         $layout = $record->fresh()->layout;
         $this->assertSame($phones, $layout['sections']['phones']['items']);
+        $this->assertSame($header, $layout['contact_phones']['header']);
+        $this->assertSame([], $layout['contact_phones']['footer']);
         $this->assertSame(['hero'], $layout['order']);
         $this->assertSame('Tiêu đề giữ nguyên', $layout['sections']['hero']['text']['title']);
         $this->assertSame(['side' => 'left'], $layout['dock']);

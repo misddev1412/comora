@@ -36,9 +36,10 @@ const dialog = $('#panel').closest('dialog')
 const themeAsset = name => document.body.dataset.themeAssets + '/' + name
 const cartUrl = document.body.dataset.cartUrl
 const csrf = $('meta[name="csrf-token"]').content
-const contacts = () => $('#salesList').innerHTML
+const bodyContacts = $('[data-body-contacts]')
+const contacts = () => bodyContacts.innerHTML
 const primaryPhone = () => {
-    const link = $('#salesList a')
+    const link = bodyContacts.content.querySelector('a')
     return [escapeHtml(link?.getAttribute('href')), escapeHtml(link?.querySelector('[data-item-text="number"]')?.textContent)]
 }
 const money = value => value.toLocaleString('vi-VN') + ' ₫'

@@ -183,8 +183,11 @@ class StorefrontLiveEditorController extends Controller
         $home = new HomeLayout($storefront->theme);
         $layout = $request->validate($home->rules($request->input('layout.order')))['layout'];
         $layout['sections'] = array_intersect_key($layout['sections'], array_flip([...$layout['order'], 'phones']));
-        if ($storefront->theme === 'forklift' && isset($home->layout['sections']['phones'])) {
-            $layout['sections']['phones'] ??= $home->layout['sections']['phones'];
+        if ($storefront->theme === 'forklift') {
+            if (isset($home->layout['sections']['phones'])) {
+                $layout['sections']['phones'] ??= $home->layout['sections']['phones'];
+            }
+            $layout['contact_phones'] = $home->outerPhones();
         }
         $revision = StorefrontHomeLayout::publishRevision($storefront->theme, $data['revision'], $layout);
 

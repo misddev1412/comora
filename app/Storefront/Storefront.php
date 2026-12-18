@@ -92,14 +92,18 @@ class Storefront
             $data['homeLayout'] ??= new HomeLayout($this->theme);
         }
         $contactLayout = $this->theme === 'forklift' ? $data['homeLayout'] : new HomeLayout('forklift');
-        $phone = $contactLayout->items('phones')[0]['number'] ?? null;
+        $phones = $contactLayout->outerPhones() + ['body' => $contactLayout->items('phones')];
 
         return view()->first([$name, "store.{$page}"], $data + [
             'storefront' => $this,
             'storeName' => $this->option('name', 'MGA Forklift'),
             'storeLogo' => $logo,
-            'storePhone' => $phone,
-            'storePhoneUrl' => filled($phone) ? 'tel:'.preg_replace('/[^+0-9]/', '', $phone) : null,
+            'storePhones' => $phones,
+            'storePhoneUrls' => array_map(static function (array $items): ?string {
+                $phone = $items[0]['number'] ?? null;
+
+                return filled($phone) ? 'tel:'.preg_replace('/[^+0-9]/', '', $phone) : null;
+            }, $phones),
             'storeMenus' => StorefrontMenus::linksForTheme($this->theme, (bool) ($data['homePreview'] ?? false)),
         ]);
     }

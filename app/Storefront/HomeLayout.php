@@ -124,6 +124,17 @@ class HomeLayout
         return $this->layout['sections'][$section]['data'][$field] ?? $default;
     }
 
+    /** @return array{header: array, footer: array} */
+    public function outerPhones(): array
+    {
+        $legacy = $this->items('phones');
+
+        return [
+            'header' => $this->layout['contact_phones']['header'] ?? $legacy,
+            'footer' => $this->layout['contact_phones']['footer'] ?? $legacy,
+        ];
+    }
+
     public function items(string $section): array
     {
         if (isset($this->layout['sections'][$section]['items'])) {

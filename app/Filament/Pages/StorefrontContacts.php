@@ -36,23 +36,31 @@ class StorefrontContacts extends AdministratorPage
     {
         $home = new HomeLayout(self::CONTACT_THEME);
         $this->revision = $home->revision;
-        $this->form->fill(['phones' => $home->items('phones')]);
+        $this->form->fill(['phones' => $home->items('phones'), ...$home->outerPhones()]);
     }
 
     public function form(Schema $schema): Schema
     {
         return $schema->components([
-            Section::make('Số điện thoại tư vấn')
-                ->description('Số đứng đầu dùng cho các nút gọi chính trên cửa hàng. Giao diện MGA hiển thị cả danh sách tư vấn viên.')
-                ->schema([
-                    Repeater::make('phones')->label('Tư vấn viên')->defaultItems(0)->maxItems(HomeLayout::ITEM_LIMIT)
-                        ->reorderableWithButtons()->addActionLabel('Thêm số điện thoại')->columns(['md' => 2])->schema([
-                            TextInput::make('name')->label('Tên tư vấn viên')->required()->maxLength(500),
-                            TextInput::make('number')->label('Số điện thoại')->placeholder('0901 234 567')->tel()
-                                ->telRegex(HomeLayout::HOTLINE_PATTERN)->required()->maxLength(21),
-                        ]),
-                ]),
+            Section::make('Đầu trang (Header)')
+                ->description('Số đầu tiên hiện cạnh menu. Giao diện MGA mở danh sách khi bấm vào số đó.')
+                ->schema([$this->phonesField('header')]),
+            Section::make('Nội dung (Body)')
+                ->description('Dùng cho khối liên hệ trên trang chủ và nút gọi trong trang sản phẩm, tra cứu đơn.')
+                ->schema([$this->phonesField('phones')]),
+            Section::make('Chân trang (Footer)')
+                ->schema([$this->phonesField('footer')]),
         ])->statePath('data');
+    }
+
+    private function phonesField(string $field): Repeater
+    {
+        return Repeater::make($field)->label('Số điện thoại')->defaultItems(0)->maxItems(HomeLayout::ITEM_LIMIT)
+            ->reorderableWithButtons()->addActionLabel('Thêm số điện thoại')->columns(['md' => 2])->schema([
+                TextInput::make('name')->label('Tên tư vấn viên hoặc bộ phận')->required()->maxLength(500),
+                TextInput::make('number')->label('Số điện thoại')->placeholder('0901 234 567')->tel()
+                    ->telRegex(HomeLayout::HOTLINE_PATTERN)->required()->maxLength(21),
+            ]);
     }
 
     public function save(): void
@@ -61,6 +69,7 @@ class StorefrontContacts extends AdministratorPage
         $home = new HomeLayout(self::CONTACT_THEME);
         $layout = $home->layout;
         $layout['sections']['phones']['items'] = $state['phones'];
+        $layout['contact_phones'] = ['header' => $state['header'], 'footer' => $state['footer']];
 
         $revision = StorefrontHomeLayout::publishRevision(self::CONTACT_THEME, $this->revision, $layout);
         if ($revision === null) {

@@ -56,8 +56,8 @@
                     <h2>Cần hỗ trợ?</h2>
                     <p>Nếu chưa có mã đơn, liên hệ MGA để được hỗ trợ tra cứu.</p>
                 @endif
-                @if ($storePhoneUrl)
-                    <a class="sub-link" href="{{ $storePhoneUrl }}">Gọi {{ $storePhone }}</a>
+                @if ($storePhoneUrls['body'])
+                    <a class="sub-link" href="{{ $storePhoneUrls['body'] }}">Gọi {{ $storePhones['body'][0]['number'] }}</a>
                 @endif
             </aside>
         @endif

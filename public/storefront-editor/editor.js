@@ -859,8 +859,9 @@
                 renderPreviewCatalog(container, items);
                 continue;
             }
-            const template = get(`item-template-${container.hasAttribute('data-phone-footer') ? 'phone-footer' : type}`);
-            container.replaceChildren(...items.map((item, position) => {
+            const template = get(`item-template-${type}`);
+            const target = container instanceof doc.defaultView.HTMLTemplateElement ? container.content : container;
+            target.replaceChildren(...items.map((item, position) => {
                 const node = doc.importNode(template.content.firstElementChild, true);
                 node.dataset.previewItem = position;
                 if (type === 'services') {
@@ -878,9 +879,6 @@
             }));
         }
         for (const el of doc.querySelectorAll(`[data-hide-empty="${section}"]`)) el.hidden = items.length === 0;
-        if (section === 'phones') {
-            for (const el of doc.querySelectorAll('[data-primary-phone]')) el.textContent = items[0]?.[el.dataset.primaryPhone] ?? '';
-        }
         selectSlide(section, index);
     }
 
@@ -1579,15 +1577,6 @@
         for (const node of doc.querySelectorAll('[data-home-data]')) registerData(node);
         for (const element of container.children) registerBlock(element);
 
-        const primaryPhone = doc.querySelector('header [data-primary-phone]')?.closest('button');
-        if (primaryPhone) {
-            primaryPhone.dataset.editPrimaryPhone = '';
-            primaryPhone.title = 'Sửa tư vấn viên và số điện thoại';
-            primaryPhone.setAttribute('aria-label', primaryPhone.title);
-            primaryPhone.removeAttribute('aria-expanded');
-            primaryPhone.removeAttribute('aria-controls');
-        }
-
         function editSidebar(event) {
             const item = event.target.closest(sidebarEditSelector);
             if (!item || saving || !root) return;
@@ -1600,12 +1589,6 @@
             if (event.key === 'Enter') editSidebar(event);
         }, true);
         doc.addEventListener('click', event => {
-            if (event.target.closest('button[data-edit-primary-phone]')) {
-                event.preventDefault();
-                event.stopImmediatePropagation();
-                editPrimaryPhone();
-                return;
-            }
             if (event.target.closest('[data-category-retry]')) return;
             if (event.target.closest('#mobile-navigation, [data-mobile-menu-open], [data-directory] > summary, .directory-sidebar > details > summary') &&
                 !event.target.closest('#mobile-navigation a')) return;
@@ -1810,7 +1793,7 @@
         });
     }
 
-    function editPrimaryPhone(scroll = false) {
+    function editBodyPhones(scroll = false) {
         if (!root || saving) return;
         if (!draft.order.includes('phones')) {
             if (draft.order.length >= settings.sectionLimit) {
@@ -1823,7 +1806,7 @@
         editItem('phones', 0);
     }
 
-    get('edit-hotlines')?.addEventListener('click', () => editPrimaryPhone(true));
+    get('edit-hotlines')?.addEventListener('click', () => editBodyPhones(true));
 
     function restoreLayout(layout, message) {
         draft = layout;

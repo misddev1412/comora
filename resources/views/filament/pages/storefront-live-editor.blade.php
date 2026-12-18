@@ -40,7 +40,8 @@
                 <section class="records" id="dock-controls">
                     <h2>Hotline và nút nổi</h2>
                     <div class="record-actions">
-                        <button type="button" id="edit-hotlines" disabled>Sửa số điện thoại</button>
+                        <button type="button" id="edit-hotlines" disabled>Sửa số điện thoại trong nội dung</button>
+                        <a href="{{ \App\Filament\Pages\StorefrontContacts::getUrl(panel: 'admin') }}">Sửa số đầu và chân trang</a>
                     </div>
                     <div class="dock-fields">
                         <label for="dock-side">Cạnh màn hình</label>
@@ -202,7 +203,6 @@
 
     @if ($home->itemLists)
         <template id="item-template-phones">@include('store.themes.forklift.home-items.phone', ['item' => []])</template>
-        <template id="item-template-phone-footer">@include('store.themes.forklift.home-items.phone', ['item' => [], 'footerPhones' => true])</template>
         <template id="item-template-videos">@include('store.themes.forklift.home-items.video', ['item' => []])</template>
         <template id="item-template-brands">@include('store.themes.forklift.home-items.brand', ['item' => []])</template>
         <template id="item-template-reviews">@include('store.themes.forklift.home-items.review', ['item' => []])</template>
