@@ -10,6 +10,7 @@ use App\Filament\Pages\AdminThemeBuilder;
 use App\Filament\Pages\AdminThemePreview;
 use App\Filament\Pages\ManageStorefrontMenus;
 use App\Filament\Pages\OperationsDashboard;
+use App\Filament\Pages\PaymentReconciliation;
 use App\Filament\Pages\StorefrontAppearance;
 use App\Filament\Pages\StorefrontContacts;
 use Filament\Actions\Action;
@@ -74,7 +75,7 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarWidth('16rem')
             ->sidebarCollapsibleOnDesktop()
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
-            ->pages([OperationsDashboard::class, StorefrontAppearance::class, StorefrontContacts::class, ManageStorefrontMenus::class, AdminThemeBuilder::class, AdminThemePreview::class, AccountActivities::class])
+            ->pages([OperationsDashboard::class, StorefrontAppearance::class, StorefrontContacts::class, ManageStorefrontMenus::class, AdminThemeBuilder::class, AdminThemePreview::class, AccountActivities::class, PaymentReconciliation::class])
             ->middleware([
                 DisableBladeIconComponents::class,
                 EncryptCookies::class,

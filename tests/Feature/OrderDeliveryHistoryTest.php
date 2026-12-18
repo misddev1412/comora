@@ -74,7 +74,7 @@ class OrderDeliveryHistoryTest extends AdminTestCase
         $this->get($historyUrl)->assertOk()->assertSee('Lịch sử thông tin giao hàng');
 
         $this->actingAs(User::factory()->create(['staff_role' => 'warehouse']));
-        $this->get($deliveryUrl)->assertOk()->assertSee('456 Địa chỉ riêng')->assertDontSee('Đối soát thanh toán');
+        $this->get($deliveryUrl)->assertOk()->assertSee('456 Địa chỉ riêng')->assertDontSee('>Đối soát thanh toán</h2>', escape: false);
         Livewire::test(ListOrders::class)->assertActionVisible(TestAction::make('deliveryHistory')->table($order))
             ->assertActionHidden(TestAction::make('edit')->table($order));
 
