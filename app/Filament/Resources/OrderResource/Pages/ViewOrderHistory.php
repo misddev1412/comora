@@ -4,6 +4,7 @@ namespace App\Filament\Resources\OrderResource\Pages;
 
 use App\Filament\Resources\OrderResource;
 use App\Models\Order;
+use App\Models\OrderActivity;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
@@ -42,6 +43,9 @@ class ViewOrderHistory extends Page
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('deliveryHistory')->label('Lịch sử thông tin giao hàng')->icon(Heroicon::OutlinedClock)
+                ->authorize(fn (): bool => Gate::allows('viewDeliveryHistory', $this->getRecord()))
+                ->url(fn (): string => OrderResource::getUrl('delivery-history', ['record' => $this->getRecord()])),
             Action::make('orders')->label('Về danh sách đơn hàng')->icon(Heroicon::OutlinedArrowLeft)
                 ->color('gray')->outlined()->url(OrderResource::getUrl(parameters: ['search' => $this->getRecord()->number])),
         ];
@@ -54,7 +58,7 @@ class ViewOrderHistory extends Page
         return [
             'order' => $order,
             'payments' => $order->paymentEntries()->latest('id')->paginate(20, pageName: 'paymentPage'),
-            'activities' => $order->activities()->latest('id')->paginate(20),
+            'activities' => $order->activities()->where('event', '!=', OrderActivity::DELIVERY_UPDATED)->latest('id')->paginate(20),
         ];
     }
 

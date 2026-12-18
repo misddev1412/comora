@@ -113,8 +113,17 @@ class OrderInventory
 
         $order->save();
 
-        if ($event === 'created' || $order->wasChanged(array_keys(OrderActivity::FIELDS))) {
-            OrderActivity::record($order->refresh(), $event, $before);
+        $recordOrderChange = $event === 'created' || $order->wasChanged(array_keys(OrderActivity::FIELDS));
+        $recordDeliveryChange = $event === 'updated' && $order->wasChanged(array_keys(OrderActivity::DELIVERY_FIELDS));
+
+        if ($recordOrderChange || $recordDeliveryChange) {
+            $order->refresh();
+        }
+        if ($recordOrderChange) {
+            OrderActivity::record($order, $event, $before);
+        }
+        if ($recordDeliveryChange) {
+            OrderActivity::record($order, OrderActivity::DELIVERY_UPDATED, $before);
         }
 
         return $order;

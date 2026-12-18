@@ -5,6 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Forms\CustomerPhoneField;
 use App\Filament\Forms\ManualOrderItems;
 use App\Filament\Resources\OrderResource\Pages\ListOrders;
+use App\Filament\Resources\OrderResource\Pages\ViewDeliveryHistory;
 use App\Filament\Resources\OrderResource\Pages\ViewOrderHistory;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -289,6 +290,9 @@ class OrderResource extends Resource
             Action::make('history')->label('Lịch sử')->icon(Heroicon::OutlinedClock)
                 ->authorize('viewHistory')
                 ->url(fn (Order $record): string => static::getUrl('history', ['record' => $record])),
+            Action::make('deliveryHistory')->label('Lịch sử thông tin giao hàng')->icon(Heroicon::OutlinedClock)
+                ->authorize('viewDeliveryHistory')
+                ->url(fn (Order $record): string => static::getUrl('delivery-history', ['record' => $record])),
             DeleteAction::make()->label('Xóa')
                 ->using(fn (Order $record, Action $action, OrderInventory $inventory): bool => static::deleteOrders($record->newCollection([$record]), $action, $inventory) === 1),
         ])->toolbarActions([
@@ -408,6 +412,10 @@ class OrderResource extends Resource
 
     public static function getPages(): array
     {
-        return ['index' => ListOrders::route('/'), 'history' => ViewOrderHistory::route('/{record}/history')];
+        return [
+            'index' => ListOrders::route('/'),
+            'history' => ViewOrderHistory::route('/{record}/history'),
+            'delivery-history' => ViewDeliveryHistory::route('/{record}/delivery-history'),
+        ];
     }
 }

@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Filament\Resources\OrderResource\Pages;
+
+use App\Filament\Resources\OrderResource;
+use App\Models\Order;
+use App\Models\OrderActivity;
+use Filament\Actions\Action;
+use Filament\Resources\Pages\Concerns\InteractsWithRecord;
+use Filament\Resources\Pages\Page;
+use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\Gate;
+use Livewire\WithPagination;
+
+class ViewDeliveryHistory extends Page
+{
+    use InteractsWithRecord;
+    use WithPagination;
+
+    protected static string $resource = OrderResource::class;
+
+    protected static ?string $title = 'Lịch sử thông tin giao hàng';
+
+    protected string $view = 'filament.pages.delivery-history';
+
+    public function mount(int|string $record): void
+    {
+        $this->record = $this->resolveRecord($record);
+    }
+
+    public static function canAccess(array $parameters = []): bool
+    {
+        $record = $parameters['record'] ?? null;
+
+        return $record instanceof Order && Gate::allows('viewDeliveryHistory', $record);
+    }
+
+    public function getSubheading(): string
+    {
+        return $this->getRecord()->number;
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('orders')->label('Về danh sách đơn hàng')->icon(Heroicon::OutlinedArrowLeft)
+                ->color('gray')->outlined()->url(OrderResource::getUrl(parameters: ['search' => $this->getRecord()->number])),
+        ];
+    }
+
+    protected function getViewData(): array
+    {
+        return [
+            'activities' => $this->getRecord()->activities()->where('event', OrderActivity::DELIVERY_UPDATED)->latest('id')->paginate(20),
+        ];
+    }
+}

@@ -41,6 +41,11 @@ class OrderPolicy
         return $user->hasAdminRole('accounting');
     }
 
+    public function viewDeliveryHistory(User $user): bool
+    {
+        return $user->hasAdminRole('sales', 'warehouse');
+    }
+
     public function delete(User $user): bool
     {
         return $user->is_admin === true;

@@ -16,10 +16,18 @@ class OrderActivity extends Model
         'tracking_number' => 'Mã vận đơn',
     ];
 
+    public const DELIVERY_FIELDS = [
+        'phone' => 'Số điện thoại',
+        'shipping_address' => 'Địa chỉ giao hàng',
+    ];
+
+    public const DELIVERY_UPDATED = 'delivery_updated';
+
     public const EVENTS = [
         'created' => 'Tạo đơn hàng',
         'created_from_quote' => 'Tạo đơn từ báo giá',
         'updated' => 'Cập nhật đơn hàng',
+        self::DELIVERY_UPDATED => 'Sửa thông tin giao hàng',
         'payment_recorded' => 'Ghi nhận thanh toán',
         'refund_recorded' => 'Ghi nhận hoàn tiền',
         'deleted' => 'Xóa đơn hàng',
@@ -37,7 +45,8 @@ class OrderActivity extends Model
     public static function record(Order $order, string $event, array $before): void
     {
         $changes = [];
-        foreach (array_keys(self::FIELDS) as $field) {
+        $fields = $event === self::DELIVERY_UPDATED ? self::DELIVERY_FIELDS : self::FIELDS;
+        foreach (array_keys($fields) as $field) {
             $previous = $before[$field] ?? null;
             $current = $event === 'deleted' ? null : $order->getRawOriginal($field);
             if ($current !== $previous) {
