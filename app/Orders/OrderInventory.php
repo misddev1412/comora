@@ -30,21 +30,6 @@ class OrderInventory
         return $this->apply($order, ['status' => $status], 'created');
     }
 
-    public function recordPayment(Order $record, string $paid): Order
-    {
-        return DB::transaction(function () use ($record, $paid): Order {
-            $order = Order::query()->lockForUpdate()->findOrFail($record->getKey());
-            if (! in_array($order->payment_status, OrderPayment::COLLECTION_STATES, true)) {
-                throw ValidationException::withMessages(['paid_vnd' => 'Thông tin thanh toán đã thay đổi. Kiểm tra lại trạng thái và tổng tiền đơn.']);
-            }
-
-            return $this->apply($order, [
-                'paid_vnd' => $paid,
-                'payment_status' => OrderPayment::statusForAmounts($paid, $order->total_vnd),
-            ], 'payment_recorded');
-        }, 3);
-    }
-
     /** @param Collection<int, Order> $records */
     public function updateStatus(Collection $records, string $status, bool $canChangeRefundStatus = true): void
     {
@@ -65,6 +50,11 @@ class OrderInventory
                 if ($order->stock_deductions !== null) {
                     throw ValidationException::withMessages([
                         'status' => 'Đơn '.$order->number.' đã trừ tồn kho. Hãy hủy đơn để hoàn tồn trước khi xóa.',
+                    ]);
+                }
+                if ($order->paymentEntries()->exists()) {
+                    throw ValidationException::withMessages([
+                        'status' => 'Đơn '.$order->number.' có giao dịch thanh toán. Hãy giữ đơn để đối soát.',
                     ]);
                 }
                 OrderActivity::record($order, 'deleted', $order->getRawOriginal());
@@ -92,10 +82,22 @@ class OrderInventory
         $before = $event === 'created' ? [] : $order->getRawOriginal();
         $previousStatus = $order->status;
         $order->fill($data);
-        if ($event === 'updated' && $order->isDirty(OrderPayment::FIELDS)) {
-            $payment = $order->only(OrderPayment::FIELDS);
-            if (OrderPayment::changed($before, $payment)) {
-                OrderPayment::validate($payment);
+        if ($event === 'updated' && OrderPayment::changed($before, $order->only(OrderPayment::FIELDS))) {
+            if ($order->paymentEntries()->exists()) {
+                if (OrderPayment::amount($before['paid_vnd']) !== OrderPayment::amount($order->paid_vnd) || $order->isDirty('payment_status')) {
+                    throw ValidationException::withMessages(['total_vnd' => 'Hãy dùng thao tác thu hoặc hoàn tiền để thay đổi số tiền đã thu.']);
+                }
+
+                if (OrderPayment::amount($order->paid_vnd) > OrderPayment::amount($order->total_vnd)) {
+                    throw ValidationException::withMessages(['total_vnd' => 'Tổng tiền đơn không được thấp hơn số tiền đã thu ròng.']);
+                }
+
+                $status = OrderPayment::statusForAmounts($order->paid_vnd, $order->total_vnd);
+                if ($before['payment_status'] !== 'refunded' || $status !== 'pending') {
+                    $order->payment_status = $status;
+                }
+            } else {
+                OrderPayment::validate($order->only(OrderPayment::FIELDS));
             }
         }
         $status = $order->status;

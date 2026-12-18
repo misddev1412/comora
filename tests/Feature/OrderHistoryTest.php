@@ -12,7 +12,7 @@ use App\Models\Product;
 use App\Models\QuoteRequest;
 use App\Models\User;
 use App\Orders\CreateOrderFromQuote;
-use App\Orders\OrderInventory;
+use App\Orders\ReconcileOrderPayment;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Str;
@@ -38,9 +38,12 @@ class OrderHistoryTest extends AdminTestCase
             ->assertHasNoTableBulkActionErrors();
         $this->actingAs($accountant);
         $payment = TestAction::make('recordPayment')->table($order);
-        foreach (['400.25', '400.25', '1000.50'] as $paid) {
-            Livewire::test(ListOrders::class)->callAction($payment, ['paid_vnd' => $paid])->assertHasNoActionErrors();
-        }
+        $first = ['amount_vnd' => '400.25', 'method' => 'bank_transfer', 'reference' => 'PAY-FIRST'];
+        Livewire::test(ListOrders::class)->callAction($payment, $first)->assertHasNoActionErrors();
+        Livewire::test(ListOrders::class)->callAction($payment, $first)->assertHasActionErrors(['reference']);
+        Livewire::test(ListOrders::class)->callAction($payment, [
+            'amount_vnd' => '600.25', 'method' => 'bank_transfer', 'reference' => 'PAY-SECOND',
+        ])->assertHasNoActionErrors();
 
         $history = $order->activities()->orderBy('id')->get();
         $this->assertSame(['created', 'updated', 'payment_recorded', 'payment_recorded'], $history->pluck('event')->all());
@@ -87,15 +90,16 @@ class OrderHistoryTest extends AdminTestCase
 
     public function test_history_paginates_only_the_current_orders_changes(): void
     {
-        $this->actingAs(User::factory()->create(['is_admin' => true, 'name' => 'Người cập nhật']));
+        $admin = User::factory()->create(['is_admin' => true, 'name' => 'Người cập nhật']);
+        $this->actingAs($admin);
         $data = ['customer_name' => 'Khách kiểm thử', 'subtotal_vnd' => 1000, 'total_vnd' => 1000, 'ordered_at' => now()];
         $order = Order::create($data + ['number' => 'DH-HISTORY-PAGES']);
         $other = Order::create($data + ['number' => 'DH-HISTORY-OTHER']);
-        $inventory = app(OrderInventory::class);
-        foreach (range(1, 21) as $paid) {
-            $inventory->recordPayment($order, (string) $paid);
+        $payments = app(ReconcileOrderPayment::class);
+        foreach (range(1, 21) as $payment) {
+            $payments->record($order, 'receipt', ['amount_vnd' => '1', 'method' => 'cash', 'reference' => 'REF-'.$payment], $admin);
         }
-        $inventory->recordPayment($other, '999');
+        $payments->record($other, 'receipt', ['amount_vnd' => '999', 'method' => 'cash', 'reference' => 'OTHER'], $admin);
 
         Livewire::test(ViewOrderHistory::class, ['record' => $order->id])
             ->assertSee('20 ₫ → 21 ₫')->assertDontSee('0 ₫ → 1 ₫')->assertDontSee('0 ₫ → 999 ₫')

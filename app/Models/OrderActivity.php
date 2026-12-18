@@ -21,6 +21,7 @@ class OrderActivity extends Model
         'created_from_quote' => 'Tạo đơn từ báo giá',
         'updated' => 'Cập nhật đơn hàng',
         'payment_recorded' => 'Ghi nhận thanh toán',
+        'refund_recorded' => 'Ghi nhận hoàn tiền',
         'deleted' => 'Xóa đơn hàng',
     ];
 

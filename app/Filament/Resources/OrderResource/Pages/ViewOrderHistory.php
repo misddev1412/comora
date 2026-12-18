@@ -49,7 +49,13 @@ class ViewOrderHistory extends Page
 
     protected function getViewData(): array
     {
-        return ['activities' => $this->getRecord()->activities()->latest('id')->paginate(20)];
+        $order = $this->getRecord();
+
+        return [
+            'order' => $order,
+            'payments' => $order->paymentEntries()->latest('id')->paginate(20, pageName: 'paymentPage'),
+            'activities' => $order->activities()->latest('id')->paginate(20),
+        ];
     }
 
     public static function formatValue(string $field, mixed $value): string

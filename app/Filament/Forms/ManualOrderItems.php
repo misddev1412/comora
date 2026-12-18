@@ -73,6 +73,6 @@ class ManualOrderItems
 
     private static function format(?int $hundredths): string
     {
-        return $hundredths === null ? '—' : OrderResource::formatVnd(CreateManualOrder::decimal($hundredths));
+        return $hundredths === null ? '—' : OrderResource::formatVnd(OrderPayment::decimal($hundredths));
     }
 }

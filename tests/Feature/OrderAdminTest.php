@@ -330,14 +330,14 @@ class OrderAdminTest extends AdminTestCase
         ])->refresh();
         $action = TestAction::make('recordPayment')->table($order);
 
-        Livewire::test(ListOrders::class)->callAction($action, ['paid_vnd' => '120000.46'])
-            ->assertHasFormErrors(['paid_vnd' => 'max']);
+        Livewire::test(ListOrders::class)->callAction($action, ['amount_vnd' => '120000.46', 'method' => 'cash', 'reference' => 'TOO-MUCH'])
+            ->assertHasFormErrors(['amount_vnd']);
         $this->assertSame('0.00', $order->fresh()->paid_vnd);
 
-        Livewire::test(ListOrders::class)->callAction($action, ['paid_vnd' => '50000.45'])->assertHasNoFormErrors();
+        Livewire::test(ListOrders::class)->callAction($action, ['amount_vnd' => '50000.45', 'method' => 'cash', 'reference' => 'FIRST'])->assertHasNoFormErrors();
         $this->assertSame('partially_paid', $order->fresh()->payment_status);
 
-        Livewire::test(ListOrders::class)->callAction($action, ['paid_vnd' => '120000.45'])->assertHasNoFormErrors();
+        Livewire::test(ListOrders::class)->callAction($action, ['amount_vnd' => '70000.00', 'method' => 'cash', 'reference' => 'SECOND'])->assertHasNoFormErrors();
         $order->refresh();
         $this->assertSame('120000.45', $order->paid_vnd);
         $this->assertSame('paid', $order->payment_status);

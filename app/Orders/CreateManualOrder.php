@@ -34,7 +34,7 @@ class CreateManualOrder
         }
 
         $paid = $data['paid_vnd'] ?? 0;
-        $total = self::decimal($totals['total']);
+        $total = OrderPayment::decimal($totals['total']);
         $paymentStatus = OrderPayment::statusForAmounts($paid, $total);
 
         return DB::transaction(function () use ($data, $items, $totals, $total, $paid, $paymentStatus): Order {
@@ -56,14 +56,14 @@ class CreateManualOrder
                     'variant_name' => $variant?->name,
                     'sku' => $variant ? $variant->sku : $product->sku,
                     'quantity' => (int) $item['quantity'],
-                    'unit_price_vnd' => self::decimal(OrderPayment::amount($item['unit_price_vnd'])),
-                    'total_vnd' => self::decimal(self::lineTotal($item)),
+                    'unit_price_vnd' => OrderPayment::decimal(OrderPayment::amount($item['unit_price_vnd'])),
+                    'total_vnd' => OrderPayment::decimal(self::lineTotal($item)),
                 ];
             }
 
             $order = Order::create(array_replace($data, [
                 'status' => 'pending',
-                'subtotal_vnd' => self::decimal($totals['subtotal']),
+                'subtotal_vnd' => OrderPayment::decimal($totals['subtotal']),
                 'total_vnd' => $total,
                 'paid_vnd' => $paid,
                 'payment_status' => $paymentStatus,
@@ -105,10 +105,5 @@ class CreateManualOrder
         $quantity = filter_var($item['quantity'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 2147483647]]);
 
         return $price === null || $quantity === false || $price > intdiv(self::MAX_HUNDREDTHS, $quantity) ? null : $price * $quantity;
-    }
-
-    public static function decimal(int $hundredths): string
-    {
-        return sprintf('%d.%02d', intdiv($hundredths, 100), $hundredths % 100);
     }
 }

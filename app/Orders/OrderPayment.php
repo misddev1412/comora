@@ -50,6 +50,11 @@ class OrderPayment
         };
     }
 
+    public static function decimal(int $hundredths): string
+    {
+        return sprintf('%d.%02d', intdiv($hundredths, 100), $hundredths % 100);
+    }
+
     /** Convert VND to hundredths for exact comparisons with historical fractional amounts. */
     public static function amount(mixed $value): ?int
     {

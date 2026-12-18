@@ -113,6 +113,7 @@ class AdminRolesTest extends AdminTestCase
         $list
             ->assertActionHidden(TestAction::make('updateProgress')->table($order))
             ->assertActionHidden(TestAction::make('recordPayment')->table($order))
+            ->assertActionHidden(TestAction::make('recordRefund')->table($order))
             ->assertActionHidden(TestAction::make('updateStatus')->table()->bulk())
             ->assertActionHidden(TestAction::make('delete')->table($order))
             ->assertActionHidden('exportCsv')
@@ -148,6 +149,7 @@ class AdminRolesTest extends AdminTestCase
             ->assertActionHidden('create')
             ->assertActionHidden(TestAction::make('edit')->table($order))
             ->assertActionHidden(TestAction::make('recordPayment')->table($order))
+            ->assertActionHidden(TestAction::make('recordRefund')->table($order))
             ->assertTableColumnHidden('paid_vnd')
             ->mountAction(TestAction::make('recordPayment')->table($order))
             ->assertActionNotMounted()
@@ -180,7 +182,7 @@ class AdminRolesTest extends AdminTestCase
             ->assertTableColumnHidden('phone')
             ->mountAction(TestAction::make('updateProgress')->table($order))
             ->assertActionNotMounted()
-            ->callAction(TestAction::make('recordPayment')->table($order), ['paid_vnd' => 2500, 'status' => 'shipped'])
+            ->callAction(TestAction::make('recordPayment')->table($order), ['amount_vnd' => 2500, 'method' => 'cash', 'reference' => 'ROLE-PAYMENT', 'status' => 'shipped'])
             ->assertHasNoActionErrors();
 
         $this->assertDatabaseHas('orders', [

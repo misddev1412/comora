@@ -8,8 +8,11 @@ use App\Filament\Resources\OrderResource\Pages\ListOrders;
 use App\Filament\Resources\OrderResource\Pages\ViewOrderHistory;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\OrderPaymentEntry;
+use App\Models\User;
 use App\Orders\OrderInventory;
 use App\Orders\OrderPayment;
+use App\Orders\ReconcileOrderPayment;
 use BackedEnum;
 use Closure;
 use Filament\Actions\Action;
@@ -18,6 +21,7 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Repeater;
@@ -141,6 +145,7 @@ class OrderResource extends Resource
                 Select::make('payment_status')
                     ->label('Thanh toán')
                     ->helperText('Chọn trạng thái theo số tiền đã thu và tổng tiền đơn.')
+                    ->disabled(static::hasPaymentEntries(...))
                     ->options(Order::PAYMENT_STATUSES)
                     ->default('pending')
                     ->visible(fn (): bool => Gate::allows('administer-panel'))
@@ -187,10 +192,16 @@ class OrderResource extends Resource
                 TextInput::make('total_vnd')->label('Tổng cộng (₫)')->numeric()->minValue(0)->default(0)->required()
                     ->hidden(ManualOrderItems::hasItems(...)),
                 ManualOrderItems::total('total', 'Tổng cộng'),
-                TextInput::make('paid_vnd')->label('Đã thanh toán (₫)')->numeric()->minValue(0)->default(0)->required()
-                    ->visible(fn (): bool => Gate::allows('administer-panel')),
+                TextInput::make('paid_vnd')->label('Đã thu ròng (₫)')->numeric()->minValue(0)->default(0)->required()
+                    ->visible(fn (): bool => Gate::allows('administer-panel'))
+                    ->disabled(static::hasPaymentEntries(...)),
             ])->columns(2),
         ]);
+    }
+
+    private static function hasPaymentEntries(?Order $record): bool
+    {
+        return $record?->paymentEntries()->exists() ?? false;
     }
 
     private static function canEditOrderDetails(string $operation): bool
@@ -217,7 +228,7 @@ class OrderResource extends Resource
             TextColumn::make('total_vnd')->label('Tổng tiền')->sortable()
                 ->visible(static::canSeeAmounts(...))
                 ->formatStateUsing(self::formatVnd(...)),
-            TextColumn::make('paid_vnd')->label('Đã thanh toán')->sortable()->toggleable(isToggledHiddenByDefault: true)
+            TextColumn::make('paid_vnd')->label('Đã thu ròng')->sortable()->toggleable(isToggledHiddenByDefault: true)
                 ->visible(static::canSeeAmounts(...))
                 ->formatStateUsing(self::formatVnd(...)),
             TextColumn::make('ordered_at')->label('Ngày đặt')->dateTime('d/m/Y H:i', 'Asia/Ho_Chi_Minh')->sortable(),
@@ -273,7 +284,8 @@ class OrderResource extends Resource
                     ),
                 ))
                 ->successNotificationTitle('Đã cập nhật tiến độ'),
-            static::recordPaymentAction(),
+            static::paymentEntryAction('receipt'),
+            static::paymentEntryAction('refund'),
             Action::make('history')->label('Lịch sử')->icon(Heroicon::OutlinedClock)
                 ->authorize('viewHistory')
                 ->url(fn (Order $record): string => static::getUrl('history', ['record' => $record])),
@@ -364,23 +376,34 @@ class OrderResource extends Resource
         }
     }
 
-    private static function recordPaymentAction(): Action
+    private static function paymentEntryAction(string $type): Action
     {
-        return Action::make('recordPayment')->label('Ghi nhận thanh toán')->icon(Heroicon::OutlinedBanknotes)
+        $refund = $type === 'refund';
+
+        return Action::make($refund ? 'recordRefund' : 'recordPayment')
+            ->label($refund ? 'Ghi nhận hoàn tiền' : 'Ghi nhận thanh toán')
+            ->icon($refund ? Heroicon::OutlinedArrowUturnLeft : Heroicon::OutlinedBanknotes)
             ->authorize('recordPayment')
-            ->visible(fn (Order $record): bool => in_array($record->payment_status, OrderPayment::COLLECTION_STATES, true))
-            ->fillForm(fn (Order $record): array => $record->only(['total_vnd', 'paid_vnd']))
+            ->visible(fn (Order $record): bool => $refund
+                ? OrderPayment::amount($record->paid_vnd) > 0
+                : ReconcileOrderPayment::acceptsReceipts($record))
             ->schema([
-                TextInput::make('total_vnd')->label('Tổng tiền đơn')->suffix('₫')->disabled(),
-                TextInput::make('paid_vnd')->label('Tổng tiền đã thu')->suffix('₫')->required()->numeric()
-                    ->regex(OrderPayment::AMOUNT_PATTERN)
-                    ->maxValue(fn (Order $record): string => (string) $record->total_vnd),
+                TextEntry::make('total_vnd')->label('Tổng tiền đơn')->formatStateUsing(self::formatVnd(...)),
+                TextEntry::make('paid_vnd')->label('Đã thu ròng')->formatStateUsing(self::formatVnd(...)),
+                TextInput::make('amount_vnd')->label($refund ? 'Số tiền hoàn' : 'Số tiền thu')->suffix('₫')
+                    ->required()->numeric()->minValue(0.01)->regex(OrderPayment::AMOUNT_PATTERN),
+                Select::make('method')->label('Phương thức')->options(OrderPaymentEntry::METHODS)
+                    ->in(array_keys(OrderPaymentEntry::METHODS))->required(),
+                TextInput::make('reference')->label('Mã tham chiếu')->maxLength(120)->required(),
             ])
-            ->modalSubmitActionLabel('Lưu thanh toán')
-            ->action(fn (Order $record, array $data, ListOrders $livewire, OrderInventory $inventory): Order => static::withFormErrors(
-                $livewire, fn (): Order => $inventory->recordPayment($record, (string) $data['paid_vnd']),
-            ))
-            ->successNotificationTitle('Đã ghi nhận thanh toán');
+            ->modalSubmitActionLabel($refund ? 'Lưu khoản hoàn' : 'Lưu khoản thu')
+            ->action(function (Order $record, array $data, ListOrders $livewire, ReconcileOrderPayment $payments) use ($type): Order {
+                $actor = Filament::auth()->user();
+                abort_unless($actor instanceof User, 403);
+
+                return static::withFormErrors($livewire, fn (): Order => $payments->record($record, $type, $data, $actor));
+            })
+            ->successNotificationTitle($refund ? 'Đã ghi nhận khoản hoàn' : 'Đã ghi nhận khoản thu');
     }
 
     public static function getPages(): array

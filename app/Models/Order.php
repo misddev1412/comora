@@ -35,6 +35,11 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    public function paymentEntries(): HasMany
+    {
+        return $this->hasMany(OrderPaymentEntry::class);
+    }
+
     public function activities(): HasMany
     {
         return $this->hasMany(OrderActivity::class);
