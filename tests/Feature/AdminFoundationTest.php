@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\AdminTestCase;
 
 class AdminFoundationTest extends AdminTestCase
@@ -40,6 +41,26 @@ class AdminFoundationTest extends AdminTestCase
         $this->assertSame(ThemeMode::Light, $panel->getDefaultThemeMode());
         $this->assertTrue($panel->hasDarkMode());
         $this->assertTrue($panel->hasThemeSwitcher());
+    }
+
+    public static function proxyRequests(): array
+    {
+        return [
+            'trusted proxy' => ['172.19.0.1', 'https'],
+            'untrusted peer' => ['192.0.2.5', 'http'],
+        ];
+    }
+
+    #[DataProvider('proxyRequests')]
+    public function test_livewire_uses_https_only_for_the_configured_proxy(string $ip, string $scheme): void
+    {
+        config(['trustedproxy.proxies' => ['172.19.0.1']]);
+        $host = 'admin.example.test';
+
+        $this->withServerVariables(['REMOTE_ADDR' => $ip])
+            ->get("http://{$host}/login", ['X-Forwarded-Proto' => 'https'])
+            ->assertOk()
+            ->assertSee('data-update-uri="'.$scheme.'://'.$host.'/livewire-', escape: false);
     }
 
     public function test_admin_can_access_and_update_profile_page(): void
