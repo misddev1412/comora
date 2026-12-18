@@ -20,6 +20,7 @@ class Order extends Model
 
     protected $fillable = [
         'legacy_id', 'number', 'customer_name', 'email', 'phone', 'shipping_address', 'notes',
+        'shipping_carrier', 'tracking_number',
         'status', 'payment_status', 'subtotal_vnd', 'discount_vnd', 'shipping_vnd', 'tax_vnd',
         'total_vnd', 'paid_vnd', 'ordered_at', 'created_at', 'updated_at',
     ];

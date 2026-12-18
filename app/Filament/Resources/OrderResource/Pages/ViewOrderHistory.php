@@ -60,7 +60,8 @@ class ViewOrderHistory extends Page
         return match ($field) {
             'status' => Order::STATUSES[$value] ?? $value,
             'payment_status' => Order::PAYMENT_STATUSES[$value] ?? $value,
-            default => OrderResource::formatVnd($value),
+            'paid_vnd', 'total_vnd' => OrderResource::formatVnd($value),
+            default => (string) $value,
         };
     }
 }

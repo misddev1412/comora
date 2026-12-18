@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Storefront\Storefront;
-use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Validator;
 
@@ -29,7 +29,7 @@ class OrderTrackingController extends Controller
 
         $data = $validator->validated();
         $order = Order::query()->where('number', trim($data['number']))
-            ->first(['number', 'phone', 'status', 'payment_status', 'ordered_at']);
+            ->first(['number', 'phone', 'status', 'payment_status', 'ordered_at', 'shipping_carrier', 'tracking_number']);
         $phone = $this->normalizePhone($data['phone']);
         $savedPhone = $this->normalizePhone($order?->phone ?? '');
         $verified = $order && strlen($phone) >= 9 && hash_equals($savedPhone, $phone);
@@ -39,6 +39,8 @@ class OrderTrackingController extends Controller
             'status' => Order::STATUSES[$order->status] ?? 'Đang cập nhật',
             'payment' => Order::PAYMENT_STATUSES[$order->payment_status] ?? 'Đang cập nhật',
             'orderedAt' => $order->ordered_at->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y H:i'),
+            'shippingCarrier' => $order->shipping_carrier,
+            'trackingNumber' => $order->tracking_number,
         ] : null);
     }
 

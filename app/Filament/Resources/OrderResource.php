@@ -146,6 +146,7 @@ class OrderResource extends Resource
                     ->label('Địa chỉ giao hàng')
                     ->rows(2)
                     ->columnSpanFull(),
+                ...static::shippingFields(),
                 Textarea::make('notes')
                     ->label('Ghi chú')
                     ->rows(3)
@@ -220,9 +221,10 @@ class OrderResource extends Resource
                 )),
             Action::make('updateProgress')->label('Cập nhật tiến độ')->icon(Heroicon::OutlinedPencilSquare)
                 ->authorize(fn (Order $record): bool => static::canEdit($record))
-                ->fillForm(fn (Order $record): array => $record->only(['status', 'notes']))
+                ->fillForm(fn (Order $record): array => $record->only(['status', 'notes', 'shipping_carrier', 'tracking_number']))
                 ->schema([
                     Select::make('status')->label('Trạng thái đơn')->options(Order::STATUSES)->required(),
+                    ...static::shippingFields(),
                     Textarea::make('notes')->label('Ghi chú nội bộ'),
                 ])
                 ->modalSubmitActionLabel('Lưu tiến độ')
@@ -262,6 +264,16 @@ class OrderResource extends Resource
                         ->reportBulkProcessingSuccessfulRecordsCount(static::deleteOrders($records, $action, $inventory))),
             ]),
         ])->defaultSort('ordered_at', 'desc');
+    }
+
+    /** @return list<TextInput> */
+    private static function shippingFields(): array
+    {
+        return [
+            TextInput::make('shipping_carrier')->label('Đơn vị vận chuyển')->maxLength(120),
+            TextInput::make('tracking_number')->label('Mã vận đơn')->maxLength(100)
+                ->helperText('Khách xem thông tin giao vận sau khi tra cứu bằng mã đơn và số điện thoại.'),
+        ];
     }
 
     public static function withFormErrors(ListOrders $livewire, Closure $save): mixed

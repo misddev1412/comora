@@ -26,6 +26,44 @@ class OrderAdminTest extends AdminTestCase
 {
     use DatabaseTransactions;
 
+    public function test_admin_saves_shipping_details_in_both_order_forms_and_tracks_changes(): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin);
+        Livewire::test(ListOrders::class)->callAction('create', [
+            'number' => 'DH-SHIPPING', 'customer_name' => 'Khách giao hàng', 'phone' => '0912345678',
+            'shipping_carrier' => 'Vận chuyển A', 'tracking_number' => 'QA-001',
+        ])->assertHasNoActionErrors();
+        $order = Order::where('number', 'DH-SHIPPING')->sole();
+        $this->assertSame('QA-001', $order->tracking_number);
+
+        $progress = TestAction::make('updateProgress')->table($order);
+        Livewire::test(ListOrders::class)->callAction($progress, ['tracking_number' => str_repeat('a', 101)])
+            ->assertHasActionErrors(['tracking_number' => 'max']);
+        Livewire::test(ListOrders::class)->callAction($progress, [
+            'status' => 'shipped', 'shipping_carrier' => 'Vận chuyển B', 'tracking_number' => 'QA-002',
+        ])->assertHasNoActionErrors();
+
+        $update = $order->activities()->where('event', 'updated')->sole();
+        $this->assertSame($admin->id, $update->actor_id);
+        $this->assertSame('QA-001', $update->changes['tracking_number']['before']);
+        $this->assertSame('QA-002', $update->changes['tracking_number']['after']);
+        $this->get(OrderResource::getUrl('history', ['record' => $order]))->assertOk()
+            ->assertSee('Vận chuyển A → Vận chuyển B')->assertSee('QA-001 → QA-002');
+
+        config(['app.surface' => 'app']);
+        Route::middleware('web')->group(base_path('routes/storefront.php'));
+        Route::getRoutes()->refreshNameLookups();
+        $this->post('/tra-cuu-don-hang', ['number' => $order->number, 'phone' => '0912345678'])
+            ->assertOk()->assertSee('Vận chuyển B')->assertSee('QA-002')->assertDontSee('QA-001');
+
+        config(['app.surface' => 'admin']);
+        Livewire::test(ListOrders::class)->callTableAction('edit', $order, ['tracking_number' => null])
+            ->assertHasNoTableActionErrors();
+        $this->assertNull($order->fresh()->tracking_number);
+        $this->assertSame('Vận chuyển B', $order->fresh()->shipping_carrier);
+    }
+
     public function test_admin_can_correct_customer_phone_on_quotes_and_orders(): void
     {
         $this->actingAs(User::factory()->create(['is_admin' => true]));

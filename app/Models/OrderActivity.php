@@ -12,6 +12,8 @@ class OrderActivity extends Model
         'payment_status' => 'Trạng thái thanh toán',
         'paid_vnd' => 'Số tiền đã thu',
         'total_vnd' => 'Tổng tiền đơn',
+        'shipping_carrier' => 'Đơn vị vận chuyển',
+        'tracking_number' => 'Mã vận đơn',
     ];
 
     public const EVENTS = [

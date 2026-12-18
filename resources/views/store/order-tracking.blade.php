@@ -39,6 +39,12 @@
                     <dt>Ngày đặt</dt><dd>{{ $result['orderedAt'] }}</dd>
                     <dt>Trạng thái</dt><dd><strong>{{ $result['status'] }}</strong></dd>
                     <dt>Thanh toán</dt><dd>{{ $result['payment'] }}</dd>
+                    @if (filled($result['shippingCarrier']))
+                        <dt>Đơn vị vận chuyển</dt><dd>{{ $result['shippingCarrier'] }}</dd>
+                    @endif
+                    @if (filled($result['trackingNumber']))
+                        <dt>Mã vận đơn</dt><dd>{{ $result['trackingNumber'] }}</dd>
+                    @endif
                 </dl>
             </section>
         @else
