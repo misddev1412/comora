@@ -108,6 +108,10 @@ class StorefrontLiveEditorController extends Controller
 
     public function themePreview(Request $request, string $theme, Storefront $storefront, CatalogController $catalog)
     {
+        if ($request->isMethod('GET') && ! $request->expectsJson() && ! $request->user()) {
+            return redirect()->guest(route('filament.admin.auth.login'));
+        }
+
         $this->authorizeAdmin($request);
         abort_unless(isset(Storefront::THEMES[$theme]), 404);
 

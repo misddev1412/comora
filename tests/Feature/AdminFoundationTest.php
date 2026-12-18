@@ -20,6 +20,7 @@ use App\Policies\UserPolicy;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\Testing\TestAction;
 use Filament\Auth\Pages\EditProfile;
+use Filament\Auth\Pages\Login;
 use Filament\Enums\ThemeMode;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -61,6 +62,55 @@ class AdminFoundationTest extends AdminTestCase
             ->get("http://{$host}/login", ['X-Forwarded-Proto' => 'https'])
             ->assertOk()
             ->assertSee('data-update-uri="'.$scheme.'://'.$host.'/livewire-', escape: false);
+    }
+
+    public static function adminDeepLinks(): array
+    {
+        return [
+            'orders with table parameters' => ['/orders?perPage=25&search=DH-TEST'],
+            'storefront editor' => ['/live-edit-storefront?theme=classic'],
+            'storefront theme preview' => ['/storefront-theme-preview/classic?theme=classic'],
+        ];
+    }
+
+    #[DataProvider('adminDeepLinks')]
+    public function test_admin_login_resumes_the_requested_page(string $path): void
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $intended = url($path);
+
+        $this->get($intended)
+            ->assertRedirect(route('filament.admin.auth.login'))
+            ->assertSessionHas('url.intended', $intended);
+        $this->get(route('filament.admin.auth.login'))->assertOk();
+
+        Livewire::test(Login::class)
+            ->fillForm(['email' => $admin->email, 'password' => 'wrong-password'])
+            ->call('authenticate')
+            ->assertHasFormErrors(['email']);
+        $this->assertSame($intended, session('url.intended'));
+
+        Livewire::test(Login::class)
+            ->fillForm(['email' => $admin->email, 'password' => 'password'])
+            ->call('authenticate')
+            ->assertRedirect($intended);
+        $this->assertNull(session('url.intended'));
+        $this->get($intended)->assertOk();
+    }
+
+    public function test_login_does_not_grant_access_to_the_requested_admin_page(): void
+    {
+        $sales = User::factory()->create(['staff_role' => 'sales']);
+        $intended = route('filament.admin.pages.account-activities');
+
+        $this->get($intended)->assertRedirect(route('filament.admin.auth.login'));
+
+        Livewire::test(Login::class)
+            ->fillForm(['email' => $sales->email, 'password' => 'password'])
+            ->call('authenticate')
+            ->assertRedirect($intended);
+
+        $this->get($intended)->assertForbidden();
     }
 
     public function test_admin_can_access_and_update_profile_page(): void
