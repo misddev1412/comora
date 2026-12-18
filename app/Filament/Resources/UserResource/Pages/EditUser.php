@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\UserResource\Pages;
 
 use App\Filament\Resources\UserResource;
+use App\Models\AccountActivity;
 use App\Models\User;
 use Filament\Actions\DeleteAction;
 use Filament\Facades\Filament;
@@ -53,6 +54,7 @@ class EditUser extends EditRecord
             DB::select('SELECT pg_advisory_xact_lock(?)', [UserResource::ADMIN_GUARD_LOCK_KEY]);
 
             $record->refresh();
+            $before = $record->adminRole();
 
             if ($hasIsAdmin) {
                 if ($record->is_admin && ! $nextIsAdmin) {
@@ -80,6 +82,11 @@ class EditUser extends EditRecord
 
             $record->fill($data);
             $record->save();
+
+            $after = $record->adminRole();
+            if ($before !== $after) {
+                AccountActivity::record($record, 'role_changed', $actor, $before, $after);
+            }
 
             return $record;
         });

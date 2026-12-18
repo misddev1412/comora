@@ -5,6 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\UserResource\Pages\CreateUser;
 use App\Filament\Resources\UserResource\Pages\EditUser;
 use App\Filament\Resources\UserResource\Pages\ManageUsers;
+use App\Models\AccountActivity;
 use App\Models\User;
 use BackedEnum;
 use Closure;
@@ -87,7 +88,13 @@ class UserResource extends Resource
                 return 'last_admin';
             }
 
-            return $fresh->delete() ? 'deleted' : 'failed';
+            if (! $fresh->delete()) {
+                return 'failed';
+            }
+
+            AccountActivity::record($fresh, 'deleted', $actor, $fresh->adminRole(), null);
+
+            return 'deleted';
         });
 
         if ($result === 'self') {

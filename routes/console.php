@@ -1,6 +1,6 @@
 <?php
 
-use App\Models\User;
+use App\Admin\CreateAccount;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Validator;
 
@@ -21,9 +21,7 @@ Artisan::command('comora:make-admin {email}', function () {
         return 1;
     }
 
-    $user = new User($validator->validated());
-    $user->is_admin = true;
-    $user->save();
+    $user = app(CreateAccount::class)->create($validator->validated(), isAdmin: true, staffRole: null, actor: null);
 
     $this->info('Đã tạo tài khoản quản trị '.$user->email);
 

@@ -2,8 +2,9 @@
 
 namespace App\Filament\Resources\UserResource\Pages;
 
+use App\Admin\CreateAccount;
 use App\Filament\Resources\UserResource;
-use App\Models\User;
+use Filament\Facades\Filament;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Database\Eloquent\Model;
 
@@ -19,11 +20,6 @@ class CreateUser extends CreateRecord
         $staffRole = $data['staff_role'] ?? null;
         unset($data['is_admin'], $data['staff_role']);
 
-        $user = new User($data);
-        $user->is_admin = $isAdmin;
-        $user->staff_role = $isAdmin ? null : $staffRole;
-        $user->save();
-
-        return $user;
+        return app(CreateAccount::class)->create($data, $isAdmin, $staffRole, Filament::auth()->user());
     }
 }

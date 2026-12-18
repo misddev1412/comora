@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Filament\Pages\AccountActivities;
 use App\Filament\Pages\AdminThemeBuilder;
 use App\Filament\Pages\AdminThemePreview;
 use App\Filament\Pages\ManageStorefrontMenus;
@@ -68,6 +69,7 @@ class AdminRolesTest extends AdminTestCase
             UserResource::getUrl() => $admin,
             UserResource::getUrl('create') => $admin,
             UserResource::getUrl('edit', ['record' => $user]) => $admin,
+            AccountActivities::getUrl() => $admin,
             StorefrontContacts::getUrl() => $admin,
             StorefrontAppearance::getUrl() => $admin,
             ManageStorefrontMenus::getUrl() => $admin,

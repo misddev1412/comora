@@ -31,9 +31,23 @@ class User extends Authenticatable implements FilamentUser
         return $this->is_admin === true || in_array($this->staff_role, $roles, true);
     }
 
+    public function adminRole(): string
+    {
+        return $this->is_admin ? 'admin' : ($this->staff_role ?? 'none');
+    }
+
     public function adminRoleLabel(): string
     {
-        return $this->is_admin ? 'Quản trị viên' : (self::STAFF_ROLES[$this->staff_role] ?? 'Người dùng');
+        return self::roleLabel($this->adminRole());
+    }
+
+    public static function roleLabel(string $role): string
+    {
+        return match ($role) {
+            'admin' => 'Quản trị viên',
+            'none' => 'Không có quyền vào admin',
+            default => self::STAFF_ROLES[$role] ?? $role,
+        };
     }
 
     public function canAccessPanel(Panel $panel): bool

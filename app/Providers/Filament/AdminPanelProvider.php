@@ -5,6 +5,7 @@ namespace App\Providers\Filament;
 use App\Admin\AdminAppearance;
 use App\Filament\ActionIcons;
 use App\Filament\AvatarProviders\InitialsAvatar;
+use App\Filament\Pages\AccountActivities;
 use App\Filament\Pages\AdminThemeBuilder;
 use App\Filament\Pages\AdminThemePreview;
 use App\Filament\Pages\ManageStorefrontMenus;
@@ -73,7 +74,7 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarWidth('16rem')
             ->sidebarCollapsibleOnDesktop()
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
-            ->pages([OperationsDashboard::class, StorefrontAppearance::class, StorefrontContacts::class, ManageStorefrontMenus::class, AdminThemeBuilder::class, AdminThemePreview::class])
+            ->pages([OperationsDashboard::class, StorefrontAppearance::class, StorefrontContacts::class, ManageStorefrontMenus::class, AdminThemeBuilder::class, AdminThemePreview::class, AccountActivities::class])
             ->middleware([
                 DisableBladeIconComponents::class,
                 EncryptCookies::class,
