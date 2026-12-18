@@ -124,13 +124,9 @@ class ProductResource extends Resource
                     'untracked' => 'Chưa cập nhật',
                 ])->query(function (Builder $query, array $data): Builder {
                     return match ($data['value'] ?? null) {
-                        'in_stock' => $query->where(fn (Builder $q) => $q
-                            ->where(fn (Builder $s) => $s->where('variants_enabled', false)->where('stock_quantity', '>', 0))
-                            ->orWhere(fn (Builder $v) => $v->where('variants_enabled', true)->whereHas('variants', fn (Builder $vq) => $vq->where('stock_quantity', '>', 0)))),
-                        'out_of_stock' => $query->where(fn (Builder $q) => $q
-                            ->where(fn (Builder $s) => $s->where('variants_enabled', false)->where('stock_quantity', 0))
-                            ->orWhere(fn (Builder $v) => $v->where('variants_enabled', true)->whereDoesntHave('variants', fn (Builder $vq) => $vq->where('stock_quantity', '>', 0)))),
-                        'untracked' => $query->where('variants_enabled', false)->whereNull('stock_quantity'),
+                        'in_stock' => $query->inStock(),
+                        'out_of_stock' => $query->outOfStock(),
+                        'untracked' => $query->stockNeedsConfirmation(),
                         default => $query,
                     };
                 }),

@@ -22,25 +22,44 @@ class OrderInventoryTest extends AdminTestCase
 {
     use DatabaseTransactions;
 
-    public function test_dashboard_and_catalog_use_the_same_known_zero_stock_rule(): void
+    public function test_dashboard_tab_and_catalog_filters_use_the_same_stock_rules(): void
     {
-        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $admin = User::factory()->create(['is_admin' => true]);
+        $this->actingAs($admin);
         $before = Product::outOfStock()->count();
         $simple = $this->product(['stock_quantity' => 0, 'is_published' => true]);
         $emptyVariants = $this->product(['variants_enabled' => true, 'stock_quantity' => 20, 'is_published' => false]);
         $emptyVariants->variants()->create(['name' => 'A', 'stock_quantity' => 0]);
         $emptyVariants->variants()->create(['name' => 'B', 'stock_quantity' => 0]);
+        $inStockSimple = $this->product(['stock_quantity' => 3]);
         $inStockVariant = $this->product(['variants_enabled' => true, 'stock_quantity' => 0]);
         $inStockVariant->variants()->create(['name' => 'C', 'stock_quantity' => 2]);
+        $inStockVariant->variants()->create(['name' => 'Chưa kiểm kê']);
         $unknownVariant = $this->product(['variants_enabled' => true, 'stock_quantity' => 0]);
         $unknownVariant->variants()->create(['name' => 'D', 'stock_quantity' => 0]);
         $unknownVariant->variants()->create(['name' => 'E']);
         $noVariants = $this->product(['variants_enabled' => true, 'stock_quantity' => 0]);
         $unknownSimple = $this->product();
+        $allUnknown = $this->product(['variants_enabled' => true, 'stock_quantity' => 30]);
+        $allUnknown->variants()->create(['name' => 'Chưa kiểm kê']);
 
+        $groups = [
+            'out_of_stock' => [$simple, $emptyVariants],
+            'in_stock' => [$inStockSimple, $inStockVariant],
+            'untracked' => [$unknownVariant, $noVariants, $unknownSimple, $allUnknown],
+        ];
         Livewire::test(ManageProducts::class)->set('activeTab', 'out_of_stock')
-            ->assertCanSeeTableRecords([$simple, $emptyVariants])
-            ->assertCanNotSeeTableRecords([$inStockVariant, $unknownVariant, $noVariants, $unknownSimple]);
+            ->assertCanSeeTableRecords($groups['out_of_stock'])
+            ->assertCanNotSeeTableRecords([...$groups['in_stock'], ...$groups['untracked']]);
+
+        $this->actingAs(User::factory()->create(['staff_role' => 'warehouse']));
+        foreach ($groups as $status => $records) {
+            $otherRecords = collect($groups)->except($status)->collapse();
+            Livewire::test(ManageProducts::class)->filterTable('stock_status', $status)
+                ->assertCanSeeTableRecords($records)
+                ->assertCanNotSeeTableRecords($otherRecords);
+        }
+        $this->actingAs($admin);
         $this->get(OperationsDashboard::getUrl())->assertOk()
             ->assertSee(number_format($before + 2, 0, ',', '.').' hết hàng')
             ->assertSee('tab=out_of_stock')->assertSeeInOrder([$emptyVariants->name, '0 trong kho']);
