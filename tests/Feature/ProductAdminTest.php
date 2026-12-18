@@ -14,6 +14,7 @@ use App\Models\Category;
 use App\Models\ForkliftModel;
 use App\Models\MediaFile;
 use App\Models\Product;
+use App\Models\StockAdjustment;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -110,6 +111,7 @@ class ProductAdminTest extends AdminTestCase
 
         Livewire::test(EditProduct::class, ['record' => $product->id])
             ->set('data.variants.record-'.$first->id.'.stock_quantity', 9)
+            ->set('data.stock_reason', 'Kiểm kê lại bánh xe 80 mm')
             ->call('save')->assertHasNoFormErrors();
 
         $this->assertSame(9, $first->fresh()->stock_quantity);
@@ -164,6 +166,7 @@ class ProductAdminTest extends AdminTestCase
         $axes[0]['values'] = ['80 mm', '125 mm'];
         Livewire::test(EditProduct::class, ['record' => $product->id])
             ->set('data.variants.record-'.$rows[0]->id.'.stock_quantity', 8)
+            ->set('data.stock_reason', 'Kiểm kê lại biến thể màu đỏ')
             ->set('data.variant_axes', $axes)
             ->call('save')->assertHasFormErrors(['variants'])
             ->callAction($generate)
@@ -206,14 +209,22 @@ class ProductAdminTest extends AdminTestCase
         $this->assertSame(5, $first->fresh()->stock_quantity);
         $this->assertNull($second->fresh()->stock_quantity);
 
-        $edit->call('save')->assertHasNoFormErrors();
+        $edit->set('data.stock_reason', 'Không còn hàng sau kiểm kê')->call('save')->assertHasNoFormErrors();
         $this->assertSame([0, 0, 0], $product->variants()->orderBy('id')->pluck('stock_quantity')->all());
 
         Livewire::test(EditProduct::class, ['record' => $product->id])
             ->callAction($bulk, ['unconfirmed' => true])
+            ->set('data.stock_reason', 'Chờ kiểm kê lại')
             ->call('save')->assertHasNoFormErrors();
         $this->assertSame([null, null, null], $product->variants()->orderBy('id')->pluck('stock_quantity')->all());
         $this->assertSame(987654, $product->fresh()->stock_quantity);
+        $this->assertSame(5, StockAdjustment::where('product_id', $product->id)->count());
+        $this->assertDatabaseHas('stock_adjustments', [
+            'variant_id' => $first->id, 'quantity_before' => 5, 'quantity_after' => 0, 'reason' => 'Không còn hàng sau kiểm kê',
+        ]);
+        $this->assertDatabaseHas('stock_adjustments', [
+            'variant_id' => $second->id, 'quantity_before' => 0, 'quantity_after' => null, 'reason' => 'Chờ kiểm kê lại',
+        ]);
     }
 
     public function test_products_can_manage_compatibility_and_multi_media_from_the_form(): void

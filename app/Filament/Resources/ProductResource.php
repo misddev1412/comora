@@ -5,9 +5,13 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\ProductResource\Pages\CreateProduct;
 use App\Filament\Resources\ProductResource\Pages\EditProduct;
 use App\Filament\Resources\ProductResource\Pages\ManageProducts;
+use App\Filament\Resources\ProductResource\Pages\ViewStockHistory;
 use App\Filament\Resources\ProductResource\Schemas\ProductForm;
+use App\Inventory\AdjustStock;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductVariant;
+use App\Models\User;
 use App\Storefront\Storefront;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -17,9 +21,14 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ReplicateAction;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
@@ -31,6 +40,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use UnitEnum;
 
 class ProductResource extends Resource
@@ -137,6 +147,7 @@ class ProductResource extends Resource
             ])
             ->recordActions([
                 EditAction::make()->label('Chỉnh sửa'),
+                static::adjustStockAction(),
                 Action::make('storefront')
                     ->label('Xem cửa hàng')
                     ->icon(Heroicon::OutlinedArrowUpRight)
@@ -213,6 +224,56 @@ class ProductResource extends Resource
             ->defaultSort('id', 'desc');
     }
 
+    private static function adjustStockAction(): Action
+    {
+        return Action::make('adjustStock')
+            ->label('Điều chỉnh tồn kho')
+            ->icon(Heroicon::OutlinedAdjustmentsHorizontal)
+            ->authorize('update')
+            ->modalHeading(fn (Product $record): string => 'Điều chỉnh tồn kho · '.$record->name)
+            ->schema([
+                Select::make('variant_id')->label('Biến thể')->live()
+                    ->options(fn (Product $record): array => $record->variants()->get()->mapWithKeys(
+                        fn (ProductVariant $variant): array => [$variant->id => filled($variant->sku)
+                            ? $variant->name.' · '.$variant->sku
+                            : $variant->name],
+                    )->all())
+                    ->visible(fn (Product $record): bool => $record->variants_enabled)
+                    ->required(),
+                TextEntry::make('current_stock')->label('Tồn kho hiện tại')
+                    ->visible(fn (Product $record, Get $get): bool => ! $record->variants_enabled || filled($get('variant_id')))
+                    ->state(function (Product $record, Get $get): string {
+                        $id = filter_var($get('variant_id'), FILTER_VALIDATE_INT);
+                        $quantity = $record->variants_enabled
+                            ? ($id === false ? null : $record->variants()->whereKey($id)->value('stock_quantity'))
+                            : $record->stock_quantity;
+
+                        return $quantity === null ? 'Chưa cập nhật' : number_format((int) $quantity, 0, ',', '.');
+                    }),
+                TextInput::make('quantity')->label('Tồn kho sau điều chỉnh')->required()->integer()
+                    ->minValue(0)->maxValue(AdjustStock::MAX_QUANTITY),
+                Textarea::make('reason')->label('Lý do điều chỉnh')->required()->maxLength(500)->rows(3),
+            ])
+            ->modalSubmitActionLabel('Lưu điều chỉnh')
+            ->action(function (Product $record, array $data, ManageProducts $livewire, AdjustStock $inventory): void {
+                $actor = Filament::auth()->user();
+                abort_unless($actor instanceof User, 403);
+
+                try {
+                    $inventory->adjust($record, $data, $actor);
+                } catch (ValidationException $exception) {
+                    $path = $livewire->getSchema($livewire->getMountedActionSchemaName())->getStatePath();
+                    $errors = [];
+                    foreach ($exception->errors() as $field => $messages) {
+                        $errors[$path.'.'.$field] = $messages;
+                    }
+
+                    throw ValidationException::withMessages($errors);
+                }
+            })
+            ->successNotificationTitle('Đã điều chỉnh tồn kho');
+    }
+
     public static function uniqueReplicaSlug(string $baseSlug): string
     {
         $base = Str::limit($baseSlug, 220, '');
@@ -240,6 +301,7 @@ class ProductResource extends Resource
         return [
             'index' => ManageProducts::route('/'),
             'create' => CreateProduct::route('/create'),
+            'stock-history' => ViewStockHistory::route('/stock-history'),
             'edit' => EditProduct::route('/{record}/edit'),
         ];
     }

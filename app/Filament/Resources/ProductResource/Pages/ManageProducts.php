@@ -25,6 +25,8 @@ class ManageProducts extends ListRecords
     {
         return [
             CreateAction::make()->label('Thêm sản phẩm'),
+            Action::make('stockHistory')->label('Lịch sử điều chỉnh tồn kho')
+                ->icon(Heroicon::OutlinedClock)->color('gray')->url(ProductResource::getUrl('stock-history')),
             Action::make('exportCsv')
                 ->label('Xuất CSV')
                 ->icon(Heroicon::OutlinedArrowDownTray)

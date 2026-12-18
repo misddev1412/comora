@@ -141,7 +141,7 @@ class AdminRolesTest extends AdminTestCase
         ]);
 
         Livewire::test(EditProduct::class, ['record' => $product->getRouteKey()])
-            ->fillForm(['stock_quantity' => 9])
+            ->fillForm(['stock_quantity' => 9, 'stock_reason' => 'Kiểm kê kho'])
             ->call('save')
             ->assertHasNoFormErrors();
 

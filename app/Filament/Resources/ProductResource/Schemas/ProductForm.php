@@ -62,6 +62,9 @@ class ProductForm
                         ]),
                     ]),
                     Tab::make('Giá và biến thể')->key('pricing-variants', isInheritable: false)->icon(Heroicon::OutlinedTag)->schema([
+                        Textarea::make('stock_reason')->label('Lý do điều chỉnh tồn kho')
+                            ->helperText('Bắt buộc khi thay đổi tồn kho sản phẩm hoặc biến thể.')
+                            ->visibleOn('edit')->dehydrated(false)->maxLength(500)->rows(2),
                         Section::make('Biến thể')->schema(ProductVariants::fields()),
                         Section::make('Giá và tồn kho sản phẩm đơn')
                             ->description(fn (Get $get): ?string => $get('variants_enabled') ? 'Đang sử dụng giá và tồn kho của từng biến thể.' : null)
