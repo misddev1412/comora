@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Forms\CustomerPhoneField;
 use App\Filament\Forms\ManualOrderItems;
 use App\Filament\Resources\OrderResource\Pages\ListOrders;
 use App\Filament\Resources\OrderResource\Pages\ViewOrderHistory;
@@ -124,10 +125,7 @@ class OrderResource extends Resource
                     ->label('Khách hàng')
                     ->required()
                     ->maxLength(255),
-                TextInput::make('phone')
-                    ->label('Điện thoại')
-                    ->tel()
-                    ->maxLength(50),
+                CustomerPhoneField::make(50)->helperText('Khách dùng số này cùng mã đơn để tra cứu.'),
                 TextInput::make('email')
                     ->label('Email')
                     ->email()

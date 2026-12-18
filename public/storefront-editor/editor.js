@@ -78,7 +78,7 @@
 
     function cleanLayout(layout) {
         const sections = {};
-        for (const name of layout.order) {
+        for (const name of new Set([...layout.order, ...(layout.sections?.phones ? ['phones'] : [])])) {
             const type = blockType(name);
             const [, fields] = settings.sections[type];
             const block = layout.sections?.[name] ?? {};
@@ -1170,7 +1170,8 @@
         draft.order.splice(index, 0, name);
         if (source) draft.sections[name] = structuredClone(draft.sections[source] ?? {});
         if (settings.itemLists[type]) {
-            (draft.sections[name] ??= {}).items = structuredClone(source ? itemsFor(source) : settings.itemLists[type].defaults);
+            (draft.sections[name] ??= {}).items = structuredClone(source || name === 'phones'
+                ? itemsFor(source ?? name) : settings.itemLists[type].defaults);
         }
         applyDraft();
         renderList();
@@ -1200,7 +1201,8 @@
         const index = draft.order.indexOf(name);
         if (!root || index === -1) return;
         draft.order.splice(index, 1);
-        delete draft.sections[name];
+        if (name === 'phones') draft.sections[name] = { items: structuredClone(itemsFor(name)) };
+        else delete draft.sections[name];
         if (name === blockType(name)) blocks.get(name).element.hidden = true;
         else removePreviewBlock(name);
         if (settings.itemLists[name]) renderPreviewItems(name);

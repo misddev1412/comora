@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Filament\Pages\ManageStorefrontMenus;
 use App\Filament\Pages\StorefrontAppearance;
+use App\Filament\Pages\StorefrontContacts;
 use App\Filament\Resources\ArticleResource;
 use App\Filament\Resources\ArticleResource\Pages\CreateArticle;
 use App\Filament\Resources\ArticleResource\Pages\EditArticle;
@@ -20,6 +21,7 @@ use App\Models\Brand;
 use App\Models\Category;
 use App\Models\MediaFile;
 use App\Models\Product;
+use App\Models\StorefrontHomeLayout;
 use App\Models\StorefrontMenu;
 use App\Models\StorefrontSetting;
 use App\Models\User;
@@ -27,12 +29,45 @@ use App\Storefront\StorefrontMenus;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\AdminTestCase;
 
 class ContentAdminTest extends AdminTestCase
 {
     use DatabaseTransactions;
+
+    public function test_contact_settings_change_only_hotlines_and_detect_stale_saves(): void
+    {
+        $this->actingAs(User::factory()->create())->get(StorefrontContacts::getUrl())->assertForbidden();
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $this->get(StorefrontContacts::getUrl())->assertOk()->assertSee('Lưu thông tin liên hệ');
+        $record = StorefrontHomeLayout::create([
+            'theme' => 'forklift', 'revision' => Str::uuid(), 'layout' => [
+                'order' => ['hero'],
+                'sections' => ['hero' => ['text' => ['title' => 'Tiêu đề giữ nguyên']], 'phones' => [
+                    'data' => ['name-1' => 'Hotline cũ', 'number-1' => '0911 222 333'],
+                ]],
+                'dock' => ['side' => 'left'],
+            ],
+        ]);
+        $stale = Livewire::test(StorefrontContacts::class);
+        $form = Livewire::test(StorefrontContacts::class);
+        $firstPhone = array_values($form->instance()->data['phones'])[0];
+        $this->assertSame(['name' => 'Hotline cũ', 'number' => '0911 222 333'], $firstPhone);
+        $form->fillForm(['phones' => [['name' => 'Kho', 'number' => '09------']]])->call('save')->assertHasErrors();
+        $this->assertSame('0911 222 333', $record->fresh()->layout['sections']['phones']['data']['number-1']);
+
+        $phones = [['name' => 'Kho', 'number' => '+84 912 345 678'], ['name' => 'Kỹ thuật', 'number' => '0901 223 344']];
+        $form->fillForm(['phones' => $phones])->call('save')->assertHasNoErrors();
+        $stale->fillForm(['phones' => [['name' => 'Bản cũ', 'number' => '0999 999 999']]])
+            ->call('save')->assertHasErrors('data.phones');
+        $layout = $record->fresh()->layout;
+        $this->assertSame($phones, $layout['sections']['phones']['items']);
+        $this->assertSame(['hero'], $layout['order']);
+        $this->assertSame('Tiêu đề giữ nguyên', $layout['sections']['hero']['text']['title']);
+        $this->assertSame(['side' => 'left'], $layout['dock']);
+    }
 
     public function test_menu_deep_link_opens_the_requested_theme_and_location(): void
     {

@@ -63,6 +63,8 @@ Start again with `docker compose --env-file .env.docker up -d --no-build --pull 
 
 ## Storefront themes
 
+Open **Cài đặt → Liên hệ cửa hàng** to edit and reorder storefront phone numbers. The first entry supplies the main call button across themes. The MGA theme also shows the full list and shares it with the live homepage editor.
+
 Open **Giao diện cửa hàng** in the admin to browse the storefront theme previews. Select a theme to edit its branding, cover content and product placeholder. **Lưu giao diện** saves that theme’s settings. **Lưu và áp dụng** also makes the selected theme live. The active theme is marked **Đang sử dụng** and can open the live homepage editor. Admin follows the active storefront theme by default. A separate admin preset is optional.
 
 Open **Cài đặt → Menu cửa hàng** to manage header and footer links per theme. MGA also supports a custom category menu with one level of subitems. Editing a theme's menu does not activate that theme. Use **Khôi phục menu mặc định** to restore its default links.

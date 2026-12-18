@@ -50,7 +50,9 @@
                     <h2>Cần hỗ trợ?</h2>
                     <p>Nếu chưa có mã đơn, liên hệ MGA để được hỗ trợ tra cứu.</p>
                 @endif
-                <a class="sub-link" href="tel:+84938302308">Gọi 0938 302 308</a>
+                @if ($storePhoneUrl)
+                    <a class="sub-link" href="{{ $storePhoneUrl }}">Gọi {{ $storePhone }}</a>
+                @endif
             </aside>
         @endif
     </div>

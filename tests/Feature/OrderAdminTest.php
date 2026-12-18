@@ -26,6 +26,36 @@ class OrderAdminTest extends AdminTestCase
 {
     use DatabaseTransactions;
 
+    public function test_admin_can_correct_customer_phone_on_quotes_and_orders(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $quote = QuoteRequest::create(['reference' => Str::ulid(), 'customer_name' => 'Khách báo giá', 'phone' => '0900000001', 'topic' => 'parts']);
+        $order = Order::create([
+            'number' => 'DH-CORRECT-PHONE', 'customer_name' => 'Khách đặt đơn', 'phone' => $quote->phone,
+            'subtotal_vnd' => 1000, 'total_vnd' => 1000, 'ordered_at' => now(),
+        ]);
+
+        Livewire::test(ManageQuoteRequests::class)->callTableAction('edit', $quote, ['phone' => '09------'])
+            ->assertHasTableActionErrors(['phone']);
+        Livewire::test(ListOrders::class)->callTableAction('edit', $order, ['phone' => '09123'])
+            ->assertHasTableActionErrors(['phone']);
+        $this->assertSame('0900000001', $quote->fresh()->phone);
+        $this->assertSame('0900000001', $order->fresh()->phone);
+        Livewire::test(ManageQuoteRequests::class)->callTableAction('edit', $quote, ['phone' => '+84 912 345 678'])
+            ->assertHasNoTableActionErrors();
+        Livewire::test(ListOrders::class)->callTableAction('edit', $order, ['phone' => '0912.345.679'])
+            ->assertHasNoTableActionErrors();
+        $this->assertSame('+84 912 345 678', $quote->fresh()->phone);
+
+        config(['app.surface' => 'app']);
+        Route::middleware('web')->group(base_path('routes/storefront.php'));
+        Route::getRoutes()->refreshNameLookups();
+        $this->post('/tra-cuu-don-hang', ['number' => $order->number, 'phone' => '0900000001'])
+            ->assertOk()->assertSee('Không tìm thấy đơn hàng');
+        $this->post('/tra-cuu-don-hang', ['number' => $order->number, 'phone' => '+84912345679'])
+            ->assertOk()->assertSee('Trạng thái đơn hàng');
+    }
+
     public function test_manual_order_without_items_requires_consistent_payment(): void
     {
         $this->actingAs(User::factory()->create(['is_admin' => true]));

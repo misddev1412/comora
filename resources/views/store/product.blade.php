@@ -96,7 +96,9 @@
                             <button class="sub-button" @disabled($productPreview)>Thêm vào giỏ báo giá</button>
                         </form>
                     @endif
-                    <a class="sub-button sub-button-secondary" href="tel:+84938302308">Gọi tư vấn</a>
+                    @if ($storePhoneUrl)
+                        <a class="sub-button sub-button-secondary" href="{{ $storePhoneUrl }}">Gọi tư vấn</a>
+                    @endif
                 </div>
                 @if ($showSummary)
                     <p class="sub-description product-detail-summary">{{ $summary }}</p>

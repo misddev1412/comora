@@ -22,7 +22,9 @@
 <a class="skip" href="#main">Đi đến nội dung</a>
 <div class="utility"><div class="wrap">
     <span>Phụ tùng &amp; dịch vụ xe nâng</span>
-    <a href="tel:+84938302308">Tư vấn kỹ thuật <strong>0938 302 308</strong></a>
+    @if ($storePhoneUrl)
+        <a href="{{ $storePhoneUrl }}">Tư vấn kỹ thuật <strong>{{ $storePhone }}</strong></a>
+    @endif
 </div></div>
 <header class="header">
     <div class="wrap head">
@@ -72,7 +74,9 @@
             @elseif ($storeName === 'MGA Forklift')<strong>MGA</strong><span>FORKLIFT</span>
             @else<strong>{{ $storeName }}</strong>
             @endif</a>
-        <div><strong>Hỗ trợ tìm đúng phụ tùng</strong><a href="tel:+84938302308">0938 302 308</a></div>
+        @if ($storePhoneUrl)
+            <div><strong>Hỗ trợ tìm đúng phụ tùng</strong><a href="{{ $storePhoneUrl }}">{{ $storePhone }}</a></div>
+        @endif
         @foreach ($storeMenus['footer'] as $item)
             <a href="{{ $item['url'] }}"><x-menu-label :icon="$item['icon'] ?? null" :image="$item['image_url'] ?? null">{{ $item['label'] }}</x-menu-label> <span aria-hidden="true">↗</span></a>
         @endforeach

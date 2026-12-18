@@ -91,11 +91,15 @@ class Storefront
         if ($this->theme === 'forklift') {
             $data['homeLayout'] ??= new HomeLayout($this->theme);
         }
+        $contactLayout = $this->theme === 'forklift' ? $data['homeLayout'] : new HomeLayout('forklift');
+        $phone = $contactLayout->items('phones')[0]['number'] ?? null;
 
         return view()->first([$name, "store.{$page}"], $data + [
             'storefront' => $this,
             'storeName' => $this->option('name', 'MGA Forklift'),
             'storeLogo' => $logo,
+            'storePhone' => $phone,
+            'storePhoneUrl' => filled($phone) ? 'tel:'.preg_replace('/[^+0-9]/', '', $phone) : null,
             'storeMenus' => StorefrontMenus::linksForTheme($this->theme, (bool) ($data['homePreview'] ?? false)),
         ]);
     }

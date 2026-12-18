@@ -145,6 +145,34 @@ it('paginates category previews and publishes hotline and floating button settin
         ->assertSee('--dock-offset: 35px', false);
 });
 
+it('uses the published primary hotline on product and tracking pages in both themes', function () {
+    Route::middleware('web')->group(base_path('routes/admin.php'));
+    $this->actingAs(User::factory()->create(['is_admin' => true]));
+    $setting = StorefrontSetting::create(['id' => 1, 'theme' => 'forklift']);
+    $category = Category::create(['name' => 'Phụ tùng', 'slug' => 'hotline-links']);
+    $product = Product::create(['name' => 'Bộ lọc cho trang hotline', 'slug' => 'hotline-filter', 'category_id' => $category->id, 'is_published' => true]);
+    $phone = ['name' => 'Kho', 'number' => '0901 234 567'];
+    $saved = StorefrontHomeLayout::create([
+        'theme' => 'forklift', 'revision' => Str::uuid(),
+        'layout' => ['order' => ['phones'], 'sections' => ['phones' => ['items' => [$phone]]]],
+    ]);
+
+    $this->putJson('/live-edit-storefront', [
+        'theme' => 'forklift', 'revision' => $saved->revision,
+        'layout' => ['order' => ['hero'], 'sections' => []],
+    ])->assertOk();
+    expect($saved->fresh()->layout['sections']['phones']['items'])->toBe([$phone]);
+
+    foreach (['forklift', 'classic'] as $theme) {
+        $setting->update(['theme' => $theme]);
+        $this->app->forgetScopedInstances();
+        $this->get('/san-pham/'.$product->slug)->assertOk()
+            ->assertSee('href="tel:0901234567">Gọi tư vấn</a>', false)->assertDontSee('84938302308');
+        $this->get('/tra-cuu-don-hang')->assertOk()
+            ->assertSee('href="tel:0901234567">Gọi 0901 234 567</a>', false)->assertDontSee('84938302308');
+    }
+});
+
 it('accepts sparse overrides and rejects unknown fields, invalid colors and duplicate sections', function () {
     $home = new HomeLayout('classic');
     $layout = [

@@ -14,6 +14,8 @@ class HomeLayout
 
     public const ITEM_LIMIT = 60;
 
+    public const HOTLINE_PATTERN = '/^\+?(?=(?:[^0-9]*[0-9]){8})[0-9][0-9 ()-]{7,19}$/D';
+
     public const SECTION_LIMIT = 60;
 
     public const DOCK_DEFAULTS = ['side' => 'right', 'first' => 'cart', 'offset' => 0];
@@ -259,7 +261,7 @@ class HomeLayout
             $rules["{$path}.data"] = ['array:'.implode(',', array_keys($dataFields))];
             foreach ($dataFields as $field => [, $type]) {
                 $rule = match ($type) {
-                    'phone' => 'regex:/^\+?(?=(?:[^0-9]*[0-9]){8})[0-9][0-9 ()-]{7,19}$/D',
+                    'phone' => 'regex:'.self::HOTLINE_PATTERN,
                     'image', 'video' => 'url:https',
                     'url' => 'regex:~^(?:https://[a-z0-9][^\s\\\\]*|/(?![/\\\\])[^\s\\\\]*|#[a-zA-Z][a-zA-Z0-9_-]*)$~iD',
                     default => 'string',
@@ -279,7 +281,7 @@ class HomeLayout
                         'max:'.($type === 'text' ? 500 : 2048),
                         match ($type) {
                             'service-icon', 'service-link' => Rule::in(array_keys($this->itemLists['services']['options'][$type])),
-                            'phone' => 'regex:/^\+?(?=(?:[^0-9]*[0-9]){8})[0-9][0-9 ()-]{7,19}$/D',
+                            'phone' => 'regex:'.self::HOTLINE_PATTERN,
                             'catalog-source' => 'regex:/^(?:browse|promotion|latest|featured|category-[1-9][0-9]{0,17})$/D',
                             'url' => 'regex:~^(?:https://[a-z0-9][^\s\\\\]*|/(?![/\\\\])[^\s\\\\]*|#[a-zA-Z][a-zA-Z0-9_-]*)$~iD',
                             'image', 'video' => function (string $attribute, string $value, \Closure $fail) use ($type): void {

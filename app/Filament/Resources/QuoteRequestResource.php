@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\Forms\CustomerPhoneField;
 use App\Filament\Resources\QuoteRequestResource\Pages\ManageQuoteRequests;
 use App\Models\Order;
 use App\Models\QuoteRequest;
@@ -89,7 +90,8 @@ class QuoteRequestResource extends Resource
             Section::make('Thông tin khách hàng')->schema([
                 TextInput::make('customer_name')->label('Khách hàng')->disabled(),
                 Select::make('topic')->label('Nhu cầu')->options(QuoteRequest::TOPICS)->disabled(),
-                TextInput::make('phone')->label('Điện thoại')->disabled(),
+                CustomerPhoneField::make(32)->required()
+                    ->helperText('Dùng để liên hệ báo giá. Số của đơn đã tạo được sửa trong Đơn hàng.'),
                 TextInput::make('email')->label('Email')->disabled(),
                 TextEntry::make('quick_contact')
                     ->label('Liên hệ nhanh')
@@ -100,7 +102,7 @@ class QuoteRequestResource extends Resource
 
                         $links = [];
                         if (filled($record->phone)) {
-                            $tel = e(preg_replace('/\s+/', '', (string) $record->phone));
+                            $tel = e(preg_replace('/[^+0-9]/', '', (string) $record->phone));
                             $links[] = '<a href="tel:'.$tel.'" class="text-primary-600 underline font-medium">Gọi '.e($record->phone).'</a>';
                         }
                         if (filled($record->email)) {

@@ -10,6 +10,7 @@ use App\Filament\Pages\AdminThemePreview;
 use App\Filament\Pages\ManageStorefrontMenus;
 use App\Filament\Pages\OperationsDashboard;
 use App\Filament\Pages\StorefrontAppearance;
+use App\Filament\Pages\StorefrontContacts;
 use Filament\Actions\Action;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -70,7 +71,7 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarWidth('16rem')
             ->sidebarCollapsibleOnDesktop()
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
-            ->pages([OperationsDashboard::class, StorefrontAppearance::class, ManageStorefrontMenus::class, AdminThemeBuilder::class, AdminThemePreview::class])
+            ->pages([OperationsDashboard::class, StorefrontAppearance::class, StorefrontContacts::class, ManageStorefrontMenus::class, AdminThemeBuilder::class, AdminThemePreview::class])
             ->middleware([
                 DisableBladeIconComponents::class,
                 EncryptCookies::class,

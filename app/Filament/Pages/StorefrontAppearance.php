@@ -72,6 +72,8 @@ class StorefrontAppearance extends Page
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('storefrontContacts')->label('Liên hệ cửa hàng')->icon(Heroicon::OutlinedPhone)
+                ->color('gray')->outlined()->url(StorefrontContacts::getUrl()),
             Action::make('adminThemeBuilder')
                 ->label('Giao diện quản trị')
                 ->icon(Heroicon::OutlinedSwatch)

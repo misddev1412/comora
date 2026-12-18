@@ -10,7 +10,6 @@ use App\Storefront\Storefront;
 use App\Storefront\StorefrontMenus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class StorefrontLiveEditorController extends Controller
@@ -183,18 +182,13 @@ class StorefrontLiveEditorController extends Controller
 
         $home = new HomeLayout($storefront->theme);
         $layout = $request->validate($home->rules($request->input('layout.order')))['layout'];
-        $layout['sections'] = array_intersect_key($layout['sections'], array_flip($layout['order']));
-        $revision = (string) Str::uuid();
-        $values = [
-            'revision' => $revision,
-            'layout' => json_encode($layout, JSON_THROW_ON_ERROR),
-            'updated_at' => now(),
-        ];
-        $written = $data['revision'] === null
-            ? StorefrontHomeLayout::query()->insertOrIgnore($values + ['theme' => $storefront->theme, 'created_at' => now()])
-            : StorefrontHomeLayout::query()->whereKey($storefront->theme)->where('revision', $data['revision'])->update($values);
+        $layout['sections'] = array_intersect_key($layout['sections'], array_flip([...$layout['order'], 'phones']));
+        if ($storefront->theme === 'forklift' && isset($home->layout['sections']['phones'])) {
+            $layout['sections']['phones'] ??= $home->layout['sections']['phones'];
+        }
+        $revision = StorefrontHomeLayout::publishRevision($storefront->theme, $data['revision'], $layout);
 
-        abort_unless($written, 409, 'Trang chủ đã được cập nhật ở nơi khác. Tải lại trình chỉnh sửa để xem bản mới.');
+        abort_if($revision === null, 409, 'Trang chủ đã được cập nhật ở nơi khác. Tải lại trình chỉnh sửa để xem bản mới.');
 
         return response()->json(['revision' => $revision]);
     }
