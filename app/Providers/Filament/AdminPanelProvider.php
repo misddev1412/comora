@@ -12,6 +12,7 @@ use App\Filament\Pages\OperationsDashboard;
 use App\Filament\Pages\StorefrontAppearance;
 use App\Filament\Pages\StorefrontContacts;
 use Filament\Actions\Action;
+use Filament\Enums\ThemeMode;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -59,6 +60,7 @@ class AdminPanelProvider extends PanelProvider
             ->brandLogoHeight('2.5rem')
             ->defaultAvatarProvider(InitialsAvatar::class)
             ->login()
+            ->defaultThemeMode(ThemeMode::Light)
             ->profile(isSimple: false)
             ->spa()
             ->globalSearchKeyBindings(['command+k', 'ctrl+k'])

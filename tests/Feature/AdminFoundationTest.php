@@ -20,6 +20,8 @@ use App\Policies\UserPolicy;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\Testing\TestAction;
 use Filament\Auth\Pages\EditProfile;
+use Filament\Enums\ThemeMode;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
@@ -30,6 +32,15 @@ use Tests\AdminTestCase;
 class AdminFoundationTest extends AdminTestCase
 {
     use DatabaseTransactions;
+
+    public function test_admin_defaults_to_light_and_keeps_the_theme_switcher(): void
+    {
+        $panel = Filament::getPanel('admin');
+
+        $this->assertSame(ThemeMode::Light, $panel->getDefaultThemeMode());
+        $this->assertTrue($panel->hasDarkMode());
+        $this->assertTrue($panel->hasThemeSwitcher());
+    }
 
     public function test_admin_can_access_and_update_profile_page(): void
     {
