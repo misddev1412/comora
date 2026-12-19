@@ -8,6 +8,7 @@ use App\Filament\Resources\ProductResource\Pages\EditProduct;
 use App\Filament\Resources\ProductResource\Pages\ManageProducts;
 use App\Filament\Resources\ProductResource\Pages\ViewStockHistory;
 use App\Filament\Resources\ProductResource\Schemas\ProductForm;
+use App\Filament\Tables\TruncatedTextColumn;
 use App\Inventory\AdjustStock;
 use App\Models\Category;
 use App\Models\Product;
@@ -89,12 +90,10 @@ class ProductResource extends Resource
                         'name' => $record->name,
                         'video' => false,
                     ]),
-                TextColumn::make('name')->label('Sản phẩm')->searchable(['name', 'sku'])->sortable()
-                    ->description(fn (Product $record) => $record->sku === null ? null : 'SKU · '.$record->sku)
-                    ->extraAttributes(['class' => 'product-table-title'])
-                    ->tooltip(fn (Product $record): string => $record->name),
-                TextColumn::make('category.name')->label('Danh mục')->sortable(),
-                TextColumn::make('brand.name')->label('Thương hiệu')->placeholder('—')->sortable()->toggleable(),
+                TruncatedTextColumn::make('name')->label('Sản phẩm')->searchable(['name', 'sku'])->sortable()
+                    ->description(fn (Product $record) => $record->sku === null ? null : 'SKU · '.$record->sku),
+                TruncatedTextColumn::make('category.name')->label('Danh mục')->sortable(),
+                TruncatedTextColumn::make('brand.name')->label('Thương hiệu')->placeholder('—')->sortable()->toggleable(),
                 TextColumn::make('price_vnd')->label('Giá')->state(fn (Product $record): string => $record->priceLabel()),
                 TextColumn::make('stock_quantity')->label('Tồn kho')->sortable(['inventory_quantity'])
                     ->state(fn (Product $record): string => match (true) {

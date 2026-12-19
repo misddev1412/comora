@@ -52,7 +52,9 @@ class PaymentReconciliationTest extends AdminTestCase
             ->assertCanNotSeeTableRecords([$refund])
             ->assertViewHas('totals', ['Tổng thu' => '0 ₫', 'Tổng hoàn' => '0 ₫', 'Thu ròng' => '0 ₫']);
 
-        $this->get(PaymentReconciliation::getUrl())->assertOk()->assertSee('Đối soát thanh toán theo kỳ');
+        $this->get(PaymentReconciliation::getUrl())->assertOk()->assertSee('Đối soát thanh toán theo kỳ')
+            ->assertSee('admin-fit-table reconciliation-table', escape: false)
+            ->assertSee('admin-truncated-cell', escape: false);
     }
 
     public function test_only_accounting_and_administrators_can_view_the_report(): void

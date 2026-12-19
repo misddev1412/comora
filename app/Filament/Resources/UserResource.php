@@ -5,6 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\UserResource\Pages\CreateUser;
 use App\Filament\Resources\UserResource\Pages\EditUser;
 use App\Filament\Resources\UserResource\Pages\ManageUsers;
+use App\Filament\Tables\TruncatedTextColumn;
 use App\Models\AccountActivity;
 use App\Models\User;
 use BackedEnum;
@@ -223,13 +224,13 @@ class UserResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return $table
+        return $table->extraAttributes(['class' => 'admin-fit-table'])
             ->columns([
-                TextColumn::make('name')
+                TruncatedTextColumn::make('name')
                     ->label('Họ và tên')
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('email')
+                TruncatedTextColumn::make('email')
                     ->label('Email')
                     ->searchable()
                     ->sortable()

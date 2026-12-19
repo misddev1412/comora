@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Forms\CustomerPhoneField;
 use App\Filament\Resources\QuoteRequestResource\Pages\ManageQuoteRequests;
+use App\Filament\Tables\TruncatedTextColumn;
 use App\Models\Order;
 use App\Models\QuoteRequest;
 use App\Models\QuoteRequestItem;
@@ -176,14 +177,10 @@ class QuoteRequestResource extends Resource
             ->withExists('items')->with('order:id,quote_request_id,number'));
 
         return $table->extraAttributes(['class' => 'admin-fit-table quote-list-table'])->columns([
-            TextColumn::make('reference')->label('Mã tham chiếu')->searchable()->copyable()
-                ->extraAttributes(['class' => 'admin-truncated-cell'])->tooltip(fn (string $state): string => $state),
-            TextColumn::make('customer_name')->label('Khách hàng')->searchable()
-                ->extraAttributes(['class' => 'admin-truncated-cell'])->tooltip(fn (string $state): string => $state),
-            TextColumn::make('phone')->label('Điện thoại')->searchable()->copyable()
-                ->extraAttributes(['class' => 'admin-truncated-cell'])->tooltip(fn (?string $state): ?string => $state),
-            TextColumn::make('email')->label('Email')->searchable()->toggleable(isToggledHiddenByDefault: true)
-                ->extraAttributes(['class' => 'admin-truncated-cell'])->tooltip(fn (?string $state): ?string => $state),
+            TruncatedTextColumn::make('reference')->label('Mã tham chiếu')->searchable()->copyable(),
+            TruncatedTextColumn::make('customer_name')->label('Khách hàng')->searchable(),
+            TruncatedTextColumn::make('phone')->label('Điện thoại')->searchable()->copyable(),
+            TruncatedTextColumn::make('email')->label('Email')->searchable()->toggleable(isToggledHiddenByDefault: true),
             TextColumn::make('topic')->label('Nhu cầu')->badge()->color('gray')
                 ->formatStateUsing(fn (?string $state) => QuoteRequest::TOPICS[$state ?? ''] ?? ($state ?: '—'))
                 ->toggleable(),

@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Resources\UserResource;
+use App\Filament\Tables\TruncatedTextColumn;
 use App\Models\AccountActivity;
 use App\Models\User;
 use Filament\Actions\Action;
@@ -33,16 +34,18 @@ class AccountActivities extends AdministratorPage implements HasTable
 
     public function table(Table $table): Table
     {
-        return $table
+        return $table->extraAttributes(['class' => 'admin-fit-table'])
             ->query(AccountActivity::query())
             ->columns([
                 TextColumn::make('created_at')->label('Thời gian')->dateTime('d/m/Y H:i:s', 'Asia/Ho_Chi_Minh'),
-                TextColumn::make('actor_name')->label('Người thao tác')
+                TruncatedTextColumn::make('actor_name')->label('Người thao tác')
                     ->description(fn (AccountActivity $record): ?string => $record->actor_email)
-                    ->searchable(['actor_name', 'actor_email']),
-                TextColumn::make('subject_name')->label('Tài khoản')
+                    ->searchable(['actor_name', 'actor_email'])
+                    ->tooltip(fn (AccountActivity $record): string => implode(' · ', array_filter([$record->actor_name, $record->actor_email]))),
+                TruncatedTextColumn::make('subject_name')->label('Tài khoản')
                     ->description(fn (AccountActivity $record): string => $record->subject_email)
-                    ->searchable(['subject_name', 'subject_email']),
+                    ->searchable(['subject_name', 'subject_email'])
+                    ->tooltip(fn (AccountActivity $record): string => implode(' · ', array_filter([$record->subject_name, $record->subject_email]))),
                 TextColumn::make('event')->label('Thao tác')->badge()
                     ->formatStateUsing(fn (string $state): string => AccountActivity::EVENTS[$state]),
                 TextColumn::make('role_before')->label('Vai trò trước')

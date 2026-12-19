@@ -469,6 +469,21 @@ a.admin-kpi-card:focus-visible,
 .operations-table td > a + span, .operations-table time { color: var(--admin-muted); font-size: var(--admin-text-xs); }
 .operations-table time { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
+.admin-history-table-wrap { container-type: inline-size; }
+.admin-history-table-wrap .operations-table { table-layout: fixed; }
+.admin-history-table-wrap :is(th, td, time) { overflow-wrap: anywhere; white-space: normal; }
+.admin-truncated-value {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+@container (max-width: 36rem) {
+    .admin-history-table-wrap .operations-table :is(th, td) {
+        padding-inline: .375rem;
+    }
+}
+
 .operation-status { display: inline-flex; border-radius: 999px; white-space: nowrap; align-items: center; gap: var(--admin-space-1); color: var(--admin-muted); background: var(--admin-canvas); padding: var(--admin-space-1) var(--admin-space-2); font-size: var(--admin-text-xs); font-weight: 600; }
 .operation-status::before { content: ''; width: .35rem; height: .35rem; border-radius: 50%; background: currentColor; }
 .operation-status[data-status=new] { background: var(--admin-active); color: var(--admin-accent-text); }
@@ -1491,7 +1506,7 @@ img.admin-brand-mark { object-fit: contain; background: none; }
 }
 .admin-media-table-thumbnail svg { width: 1.5rem; height: 1.5rem; }
 
-:is(.product-table-title, .admin-truncated-cell) :is(.fi-ta-text-item > span, .fi-ta-text-description) {
+.admin-truncated-cell :is(.fi-ta-text-item > span, .fi-ta-text-description) {
     display: block;
     max-inline-size: 100%;
     overflow: hidden;
@@ -1539,7 +1554,7 @@ img.admin-brand-mark { object-fit: contain; background: none; }
     gap: .125rem;
     padding-inline: 0;
 }
-.admin-fit-table :is(.product-table-title, .admin-truncated-cell) :is(.fi-ta-text-item > span, .fi-ta-text-description) {
+.admin-fit-table .admin-truncated-cell :is(.fi-ta-text-item > span, .fi-ta-text-description) {
     white-space: nowrap;
 }
 
@@ -1564,7 +1579,7 @@ img.admin-brand-mark { object-fit: contain; background: none; }
     }
     .admin-fit-table .fi-ta-table tbody > tr.fi-ta-row {
         display: grid;
-        grid-template-columns: 1.5rem minmax(0, 1fr) 1.5rem minmax(0, 1fr);
+        grid-template-columns: repeat(4, minmax(0, 1fr));
         align-items: center;
         gap: .25rem .5rem;
         padding: .625rem;
@@ -1576,8 +1591,23 @@ img.admin-brand-mark { object-fit: contain; background: none; }
     .admin-fit-table .fi-ta-row > .fi-ta-selection-cell {
         inline-size: auto;
     }
-    .product-list-table .fi-ta-table tbody > tr.fi-ta-row {
+    .admin-fit-table .fi-ta-table tbody > tr.fi-ta-row:has(> .fi-ta-selection-cell) {
+        grid-template-columns: 1.5rem minmax(0, 1fr) 1.5rem minmax(0, 1fr);
+    }
+    .admin-fit-table .fi-ta-table tbody > tr.fi-ta-row > [data-label]::before {
+        content: attr(data-label);
+        color: var(--admin-muted);
+        font-size: var(--admin-text-xs);
+        padding-inline: .5rem;
+    }
+    .admin-fit-table .fi-ta-table tbody > tr.fi-ta-row > [data-label] .fi-ta-text {
+        padding-block: .25rem;
+    }
+    .product-list-table .fi-ta-table tbody > tr.fi-ta-row:has(> .fi-ta-selection-cell) {
         grid-template-columns: 1.5rem 3rem minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .product-list-table .fi-ta-table tbody > tr.fi-ta-row:not(:has(> .fi-ta-selection-cell)) {
+        grid-template-columns: 3rem repeat(3, minmax(0, 1fr));
     }
     .product-list-table .fi-ta-row > .fi-ta-cell-image-path {
         inline-size: auto;
@@ -1585,10 +1615,16 @@ img.admin-brand-mark { object-fit: contain; background: none; }
     .product-list-table .fi-ta-cell-name {
         grid-column: 3 / -1;
     }
-    .admin-fit-table .fi-ta-row > td:not(.fi-ta-selection-cell, .fi-ta-cell-image-path, .fi-ta-cell-name) {
+    .product-list-table .fi-ta-row:not(:has(> .fi-ta-selection-cell)) > .fi-ta-cell-name {
+        grid-column: 2 / -1;
+    }
+    .admin-fit-table .fi-ta-row > td:not(.fi-ta-selection-cell, .fi-ta-cell-image-path, .product-list-table .fi-ta-cell-name) {
         grid-column: span 2;
     }
-    .admin-fit-table .fi-ta-row > :is(.fi-ta-cell-number, .fi-ta-cell-reference) {
+    :is(.order-list-table, .quote-list-table) .fi-ta-row > :is(.fi-ta-cell-number, .fi-ta-cell-reference) {
+        grid-column: 1 / -1;
+    }
+    :is(.order-list-table, .quote-list-table) .fi-ta-row:has(> .fi-ta-selection-cell) > :is(.fi-ta-cell-number, .fi-ta-cell-reference) {
         grid-column: 2 / -1;
     }
     .admin-fit-table .fi-ta-row > td:has(> .fi-ta-actions) {

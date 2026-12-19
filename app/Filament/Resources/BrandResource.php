@@ -7,6 +7,7 @@ use App\Filament\Forms\ImageField;
 use App\Filament\Resources\BrandResource\Pages\CreateBrand;
 use App\Filament\Resources\BrandResource\Pages\EditBrand;
 use App\Filament\Resources\BrandResource\Pages\ManageBrands;
+use App\Filament\Tables\TruncatedTextColumn;
 use App\Models\Brand;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
@@ -84,20 +85,20 @@ class BrandResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return $table->columns([
+        return $table->extraAttributes(['class' => 'admin-fit-table'])->columns([
             ViewColumn::make('logo_url')->label('Logo')->view('filament.tables.media-thumbnail')->disabledClick()
                 ->state(fn (Brand $record): ?array => filled($record->logo_url) ? [
                     'url' => $record->logo_url,
                     'name' => $record->name,
                     'video' => false,
                 ] : null),
-            TextColumn::make('name')->label('Tên')->searchable()->sortable(),
+            TruncatedTextColumn::make('name')->label('Tên')->searchable()->sortable(),
             TextColumn::make('is_partner')->label('Loại')->badge()
                 ->formatStateUsing(fn (bool $state) => $state ? 'Đối tác' : 'Nhà sản xuất')
                 ->color(fn (bool $state) => $state ? 'info' : 'primary'),
             TextColumn::make('products_count')->counts('products')->label('Sản phẩm')->sortable()->toggleable(),
             TextColumn::make('forklift_models_count')->counts('forkliftModels')->label('Dòng xe')->sortable()->toggleable(),
-            TextColumn::make('website')->label('Website')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
+            TruncatedTextColumn::make('website')->label('Website')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
         ])->filters([
             TernaryFilter::make('is_partner')
                 ->label('Loại thương hiệu')

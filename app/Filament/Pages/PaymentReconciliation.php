@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Resources\OrderResource;
+use App\Filament\Tables\TruncatedTextColumn;
 use App\Models\Order;
 use App\Models\OrderPaymentEntry;
 use BackedEnum;
@@ -45,20 +46,20 @@ class PaymentReconciliation extends Page implements HasTable
 
     public function table(Table $table): Table
     {
-        return $table
+        return $table->extraAttributes(['class' => 'admin-fit-table reconciliation-table'])
             ->query(OrderPaymentEntry::query()->whereIn('type', self::TYPES))
             ->columns([
-                TextColumn::make('created_at')->label('Thời gian ghi nhận')->dateTime('d/m/Y H:i:s', self::TIMEZONE)->sortable(),
-                TextColumn::make('order.number')->label('Mã đơn')
+                TextColumn::make('created_at')->label('Thời gian ghi nhận')->extraCellAttributes(['data-label' => 'Thời gian ghi nhận'])->dateTime('d/m/Y H:i:s', self::TIMEZONE)->sortable(),
+                TruncatedTextColumn::make('order.number')->label('Mã đơn')->extraCellAttributes(['data-label' => 'Mã đơn'])
                     ->url(fn (OrderPaymentEntry $record): string => OrderResource::getUrl('history', ['record' => $record->order_id])),
-                TextColumn::make('type')->label('Giao dịch')->badge()
+                TextColumn::make('type')->label('Giao dịch')->extraCellAttributes(['data-label' => 'Giao dịch'])->badge()
                     ->formatStateUsing(fn (string $state): string => OrderPaymentEntry::TYPES[$state])
                     ->color(fn (string $state): string => $state === 'receipt' ? 'success' : 'warning'),
-                TextColumn::make('amount_vnd')->label('Số tiền')->formatStateUsing(static::formatAmount(...)),
-                TextColumn::make('method')->label('Phương thức')
+                TextColumn::make('amount_vnd')->label('Số tiền')->extraCellAttributes(['data-label' => 'Số tiền'])->formatStateUsing(static::formatAmount(...)),
+                TextColumn::make('method')->label('Phương thức')->extraCellAttributes(['data-label' => 'Phương thức'])
                     ->formatStateUsing(fn (string $state): string => OrderPaymentEntry::METHODS[$state]),
-                TextColumn::make('reference')->label('Mã tham chiếu')->searchable()->copyable(),
-                TextColumn::make('actor_name')->label('Người ghi nhận')->placeholder('—'),
+                TruncatedTextColumn::make('reference')->label('Mã tham chiếu')->extraCellAttributes(['data-label' => 'Mã tham chiếu'])->searchable()->copyable(),
+                TruncatedTextColumn::make('actor_name')->label('Người ghi nhận')->extraCellAttributes(['data-label' => 'Người ghi nhận'])->placeholder('—'),
             ])
             ->searchPlaceholder('Tìm mã tham chiếu')
             ->filters([

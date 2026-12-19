@@ -3,6 +3,7 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\ForkliftModelResource\Pages\ManageForkliftModels;
+use App\Filament\Tables\TruncatedTextColumn;
 use App\Models\ForkliftModel;
 use BackedEnum;
 use Filament\Actions\BulkActionGroup;
@@ -68,9 +69,9 @@ class ForkliftModelResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return $table->columns([
-            TextColumn::make('code')->label('Model')->searchable()->sortable(),
-            TextColumn::make('brand.name')->label('Thương hiệu')->searchable()->sortable(),
+        return $table->extraAttributes(['class' => 'admin-fit-table'])->columns([
+            TruncatedTextColumn::make('code')->label('Model')->searchable()->sortable(),
+            TruncatedTextColumn::make('brand.name')->label('Thương hiệu')->searchable()->sortable(),
             TextColumn::make('products_count')->counts('products')->label('Số sản phẩm')->sortable(),
         ])->filters([
             SelectFilter::make('brand')->label('Thương hiệu')->relationship('brand', 'name'),

@@ -7,6 +7,7 @@ use App\Filament\Forms\ManualOrderItems;
 use App\Filament\Resources\OrderResource\Pages\ListOrders;
 use App\Filament\Resources\OrderResource\Pages\ViewDeliveryHistory;
 use App\Filament\Resources\OrderResource\Pages\ViewOrderHistory;
+use App\Filament\Tables\TruncatedTextColumn;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderPaymentEntry;
@@ -213,15 +214,11 @@ class OrderResource extends Resource
     public static function table(Table $table): Table
     {
         return $table->extraAttributes(['class' => 'admin-fit-table order-list-table'])->columns([
-            TextColumn::make('number')->label('Mã đơn')->searchable()->copyable()
-                ->extraAttributes(['class' => 'admin-truncated-cell'])->tooltip(fn (string $state): string => $state),
-            TextColumn::make('customer_name')->label('Khách hàng')->searchable()
-                ->extraAttributes(['class' => 'admin-truncated-cell'])->tooltip(fn (?string $state): ?string => $state),
-            TextColumn::make('phone')->label('Điện thoại')->searchable()->copyable()->toggleable()
-                ->extraAttributes(['class' => 'admin-truncated-cell'])->tooltip(fn (?string $state): ?string => $state)
+            TruncatedTextColumn::make('number')->label('Mã đơn')->searchable()->copyable(),
+            TruncatedTextColumn::make('customer_name')->label('Khách hàng')->searchable(),
+            TruncatedTextColumn::make('phone')->label('Điện thoại')->searchable()->copyable()->toggleable()
                 ->visible(fn (): bool => static::canSeeContact()),
-            TextColumn::make('email')->label('Email')->searchable()->toggleable(isToggledHiddenByDefault: true)
-                ->extraAttributes(['class' => 'admin-truncated-cell'])->tooltip(fn (?string $state): ?string => $state)
+            TruncatedTextColumn::make('email')->label('Email')->searchable()->toggleable(isToggledHiddenByDefault: true)
                 ->visible(fn (): bool => static::canSeeContact()),
             TextColumn::make('status')->label('Trạng thái')->badge()
                 ->formatStateUsing(fn (string $state) => Order::STATUSES[$state] ?? $state)

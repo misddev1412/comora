@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\ActionIcons;
 use App\Filament\Resources\MediaFileResource\Pages\ListMediaFiles;
+use App\Filament\Tables\TruncatedTextColumn;
 use App\Media\MediaStorage;
 use App\Models\MediaFile;
 use BackedEnum;
@@ -49,7 +50,7 @@ class MediaFileResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return $table->columns([
+        return $table->extraAttributes(['class' => 'admin-fit-table'])->columns([
             ViewColumn::make('preview')->label('Xem trước')->view('filament.tables.media-thumbnail')->disabledClick()
                 ->state(static function (MediaFile $record): ?array {
                     $url = static::previewUrl($record);
@@ -60,8 +61,8 @@ class MediaFileResource extends Resource
                         'video' => isset(MediaStorage::VIDEO_EXTENSIONS[$record->mime_type]),
                     ] : null;
                 }),
-            TextColumn::make('original_name')->label('Tên tệp')->searchable()->wrap(),
-            TextColumn::make('mime_type')->label('Định dạng')->toggleable(isToggledHiddenByDefault: true),
+            TruncatedTextColumn::make('original_name')->label('Tên tệp')->searchable(),
+            TruncatedTextColumn::make('mime_type')->label('Định dạng')->toggleable(isToggledHiddenByDefault: true),
             TextColumn::make('is_public')->label('Quyền xem')->badge()
                 ->formatStateUsing(fn (bool $state): string => $state ? 'Công khai' : 'Riêng tư')
                 ->color(fn (bool $state): string => $state ? 'success' : 'gray'),

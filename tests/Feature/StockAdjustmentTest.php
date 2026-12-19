@@ -58,6 +58,8 @@ class StockAdjustmentTest extends AdminTestCase
 
         $variant->delete();
         $this->get(ProductResource::getUrl('stock-history'))->assertOk()
+            ->assertSee('admin-fit-table stock-history-table', escape: false)
+            ->assertSee('admin-truncated-cell', escape: false)
             ->assertSee('QA-STOCK-80')->assertSee('Hàng hỏng sau kiểm kê')->assertSee($warehouse->name);
         Livewire::test(ViewStockHistory::class)->searchTable('QA-STOCK-80')
             ->assertCanSeeTableRecords([$variantEntry])->assertCanNotSeeTableRecords([$simpleEntry]);

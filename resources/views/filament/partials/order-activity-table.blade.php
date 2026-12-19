@@ -5,7 +5,7 @@
     $fieldLabels = OrderActivity::DELIVERY_FIELDS + OrderActivity::FIELDS;
 @endphp
 
-<div class="operations-section operations-table-wrap">
+<div class="operations-section admin-history-table-wrap">
     @isset($heading)
         <h2 class="font-semibold">{{ $heading }}</h2>
     @endisset
@@ -22,14 +22,14 @@
             @forelse ($activities as $activity)
                 <tr wire:key="order-activity-{{ $activity->id }}">
                     <td><time datetime="{{ $activity->created_at->toAtomString() }}">{{ $activity->created_at->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y H:i:s') }}</time></td>
-                    <td>{{ $activity->actor_name ?? 'Hệ thống' }}</td>
+                    <td><x-admin.truncated-value :value="$activity->actor_name ?? 'Hệ thống'" /></td>
                     <td>{{ OrderActivity::EVENTS[$activity->event] }}</td>
                     <td>
                         <ul>
                             @foreach ($activity->changes as $field => $change)
                                 <li>
                                     <strong>{{ $fieldLabels[$field] }}</strong>
-                                    <span style="white-space: pre-wrap; overflow-wrap: anywhere">{{ ViewOrderHistory::formatValue($field, $change['before']) }} → {{ ViewOrderHistory::formatValue($field, $change['after']) }}</span>
+                                    <x-admin.truncated-value :value="ViewOrderHistory::formatValue($field, $change['before']).' → '.ViewOrderHistory::formatValue($field, $change['after'])" />
                                 </li>
                             @endforeach
                         </ul>

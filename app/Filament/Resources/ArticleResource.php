@@ -7,6 +7,7 @@ use App\Filament\Forms\ImageField;
 use App\Filament\Resources\ArticleResource\Pages\CreateArticle;
 use App\Filament\Resources\ArticleResource\Pages\EditArticle;
 use App\Filament\Resources\ArticleResource\Pages\ManageArticles;
+use App\Filament\Tables\TruncatedTextColumn;
 use App\Models\Article;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -92,14 +93,14 @@ class ArticleResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return $table->columns([
+        return $table->extraAttributes(['class' => 'admin-fit-table'])->columns([
             ViewColumn::make('image_path')->label('Ảnh')->view('filament.tables.media-thumbnail')->disabledClick()
                 ->state(fn (Article $record): ?array => filled($record->image_path) ? [
                     'url' => str_starts_with($record->image_path, 'https://') ? $record->image_path : asset($record->image_path),
                     'name' => $record->title,
                     'video' => false,
                 ] : null),
-            TextColumn::make('title')->label('Tiêu đề')->searchable(['title', 'slug'])->sortable()->wrap(),
+            TruncatedTextColumn::make('title')->label('Tiêu đề')->searchable(['title', 'slug'])->sortable(),
             TextColumn::make('publication_status')->label('Trạng thái')->badge()
                 ->state(fn (Article $record): string => $record->publicationStatus())
                 ->color(fn (string $state): string => match ($state) {
