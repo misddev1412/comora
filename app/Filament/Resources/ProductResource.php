@@ -75,7 +75,7 @@ class ProductResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->extraAttributes(['class' => 'product-list-table'])
+            ->extraAttributes(['class' => 'admin-fit-table product-list-table'])
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->withVariantAvailability()->selectRaw('
                 CASE WHEN products.variants_enabled
                     THEN (SELECT SUM(stock_quantity) FROM product_variants WHERE product_id = products.id)

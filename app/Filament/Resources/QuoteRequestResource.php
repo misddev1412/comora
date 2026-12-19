@@ -175,11 +175,15 @@ class QuoteRequestResource extends Resource
         $table->modifyQueryUsing(fn (Builder $query): Builder => $query
             ->withExists('items')->with('order:id,quote_request_id,number'));
 
-        return $table->columns([
-            TextColumn::make('reference')->label('Mã tham chiếu')->searchable()->copyable(),
-            TextColumn::make('customer_name')->label('Khách hàng')->searchable(),
-            TextColumn::make('phone')->label('Điện thoại')->searchable()->copyable(),
-            TextColumn::make('email')->label('Email')->searchable()->toggleable(isToggledHiddenByDefault: true),
+        return $table->extraAttributes(['class' => 'admin-fit-table quote-list-table'])->columns([
+            TextColumn::make('reference')->label('Mã tham chiếu')->searchable()->copyable()
+                ->extraAttributes(['class' => 'admin-truncated-cell'])->tooltip(fn (string $state): string => $state),
+            TextColumn::make('customer_name')->label('Khách hàng')->searchable()
+                ->extraAttributes(['class' => 'admin-truncated-cell'])->tooltip(fn (string $state): string => $state),
+            TextColumn::make('phone')->label('Điện thoại')->searchable()->copyable()
+                ->extraAttributes(['class' => 'admin-truncated-cell'])->tooltip(fn (?string $state): ?string => $state),
+            TextColumn::make('email')->label('Email')->searchable()->toggleable(isToggledHiddenByDefault: true)
+                ->extraAttributes(['class' => 'admin-truncated-cell'])->tooltip(fn (?string $state): ?string => $state),
             TextColumn::make('topic')->label('Nhu cầu')->badge()->color('gray')
                 ->formatStateUsing(fn (?string $state) => QuoteRequest::TOPICS[$state ?? ''] ?? ($state ?: '—'))
                 ->toggleable(),

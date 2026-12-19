@@ -212,12 +212,16 @@ class OrderResource extends Resource
 
     public static function table(Table $table): Table
     {
-        return $table->columns([
-            TextColumn::make('number')->label('Mã đơn')->searchable()->copyable(),
-            TextColumn::make('customer_name')->label('Khách hàng')->searchable(),
+        return $table->extraAttributes(['class' => 'admin-fit-table order-list-table'])->columns([
+            TextColumn::make('number')->label('Mã đơn')->searchable()->copyable()
+                ->extraAttributes(['class' => 'admin-truncated-cell'])->tooltip(fn (string $state): string => $state),
+            TextColumn::make('customer_name')->label('Khách hàng')->searchable()
+                ->extraAttributes(['class' => 'admin-truncated-cell'])->tooltip(fn (?string $state): ?string => $state),
             TextColumn::make('phone')->label('Điện thoại')->searchable()->copyable()->toggleable()
+                ->extraAttributes(['class' => 'admin-truncated-cell'])->tooltip(fn (?string $state): ?string => $state)
                 ->visible(fn (): bool => static::canSeeContact()),
             TextColumn::make('email')->label('Email')->searchable()->toggleable(isToggledHiddenByDefault: true)
+                ->extraAttributes(['class' => 'admin-truncated-cell'])->tooltip(fn (?string $state): ?string => $state)
                 ->visible(fn (): bool => static::canSeeContact()),
             TextColumn::make('status')->label('Trạng thái')->badge()
                 ->formatStateUsing(fn (string $state) => Order::STATUSES[$state] ?? $state)
