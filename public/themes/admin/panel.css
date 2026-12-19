@@ -1468,7 +1468,8 @@ img.admin-brand-mark { object-fit: contain; background: none; }
     inset: 0;
     inline-size: 100%;
     block-size: 100%;
-    object-fit: contain;
+    object-fit: cover;
+    object-position: center;
 }
 .admin-media-table-thumbnail svg { width: 1.5rem; height: 1.5rem; }
 
