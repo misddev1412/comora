@@ -8,6 +8,7 @@ use App\Filament\Forms\ProductCompatibilityField;
 use App\Filament\Forms\ProductMediaField;
 use App\Filament\Forms\ProductVariants;
 use App\Filament\Resources\ProductResource\Pages\CreateProduct;
+use App\Models\Category;
 use Filament\Actions\Action;
 use Filament\Forms\Components\KeyValue;
 use Filament\Forms\Components\Select;
@@ -54,8 +55,10 @@ class ProductForm
                                     : null),
                             Select::make('category_id')->label('Danh mục chính')
                                 ->relationship('category', 'name', fn (Builder $query, ?string $search = null) => $query
-                                    ->when($search === null, fn (Builder $query) => $query
-                                        ->withCount('products')->orderByDesc('products_count')->orderBy('name')->orderBy('id')))
+                                    ->withCount('products')
+                                    ->when($search === null, fn (Builder $query) => $query->orderByDesc('products_count'))
+                                    ->orderBy('name')->orderBy('id'))
+                                ->getOptionLabelFromRecordUsing(fn (Category $record): string => "{$record->name} ({$record->products_count} sản phẩm)")
                                 ->searchable(['name'])->preload()->optionsLimit(5)->required(),
                             Select::make('brand_id')->label('Thương hiệu')->relationship('brand', 'name', fn (Builder $query) => $query->where('is_partner', false))->searchable(),
                         ]),
