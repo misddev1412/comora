@@ -33,6 +33,10 @@ class ProductAdminTest extends AdminTestCase
         $category = Category::create(['name' => 'Danh mục deeplink', 'slug' => 'deeplink-products']);
         $product = Product::create(['name' => 'Sản phẩm deeplink', 'slug' => 'deeplink-product', 'category_id' => $category->id]);
 
+        $this->get(ProductResource::getUrl())->assertOk()
+            ->assertSee('fi-ac-icon-btn-action', escape: false)
+            ->assertSee('aria-label="Điều chỉnh tồn kho"', escape: false);
+
         $this->get(ProductResource::getUrl('create', ['tab' => 'media']))
             ->assertOk()
             ->assertSee('activeTab: 3', escape: false);

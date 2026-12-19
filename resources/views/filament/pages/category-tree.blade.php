@@ -37,8 +37,8 @@
                     @endforeach
                 </select>
             </label>
-            <x-filament::button size="sm" color="gray" outlined wire:click="expandAll">Mở rộng tất cả</x-filament::button>
-            <x-filament::button size="sm" color="gray" outlined wire:click="collapseAll">Thu gọn tất cả</x-filament::button>
+            <x-admin.action-icon-button icon="heroicon-o-chevron-double-down" label="Mở rộng tất cả" wire:click="expandAll" />
+            <x-admin.action-icon-button icon="heroicon-o-chevron-double-up" label="Thu gọn tất cả" wire:click="collapseAll" />
         </div>
         <p class="category-tree-hint">
             {{ $reorderEnabled ? 'Kéo vào một hàng để đổi thứ tự. Thả vào vùng danh mục con để chuyển sang nhóm khác.' : 'Xóa tìm kiếm và bộ lọc để sắp xếp lại danh mục.' }}
@@ -80,14 +80,14 @@
             <span>{{ $roots->total() }} danh mục gốc</span>
             @if ($roots->hasPages())
                 <nav aria-label="Phân trang danh mục gốc" class="category-tree-toolbar">
-                    <x-filament::icon-button :icon="\App\Filament\ActionIcons::FIRST" label="Trang đầu" color="gray"
+                    <x-admin.action-icon-button :icon="\App\Filament\ActionIcons::FIRST" label="Trang đầu" color="gray"
                         wire:click="gotoPage(1)" :disabled="$roots->onFirstPage()" />
-                    <x-filament::icon-button :icon="\App\Filament\ActionIcons::PREVIOUS" label="Trang trước" color="gray"
+                    <x-admin.action-icon-button :icon="\App\Filament\ActionIcons::PREVIOUS" label="Trang trước" color="gray"
                         wire:click="previousPage" :disabled="$roots->onFirstPage()" />
                     <span aria-current="page">Trang {{ $roots->currentPage() }} / {{ $roots->lastPage() }}</span>
-                    <x-filament::icon-button :icon="\App\Filament\ActionIcons::NEXT" label="Trang sau" color="gray"
+                    <x-admin.action-icon-button :icon="\App\Filament\ActionIcons::NEXT" label="Trang sau" color="gray"
                         wire:click="nextPage" :disabled="! $roots->hasMorePages()" />
-                    <x-filament::icon-button :icon="\App\Filament\ActionIcons::LAST" label="Trang cuối" color="gray"
+                    <x-admin.action-icon-button :icon="\App\Filament\ActionIcons::LAST" label="Trang cuối" color="gray"
                         wire:click="gotoPage({{ $roots->lastPage() }})" :disabled="! $roots->hasMorePages()" />
                 </nav>
             @endif

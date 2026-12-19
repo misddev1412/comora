@@ -256,7 +256,7 @@ class OrderResource extends Resource
                         ? $data
                         : Arr::only($data, ['customer_name', 'phone', 'email', 'shipping_address', 'notes'])),
                 )),
-            Action::make('updateProgress')->label('Cập nhật tiến độ')->icon(Heroicon::OutlinedPencilSquare)
+            Action::make('updateProgress')->label('Cập nhật tiến độ')->icon(Heroicon::OutlinedArrowPath)
                 ->authorize('fulfill')
                 ->fillForm(fn (Order $record): array => $record->only(['status', 'notes', 'shipping_carrier', 'tracking_number']))
                 ->schema([
@@ -290,7 +290,7 @@ class OrderResource extends Resource
             Action::make('history')->label('Lịch sử')->icon(Heroicon::OutlinedClock)
                 ->authorize('viewHistory')
                 ->url(fn (Order $record): string => static::getUrl('history', ['record' => $record])),
-            Action::make('deliveryHistory')->label('Lịch sử thông tin giao hàng')->icon(Heroicon::OutlinedClock)
+            Action::make('deliveryHistory')->label('Lịch sử thông tin giao hàng')->icon(Heroicon::OutlinedTruck)
                 ->authorize('viewDeliveryHistory')
                 ->url(fn (Order $record): string => static::getUrl('delivery-history', ['record' => $record])),
             DeleteAction::make()->label('Xóa')

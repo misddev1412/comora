@@ -37,6 +37,10 @@ class OrderAdminTest extends AdminTestCase
         $order = Order::where('number', 'DH-SHIPPING')->sole();
         $this->assertSame('QA-001', $order->tracking_number);
 
+        $this->get(OrderResource::getUrl())->assertOk()
+            ->assertSee('fi-ac-icon-btn-action', escape: false)
+            ->assertSee('aria-label="Cập nhật tiến độ"', escape: false);
+
         $progress = TestAction::make('updateProgress')->table($order);
         Livewire::test(ListOrders::class)->callAction($progress, ['tracking_number' => str_repeat('a', 101)])
             ->assertHasActionErrors(['tracking_number' => 'max']);

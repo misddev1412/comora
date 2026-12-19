@@ -72,10 +72,10 @@
         <nav class="media-picker-pagination" aria-label="Phân trang {{ $itemLabel }}">
             <span>{{ $files->firstItem() }}–{{ $files->lastItem() }} / {{ $files->total() }} {{ $itemLabel }}</span>
             <div class="media-picker-pages">
-                <x-filament::icon-button icon="heroicon-m-chevron-left" label="Trang trước"
+                <x-admin.action-icon-button icon="heroicon-m-chevron-left" label="Trang trước" color="primary" size="md"
                     wire:click="previousPage" wire:loading.attr="disabled" :disabled="$files->onFirstPage()" />
                 <span aria-current="page">Trang {{ $files->currentPage() }} / {{ $files->lastPage() }}</span>
-                <x-filament::icon-button icon="heroicon-m-chevron-right" label="Trang sau"
+                <x-admin.action-icon-button icon="heroicon-m-chevron-right" label="Trang sau" color="primary" size="md"
                     wire:click="nextPage" wire:loading.attr="disabled" :disabled="! $files->hasMorePages()" />
             </div>
         </nav>

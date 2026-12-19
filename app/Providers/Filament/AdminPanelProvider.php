@@ -40,8 +40,10 @@ class AdminPanelProvider extends PanelProvider
             $table->enforcePaginationPageOptions();
 
             $table->modifyUngroupedRecordActionsUsing(function (Action $action): void {
-                if ($action->isLink()) {
-                    $action->button()->outlined();
+                $action->iconButton();
+
+                if (! $action->hasTooltip()) {
+                    $action->tooltip(fn (Action $action) => $action->getLabel());
                 }
 
                 if (in_array($action->getName(), ['edit', 'view', 'download'], true)) {

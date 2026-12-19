@@ -502,6 +502,8 @@ class ContentAdminTest extends AdminTestCase
 
         $tree = Livewire::test(ManageCategories::class)
             ->assertSee('Nhóm cha')->assertSee('0 sản phẩm')->assertSee('1 danh mục con')
+            ->assertSee('aria-label="Chỉnh sửa Nhóm sửa nhanh"', escape: false)
+            ->assertSee('Chỉnh sửa danh mục')
             ->call('toggleCategory', $root->id)
             ->assertSee('Danh mục con');
         $quickEdit = TestAction::make('quickEditCategory')->arguments(['id' => $child->id]);

@@ -40,7 +40,7 @@
         </span>
     @endif
     @if ($hasChildren)
-        <x-filament::icon-button :icon="$isExpanded ? ActionIcons::COLLAPSE : ActionIcons::EXPAND"
+        <x-admin.action-icon-button :icon="$isExpanded ? ActionIcons::COLLAPSE : ActionIcons::EXPAND"
             :label="($isExpanded ? 'Thu gọn ' : 'Mở danh mục con của ').$category->name"
             :tooltip="($isExpanded ? 'Thu gọn' : 'Mở').' '.$category->children_count.' danh mục con'"
             class="category-tree-expand" size="sm" color="gray" aria-expanded="{{ $isExpanded ? 'true' : 'false' }}"
@@ -73,36 +73,34 @@
         @endif
     </div>
     @if ($canEdit)
-        <div @class(['category-tree-actions', 'category-tree-actions-sortable' => $reorderEnabled])>
+        <div class="category-tree-actions">
             @if ($reorderEnabled)
-                <x-filament::icon-button class="category-tree-move" :icon="ActionIcons::MOVE" label="Di chuyển"
+                <x-admin.action-icon-button class="category-tree-move" :icon="ActionIcons::MOVE" label="Di chuyển"
                     tooltip="Di chuyển" color="gray" wire:click="mountAction('moveCategoryTo', { id: {{ $category->id }} })" />
                 @if ($previous)
-                    <x-filament::icon-button class="category-tree-up" :icon="ActionIcons::UP" label="Đưa {{ $category->name }} lên"
+                    <x-admin.action-icon-button class="category-tree-up" :icon="ActionIcons::UP" label="Đưa {{ $category->name }} lên"
                         color="gray" wire:click="moveCategory({{ $category->id }}, {{ $previous->id }}, 'before')" />
                 @endif
                 @if ($next)
-                    <x-filament::icon-button class="category-tree-down" :icon="ActionIcons::DOWN" label="Đưa {{ $category->name }} xuống"
+                    <x-admin.action-icon-button class="category-tree-down" :icon="ActionIcons::DOWN" label="Đưa {{ $category->name }} xuống"
                         color="gray" wire:click="moveCategory({{ $category->id }}, {{ $next->id }}, 'after')" />
                 @endif
             @endif
             @if ($isRoot)
-                <x-filament::icon-button icon="heroicon-o-plus" label="Thêm danh mục con cho {{ $category->name }}"
+                <x-admin.action-icon-button icon="heroicon-o-plus" label="Thêm danh mục con cho {{ $category->name }}"
                     tooltip="Thêm danh mục con" color="gray" tag="a"
                     :href="\App\Filament\Resources\CategoryResource::getUrl('create', ['parent_id' => $category->id])" />
             @endif
-            <x-filament::icon-button icon="heroicon-o-arrow-top-right-on-square" label="Xem {{ $category->name }} trên cửa hàng"
+            <x-admin.action-icon-button icon="heroicon-o-arrow-top-right-on-square" label="Xem {{ $category->name }} trên cửa hàng"
                 tooltip="Xem trên cửa hàng" color="gray" tag="a" target="_blank" rel="noopener noreferrer"
                 :href="rtrim((string) config('app.storefront_url'), '/').'/danh-muc/'.$category->slug" />
-            <x-filament::icon-button class="category-tree-quick-edit" :icon="ActionIcons::QUICK_EDIT"
+            <x-admin.action-icon-button class="category-tree-quick-edit" :icon="ActionIcons::QUICK_EDIT"
                 label="Sửa nhanh {{ $category->name }}" tooltip="Sửa nhanh" color="gray"
                 wire:click="mountAction('quickEditCategory', { id: {{ $category->id }} })" />
-            <x-filament::button class="category-tree-edit" :icon="ActionIcons::EDIT" color="gray" size="sm" outlined
-                aria-label="Chỉnh sửa {{ $category->name }}"
-                :href="\App\Filament\Resources\CategoryResource::getUrl('edit', ['record' => $category])" tag="a">
-                Chỉnh sửa
-            </x-filament::button>
-            <x-filament::icon-button icon="heroicon-o-trash" label="Xóa {{ $category->name }}"
+            <x-admin.action-icon-button class="category-tree-edit" :icon="ActionIcons::EDIT"
+                label="Chỉnh sửa {{ $category->name }}" tooltip="Chỉnh sửa danh mục"
+                :href="\App\Filament\Resources\CategoryResource::getUrl('edit', ['record' => $category])" tag="a" />
+            <x-admin.action-icon-button icon="heroicon-o-trash" label="Xóa {{ $category->name }}"
                 tooltip="Xóa danh mục" color="danger"
                 wire:click="mountAction('deleteCategory', { id: {{ $category->id }} })" />
         </div>

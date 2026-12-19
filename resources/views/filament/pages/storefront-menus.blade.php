@@ -95,15 +95,15 @@
 
                 @if ($active === 'directory')
                     <div class="menu-tree-row menu-tree-root" data-menu-row="0">
-                        <x-filament::icon-button :icon="$expanded[0] ? ActionIcons::COLLAPSE : ActionIcons::EXPAND"
+                        <x-admin.action-icon-button :icon="$expanded[0] ? ActionIcons::COLLAPSE : ActionIcons::EXPAND"
                             :label="$expanded[0] ? 'Thu gọn cây danh mục' : 'Mở cây danh mục'" color="gray"
                             :aria-expanded="$expanded[0] ? 'true' : 'false'" aria-controls="menu-directory-items" wire:click="toggleBranch(0)" />
                         <button type="button" class="menu-tree-name" wire:click="mountAction('directorySettings')">
                             <strong><x-menu-label :icon="$draft['directory']['icon'] ?? null">{{ $draft['directory']['label'] }}</x-menu-label></strong>
                             <span>{{ StorefrontMenus::PLACEMENTS[$draft['directory']['placement']] }}</span>
                         </button>
-                        <x-filament::button :icon="ActionIcons::EDIT" color="gray" size="sm" outlined
-                            wire:click="mountAction('directorySettings')">Bố trí</x-filament::button>
+                        <x-admin.action-icon-button :icon="ActionIcons::EDIT" label="Bố trí danh mục"
+                            wire:click="mountAction('directorySettings')" />
                     </div>
                     <div id="menu-directory-items" @if (!$expanded[0]) hidden @endif>
                         @if ($expanded[0])

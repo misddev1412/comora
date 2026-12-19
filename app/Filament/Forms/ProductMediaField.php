@@ -92,7 +92,7 @@ class ProductMediaField
             ]);
 
         if ($item) {
-            return $action->iconButton()
+            return $action->iconButton()->tooltip($label)
                 ->fillForm(fn (array $arguments, Repeater $component): array => [
                     'url' => $component->getState()[$arguments['item'] ?? '']['url'] ?? null,
                 ])
@@ -129,7 +129,7 @@ class ProductMediaField
                 ? 'Ảnh đại diện'
                 : 'Đặt làm ảnh đại diện')
             ->icon(ActionIcons::IMAGE)
-            ->iconButton()->color('gray')
+            ->iconButton()->color('gray')->tooltip(fn (Action $action) => $action->getLabel())
             ->extraAttributes(['class' => 'product-media-set-cover'])
             ->visible(fn (array $arguments, Repeater $component): bool => $imageUrl($arguments, $component) !== null)
             ->disabled(fn (array $arguments, Repeater $component, Get $get): bool => $imageUrl($arguments, $component) === $get('image_path'))

@@ -35,7 +35,7 @@ class ProductCompatibilityField
     private static function editAction(): Action
     {
         return Action::make('editForkliftModel')
-            ->label('Sửa model')->icon(ActionIcons::QUICK_EDIT)->iconButton()
+            ->label('Sửa model')->icon(ActionIcons::QUICK_EDIT)->iconButton()->tooltip('Sửa model')
             ->authorize(fn (): bool => ForkliftModelResource::canAccess())
             ->modalHeading('Sửa model tương thích')
             ->modalDescription('Thông tin model được dùng chung cho các sản phẩm đang liên kết.')

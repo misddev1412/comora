@@ -22,7 +22,7 @@
                 <x-filament::icon :icon="\App\Filament\ActionIcons::DRAG" />
             </span>
             @if ($children !== [])
-                <x-filament::icon-button :icon="$open ? \App\Filament\ActionIcons::COLLAPSE : \App\Filament\ActionIcons::EXPAND"
+                <x-admin.action-icon-button :icon="$open ? \App\Filament\ActionIcons::COLLAPSE : \App\Filament\ActionIcons::EXPAND"
                     :label="($open ? 'Thu gọn ' : 'Mở mục con của ').$item['label']" color="gray" size="sm"
                     :aria-expanded="$open ? 'true' : 'false'" aria-controls="menu-items-{{ $id }}"
                     wire:click="toggleBranch({{ $id }})" />
@@ -33,24 +33,24 @@
             </button>
             <div class="menu-tree-actions">
                 @if ($branch)
-                    <x-filament::icon-button :icon="\App\Filament\ActionIcons::ADD" color="gray" size="sm"
+                    <x-admin.action-icon-button :icon="\App\Filament\ActionIcons::ADD" color="gray" size="sm"
                         :label="'Thêm mục con vào '.$item['label']" tooltip="Thêm mục con"
                         wire:click="mountAction('menuItem', { location: 'directory', parent: {{ $id }} })" />
                 @endif
                 @if ($active === 'directory' && ($depth === 2 || $children === []))
-                    <x-filament::icon-button :icon="\App\Filament\ActionIcons::MOVE" color="gray" size="sm"
+                    <x-admin.action-icon-button :icon="\App\Filament\ActionIcons::MOVE" color="gray" size="sm"
                         :label="'Chuyển nhóm '.$item['label']" tooltip="Chuyển nhóm"
                         wire:click="mountAction('moveToGroup', { id: {{ $id }} })" />
                 @endif
                 @if ($previous)
-                    <x-filament::icon-button :icon="\App\Filament\ActionIcons::UP" color="gray" size="sm"
+                    <x-admin.action-icon-button :icon="\App\Filament\ActionIcons::UP" color="gray" size="sm"
                         :label="'Đưa '.$item['label'].' lên'" tooltip="Đưa lên" wire:click="moveItem({{ $id }}, {{ $previous }}, 'before')" />
                 @endif
                 @if ($next)
-                    <x-filament::icon-button :icon="\App\Filament\ActionIcons::DOWN" color="gray" size="sm"
+                    <x-admin.action-icon-button :icon="\App\Filament\ActionIcons::DOWN" color="gray" size="sm"
                         :label="'Đưa '.$item['label'].' xuống'" tooltip="Đưa xuống" wire:click="moveItem({{ $id }}, {{ $next }}, 'after')" />
                 @endif
-                <x-filament::icon-button :icon="\App\Filament\ActionIcons::DELETE" color="gray" size="sm"
+                <x-admin.action-icon-button :icon="\App\Filament\ActionIcons::DELETE" color="gray" size="sm"
                     :label="'Xóa '.$item['label']" tooltip="Xóa mục" wire:click="mountAction('removeItem', { id: {{ $id }} })" />
             </div>
         </div>

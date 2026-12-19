@@ -1412,17 +1412,14 @@ img.admin-brand-mark { object-fit: contain; background: none; }
 }
 .category-tree-label-type { background: var(--admin-active); color: var(--admin-ink); }
 .category-tree-placements { display: flex; flex-wrap: wrap; gap: var(--admin-space-1); margin-block-start: var(--admin-space-1); }
-.category-tree-actions { grid-area: actions; display: grid; grid-template-columns: 2rem max-content; justify-self: end; align-items: center; gap: .2rem; }
-.category-tree-actions-sortable {
-    grid-template-areas: "move up down quick-edit edit";
-    grid-template-columns: repeat(4, 2rem) max-content;
+.category-tree-actions {
+    grid-area: actions;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: .2rem;
 }
-.category-tree-move { grid-area: move; }
-.category-tree-up { grid-area: up; }
-.category-tree-down { grid-area: down; }
-.category-tree-actions-sortable .category-tree-quick-edit { grid-area: quick-edit; }
-.category-tree-actions-sortable .category-tree-edit { grid-area: edit; }
-.category-tree-actions > .fi-icon-btn { justify-self: center; }
 .category-tree-handle { grid-area: handle; justify-self: center; cursor: grab; color: var(--admin-muted); padding: .25rem; }
 .category-tree-handle svg { width: 1rem; height: 1rem; }
 
@@ -1437,7 +1434,6 @@ img.admin-brand-mark { object-fit: contain; background: none; }
     .category-tree-child .category-tree-identity { padding-inline-start: var(--admin-space-2); }
     .category-tree-title { display: flex; flex-wrap: wrap; }
     .category-tree-counts { display: flex; flex-wrap: wrap; }
-    .category-tree-actions-sortable { grid-template-columns: repeat(4, 1.75rem) max-content; }
 }
 
 @container (max-width: 22rem) {
@@ -1445,16 +1441,10 @@ img.admin-brand-mark { object-fit: contain; background: none; }
         grid-template-areas: "handle expand identity" ". . count" "actions actions actions";
         grid-template-columns: 1.25rem 2.75rem minmax(0, 1fr);
     }
-    .category-tree-actions {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: flex-end;
-    }
     .category-tree-expand, .category-tree-actions > .fi-icon-btn {
         min-inline-size: 2.75rem;
         min-block-size: 2.75rem;
     }
-    .category-tree-actions > .fi-btn { min-block-size: 2.75rem; }
     .category-tree-pagination > nav { gap: var(--admin-space-1); }
 }
 .category-tree-row[data-active="true"] { box-shadow: inset 0 2px var(--admin-accent-text); }
