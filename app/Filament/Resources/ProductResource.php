@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Filament\ActionIcons;
 use App\Filament\Resources\ProductResource\Pages\CreateProduct;
 use App\Filament\Resources\ProductResource\Pages\EditProduct;
 use App\Filament\Resources\ProductResource\Pages\ManageProducts;
@@ -143,6 +144,21 @@ class ProductResource extends Resource
             ])
             ->recordActions([
                 EditAction::make()->label('Chỉnh sửa'),
+                Action::make('quickEdit')
+                    ->label('Sửa nhanh')
+                    ->icon(ActionIcons::QUICK_EDIT)
+                    ->authorize('update')
+                    ->modalHeading(fn (Product $record): string => 'Sửa nhanh · '.$record->name)
+                    ->modalSubmitActionLabel('Lưu sản phẩm')
+                    ->fillForm(fn (Product $record): array => $record->only(['name', 'sku', 'price_vnd']))
+                    ->schema([
+                        TextInput::make('name')->label('Tên sản phẩm')->required()->maxLength(255),
+                        TextInput::make('sku')->label('Mã sản phẩm (SKU)')->maxLength(255)->unique(ignoreRecord: true),
+                        TextInput::make('price_vnd')->label('Giá (VND)')->integer()->minValue(0)->maxValue(999999999999)
+                            ->visible(fn (Product $record): bool => ! $record->variants_enabled),
+                    ])
+                    ->action(fn (Product $record, array $data): bool => $record->update($data))
+                    ->successNotificationTitle('Đã lưu sản phẩm'),
                 static::adjustStockAction(),
                 Action::make('storefront')
                     ->label('Xem cửa hàng')

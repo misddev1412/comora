@@ -3,6 +3,7 @@
 namespace App\Filament\Forms;
 
 use App\Filament\ActionIcons;
+use App\Inventory\AdjustStock;
 use App\Models\Product;
 use App\Storefront\VariantMatrix;
 use Closure;
@@ -16,6 +17,7 @@ use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -43,8 +45,9 @@ class ProductVariants
                 ]),
             Actions::make([
                 Action::make('generateVariantMatrix')->label('Tạo / cập nhật ma trận')
-                    ->icon(ActionIcons::ADD)->action(static::generate(...)),
-                Action::make('bulkVariantPrices')->label('Áp giá hàng loạt')->icon(ActionIcons::EDIT)->color('gray')->outlined()
+                    ->icon(ActionIcons::ADD)->iconButton()->tooltip('Tạo / cập nhật ma trận')->action(static::generate(...)),
+                Action::make('bulkVariantPrices')->label('Áp giá hàng loạt')->icon(ActionIcons::EDIT)->iconButton()->color('gray')
+                    ->tooltip('Áp giá hàng loạt')
                     ->disabled(fn (Get $get): bool => blank($get('variants')))
                     ->modalHeading('Áp một mức giá cho tất cả biến thể')
                     ->modalSubmitActionLabel('Áp dụng')
@@ -57,7 +60,8 @@ class ProductVariants
                         unset($row);
                         $set('variants', $rows);
                     }),
-                Action::make('bulkVariantStock')->label('Cập nhật tồn kho hàng loạt')->icon(ActionIcons::EDIT)->color('gray')->outlined()
+                Action::make('bulkVariantStock')->label('Cập nhật tồn kho hàng loạt')->icon('heroicon-o-adjustments-horizontal')->iconButton()->color('gray')
+                    ->tooltip('Cập nhật tồn kho hàng loạt')
                     ->disabled(fn (Get $get): bool => blank($get('variants')))
                     ->modalHeading('Cập nhật tồn kho cho tất cả biến thể trong ma trận')
                     ->modalDescription('Số lượng được thay trên từng dòng và có hiệu lực khi lưu sản phẩm.')
@@ -82,6 +86,7 @@ class ProductVariants
                 ->visible($enabled)
                 ->defaultItems(0)->minItems(1)->maxItems(VariantMatrix::MAX_VARIANTS)->addable(false)
                 ->deleteAction(fn (Action $action, Get $get): Action => $action->visible(blank($get('variant_axes'))))
+                ->extraItemActions([self::quickEditAction()])
                 ->extraAttributes(['class' => 'product-variant-matrix'])
                 ->table([
                     TableColumn::make('Tổ hợp')->width('32%'),
@@ -128,6 +133,29 @@ class ProductVariants
         ];
     }
 
+    private static function quickEditAction(): Action
+    {
+        return Action::make('quickEditVariant')
+            ->label('Sửa nhanh biến thể')->icon(ActionIcons::QUICK_EDIT)->iconButton()->color('gray')
+            ->tooltip('Sửa nhanh biến thể')
+            ->modalHeading(fn (array $arguments, Repeater $component): string => 'Sửa nhanh biến thể · '.($component->getState()[$arguments['item'] ?? '']['name'] ?? ''))
+            ->modalDescription('Thay đổi có hiệu lực khi lưu sản phẩm. Nếu đổi tồn kho của sản phẩm đã lưu, nhập lý do điều chỉnh.')
+            ->modalSubmitActionLabel('Áp dụng')
+            ->fillForm(fn (array $arguments, Repeater $component): array => Arr::only(
+                $component->getState()[$arguments['item'] ?? ''] ?? [],
+                ['sku', 'price_vnd', 'stock_quantity'],
+            ))
+            ->schema([TextInput::make('sku')->label('SKU')->maxLength(255), self::price(), self::stock()])
+            ->action(function (array $data, array $arguments, Repeater $component): void {
+                $rows = $component->getState();
+                $key = $arguments['item'] ?? '';
+                if (isset($rows[$key])) {
+                    $rows[$key] = array_replace($rows[$key], $data);
+                    $component->state($rows);
+                }
+            });
+    }
+
     private static function price(): TextInput
     {
         return TextInput::make('price_vnd')->label('Giá (VND)')->integer()->minValue(0)->maxValue(999999999999)
@@ -136,7 +164,7 @@ class ProductVariants
 
     private static function stock(): TextInput
     {
-        return TextInput::make('stock_quantity')->label('Tồn kho')->integer()->minValue(0)->maxValue(2147483647)
+        return TextInput::make('stock_quantity')->label('Tồn kho')->integer()->minValue(0)->maxValue(AdjustStock::MAX_QUANTITY)
             ->placeholder('Chưa cập nhật');
     }
 

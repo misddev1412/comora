@@ -1456,12 +1456,20 @@ img.admin-brand-mark { object-fit: contain; background: none; }
 .admin-media-table-thumbnail {
     display: grid;
     place-items: center;
+    position: relative;
     inline-size: 3rem;
     block-size: 3rem;
+    overflow: hidden;
     background: var(--admin-canvas);
     border-radius: var(--admin-control-radius);
 }
-.admin-media-table-thumbnail img { inline-size: 100%; block-size: 100%; object-fit: contain; border-radius: inherit; }
+.admin-media-table-thumbnail > img {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: contain;
+}
 .admin-media-table-thumbnail svg { width: 1.5rem; height: 1.5rem; }
 
 .menu-editor { display: grid; gap: 1.15rem; }

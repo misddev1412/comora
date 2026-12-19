@@ -31,11 +31,21 @@ class ProductAdminTest extends AdminTestCase
     {
         $this->actingAs(User::factory()->create(['is_admin' => true]));
         $category = Category::create(['name' => 'Danh mục deeplink', 'slug' => 'deeplink-products']);
-        $product = Product::create(['name' => 'Sản phẩm deeplink', 'slug' => 'deeplink-product', 'category_id' => $category->id]);
+        $product = Product::create(['name' => 'Sản phẩm deeplink', 'slug' => 'deeplink-product', 'category_id' => $category->id, 'stock_quantity' => 5]);
 
         $this->get(ProductResource::getUrl())->assertOk()
             ->assertSee('fi-ac-icon-btn-action', escape: false)
-            ->assertSee('aria-label="Điều chỉnh tồn kho"', escape: false);
+            ->assertSee('aria-label="Điều chỉnh tồn kho"', escape: false)
+            ->assertSee('aria-label="Sửa nhanh"', escape: false);
+
+        Livewire::test(ManageProducts::class)
+            ->callAction(TestAction::make('quickEdit')->table($product), ['name' => 'Tên đã sửa nhanh', 'sku' => 'QUICK-EDIT', 'price_vnd' => 20000])
+            ->assertHasNoActionErrors();
+        $product->refresh();
+        $this->assertSame('Tên đã sửa nhanh', $product->name);
+        $this->assertSame('QUICK-EDIT', $product->sku);
+        $this->assertSame(20000, $product->price_vnd);
+        $this->assertSame(5, $product->stock_quantity);
 
         $this->get(ProductResource::getUrl('create', ['tab' => 'media']))
             ->assertOk()
@@ -168,8 +178,12 @@ class ProductAdminTest extends AdminTestCase
         $this->assertSame(15, $product->fresh()->stock_quantity);
 
         $axes[0]['values'] = ['80 mm', '125 mm'];
-        Livewire::test(EditProduct::class, ['record' => $product->id])
-            ->set('data.variants.record-'.$rows[0]->id.'.stock_quantity', 8)
+        $quickEdit = TestAction::make('quickEditVariant')->schemaComponent('variants')->arguments(['item' => 'record-'.$rows[0]->id]);
+        $edit = Livewire::test(EditProduct::class, ['record' => $product->id])
+            ->callAction($quickEdit, ['sku' => 'PU-80-DO', 'price_vnd' => 125000, 'stock_quantity' => 8])
+            ->assertHasNoActionErrors();
+        $this->assertNull($rows[0]->fresh()->stock_quantity);
+        $edit->call('save')->assertHasFormErrors(['stock_reason'])
             ->set('data.stock_reason', 'Kiểm kê lại biến thể màu đỏ')
             ->set('data.variant_axes', $axes)
             ->call('save')->assertHasFormErrors(['variants'])
@@ -177,8 +191,12 @@ class ProductAdminTest extends AdminTestCase
             ->call('save')->assertHasNoFormErrors();
 
         $this->assertSame(4, $product->variants()->count());
-        $this->assertSame(120000, $rows[0]->fresh()->price_vnd);
+        $this->assertSame(125000, $rows[0]->fresh()->price_vnd);
         $this->assertSame(8, $rows[0]->fresh()->stock_quantity);
+        $this->assertDatabaseHas('stock_adjustments', [
+            'product_id' => $product->id, 'variant_id' => $rows[0]->id, 'quantity_before' => null,
+            'quantity_after' => 8, 'sku' => 'PU-80-DO', 'reason' => 'Kiểm kê lại biến thể màu đỏ',
+        ]);
         $this->assertNull($rows[2]->fresh());
         $this->assertNull($product->variants()->where('name', '125 mm / Đỏ')->sole()->stock_quantity);
     }
