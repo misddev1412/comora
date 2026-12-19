@@ -58,7 +58,12 @@ class ProductForm
                                     ->withCount('products')
                                     ->when($search === null, fn (Builder $query) => $query->orderByDesc('products_count'))
                                     ->orderBy('name')->orderBy('id'))
-                                ->getOptionLabelFromRecordUsing(fn (Category $record): string => "{$record->name} ({$record->products_count} sản phẩm)")
+                                ->getOptionLabelFromRecordUsing(fn (Category $record): string => sprintf(
+                                    '<span class="category-option-name">%s</span> <span class="category-option-count">%d<span class="sr-only"> sản phẩm</span></span>',
+                                    e($record->name),
+                                    $record->products_count,
+                                ))
+                                ->allowHtml()
                                 ->searchable(['name'])->preload()->optionsLimit(5)->required(),
                             Select::make('brand_id')->label('Thương hiệu')->relationship('brand', 'name', fn (Builder $query) => $query->where('is_partner', false))->searchable(),
                         ]),

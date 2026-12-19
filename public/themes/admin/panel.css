@@ -991,6 +991,35 @@ img.admin-brand-mark { object-fit: contain; background: none; }
     --product-editor-gap: var(--admin-editor-gap);
 }
 
+.fi-select-input-option > span:has(> .category-option-count) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--admin-space-2);
+    width: 100%;
+}
+
+.fi-select-input-option .category-option-name {
+    overflow-wrap: anywhere;
+}
+
+.category-option-count {
+    flex: none;
+    min-width: 1.5rem;
+    padding: .125rem .375rem;
+    border-radius: 999px;
+    background: var(--admin-canvas);
+    color: var(--admin-muted);
+    font-size: var(--admin-text-xs);
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: center;
+}
+
+.fi-select-input-value-label .category-option-count {
+    display: none;
+}
+
 .product-editor-tabs.fi-sc-tabs.fi-vertical {
     display: grid;
     grid-template-columns: var(--product-editor-rail-width) minmax(0, 1fr);
