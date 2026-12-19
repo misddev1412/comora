@@ -9,7 +9,7 @@
             <section class="contact-preview-section" aria-labelledby="contacts-{{ $location }}">
                 <div class="contact-preview-heading">
                     <h2 id="contacts-{{ $location }}">{{ $label }}</h2>
-                    <x-filament::button color="gray" size="sm" wire:click="mountAction('{{ $action }}')">{{ $button }}</x-filament::button>
+                    <x-admin.action-icon-button :icon="\App\Filament\ActionIcons::EDIT" :label="$button" wire:click="mountAction('{{ $action }}')" />
                 </div>
                 @include('filament.pages.storefront-contact-phones', ['phones' => $this->data[$location]])
             </section>
@@ -23,7 +23,7 @@
                 <div>
                     <div class="contact-preview-heading">
                         <h3>Thông tin liên hệ</h3>
-                        <x-filament::button color="gray" size="sm" wire:click="mountAction('footerDetails')">Sửa thông tin</x-filament::button>
+                        <x-admin.action-icon-button :icon="\App\Filament\ActionIcons::EDIT" label="Sửa thông tin" wire:click="mountAction('footerDetails')" />
                     </div>
                     <dl class="contact-preview-details">
                         @foreach (['company_name' => 'Tên công ty', 'tax_code' => 'Mã số thuế', 'address' => 'Địa chỉ đăng ký', 'office_address' => 'Văn phòng giao dịch', 'email' => 'Email'] as $key => $label)
@@ -38,14 +38,14 @@
 
                     <div class="contact-preview-heading contact-footer-phones">
                         <h3>Số điện thoại</h3>
-                        <x-filament::button color="gray" size="sm" wire:click="mountAction('footerPhones')">Sửa số chân trang</x-filament::button>
+                        <x-admin.action-icon-button :icon="\App\Filament\ActionIcons::EDIT" label="Sửa số chân trang" wire:click="mountAction('footerPhones')" />
                     </div>
                     @include('filament.pages.storefront-contact-phones', ['phones' => $this->data['footer']])
                 </div>
                 <div>
                     <div class="contact-preview-heading">
                         <h3>Google Maps</h3>
-                        <x-filament::button color="gray" size="sm" wire:click="mountAction('footerMap')">Sửa bản đồ</x-filament::button>
+                        <x-admin.action-icon-button :icon="\App\Filament\ActionIcons::EDIT" label="Sửa bản đồ" wire:click="mountAction('footerMap')" />
                     </div>
                     @include('filament.pages.storefront-contact-map', ['map' => $map])
                 </div>

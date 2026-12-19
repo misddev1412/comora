@@ -44,7 +44,7 @@ class ContentAdminTest extends AdminTestCase
         $this->get(StorefrontContacts::getUrl())->assertOk()->assertSeeInOrder([
             'Đầu trang', 'Sửa số đầu trang', 'Nội dung', 'Sửa số nội dung', 'Chân trang',
             'Sửa thông tin', 'Sửa số chân trang', 'Sửa bản đồ', 'Mở Google Maps',
-        ]);
+        ])->assertSee('aria-label="Sửa bản đồ"', escape: false)->assertSee('x-tooltip=', escape: false);
         $record = StorefrontHomeLayout::create([
             'theme' => 'forklift', 'revision' => Str::uuid(), 'layout' => [
                 'order' => ['hero'],
