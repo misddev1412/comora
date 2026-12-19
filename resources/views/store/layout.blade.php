@@ -77,6 +77,13 @@
         @if ($storePhoneUrls['footer'])
             <div><strong>Hỗ trợ tìm đúng phụ tùng</strong><a href="{{ $storePhoneUrls['footer'] }}">{{ $storePhones['footer'][0]['number'] }}</a></div>
         @endif
+        <div class="footer-company">
+            @include('store.footer-company')
+            @if (filled($storeFooter['office_address']))
+                <p><strong>Văn phòng giao dịch:</strong> {{ $storeFooter['office_address'] }}</p>
+            @endif
+        </div>
+        @include('store.footer-map')
         @foreach ($storeMenus['footer'] as $item)
             <a href="{{ $item['url'] }}"><x-menu-label :icon="$item['icon'] ?? null" :image="$item['image_url'] ?? null">{{ $item['label'] }}</x-menu-label> <span aria-hidden="true">↗</span></a>
         @endforeach

@@ -3,10 +3,13 @@
 namespace App\Filament\Pages;
 
 use App\Models\StorefrontHomeLayout;
+use App\Storefront\FooterContact;
 use App\Storefront\HomeLayout;
 use BackedEnum;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -36,20 +39,44 @@ class StorefrontContacts extends AdministratorPage
     {
         $home = new HomeLayout(self::CONTACT_THEME);
         $this->revision = $home->revision;
-        $this->form->fill(['phones' => $home->items('phones'), ...$home->outerPhones()]);
+        $this->form->fill([
+            'footer_details' => FooterContact::settings($home),
+            'phones' => $home->items('phones'),
+            ...$home->outerPhones(),
+        ]);
     }
 
     public function form(Schema $schema): Schema
     {
         return $schema->components([
+            Section::make('Thông tin chân trang')
+                ->columns(2)
+                ->schema([
+                    TextInput::make('footer_details.company_name')->label('Tên công ty')->maxLength(255),
+                    TextInput::make('footer_details.tax_code')->label('Mã số thuế')->maxLength(32),
+                    Textarea::make('footer_details.address')->label('Địa chỉ đăng ký')->maxLength(500)->rows(2),
+                    Textarea::make('footer_details.office_address')->label('Địa chỉ văn phòng giao dịch')->maxLength(500)->rows(2),
+                    TextInput::make('footer_details.email')->label('Email liên hệ')->email()->maxLength(255),
+                ]),
+            Section::make('Bản đồ chân trang')
+                ->description('Để trống liên kết để bản đồ tự tìm theo địa chỉ văn phòng.')
+                ->schema([
+                    Toggle::make('footer_details.show_map')->label('Hiển thị bản đồ và liên kết Google Maps'),
+                    TextInput::make('footer_details.map_url')->label('Liên kết mở Google Maps')->url()
+                        ->helperText('Dán liên kết từ nút Chia sẻ trong Google Maps.')
+                        ->regex(FooterContact::MAP_LINK_PATTERN)->maxLength(2048),
+                    TextInput::make('footer_details.map_embed_url')->label('URL bản đồ nhúng')->url()
+                        ->helperText('Trong Google Maps, chọn Chia sẻ → Nhúng bản đồ rồi dán riêng URL trong thuộc tính src.')
+                        ->regex(FooterContact::MAP_EMBED_PATTERN)->maxLength(2048),
+                ]),
+            Section::make('Chân trang (Footer)')
+                ->schema([$this->phonesField('footer')]),
             Section::make('Đầu trang (Header)')
                 ->description('Số đầu tiên hiện cạnh menu. Giao diện MGA mở danh sách khi bấm vào số đó.')
                 ->schema([$this->phonesField('header')]),
             Section::make('Nội dung (Body)')
                 ->description('Dùng cho khối liên hệ trên trang chủ và nút gọi trong trang sản phẩm, tra cứu đơn.')
                 ->schema([$this->phonesField('phones')]),
-            Section::make('Chân trang (Footer)')
-                ->schema([$this->phonesField('footer')]),
         ])->statePath('data');
     }
 
@@ -69,6 +96,7 @@ class StorefrontContacts extends AdministratorPage
         $home = new HomeLayout(self::CONTACT_THEME);
         $layout = $home->layout;
         $layout['sections']['phones']['items'] = $state['phones'];
+        $layout['footer_details'] = $state['footer_details'];
         $layout['contact_phones'] = ['header' => $state['header'], 'footer' => $state['footer']];
 
         $revision = StorefrontHomeLayout::publishRevision(self::CONTACT_THEME, $this->revision, $layout);

@@ -192,6 +192,9 @@ class StorefrontLiveEditorController extends Controller
                 $layout['sections']['phones'] ??= $home->layout['sections']['phones'];
             }
             $layout['contact_phones'] = $home->outerPhones();
+            if (isset($home->layout['footer_details'])) {
+                $layout['footer_details'] = $home->layout['footer_details'];
+            }
         }
         $revision = StorefrontHomeLayout::publishRevision($storefront->theme, $data['revision'], $layout);
 

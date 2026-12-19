@@ -41,7 +41,7 @@
                     <h2>Hotline và nút nổi</h2>
                     <div class="record-actions">
                         <button type="button" id="edit-hotlines" disabled>Sửa số điện thoại trong nội dung</button>
-                        <a href="{{ \App\Filament\Pages\StorefrontContacts::getUrl(panel: 'admin') }}">Sửa số đầu và chân trang</a>
+                        <a href="{{ \App\Filament\Pages\StorefrontContacts::getUrl(panel: 'admin') }}">Sửa đầu trang và thông tin chân trang</a>
                     </div>
                     <div class="dock-fields">
                         <label for="dock-side">Cạnh màn hình</label>

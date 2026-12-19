@@ -99,6 +99,7 @@ class Storefront
             'storeName' => $this->option('name', 'MGA Forklift'),
             'storeLogo' => $logo,
             'storePhones' => $phones,
+            'storeFooter' => FooterContact::forView($contactLayout),
             'storePhoneUrls' => array_map(static function (array $items): ?string {
                 $phone = $items[0]['number'] ?? null;
 

@@ -8,13 +8,7 @@
 </a>
 <span>Phụ tùng xe nâng<br>chính hãng</span>
 </div>
-<p>
-<strong>CÔNG TY TNHH MÁY CÔNG NGHIỆP MGA</strong>
-</p>
-<p class=infoLine data-i="document">
-<strong class="footerKey">Mã số thuế:</strong> 0319335970</p>
-<p class=infoLine data-i="pin">
-<strong class="footerKey">Địa chỉ:</strong> Số 55 đường Phạm Văn Ngôn, Khu tái định cư 1,89ha, Khu phố 7, Phường An Khánh, Thành phố Hồ Chí Minh, Việt Nam</p>
+@include('store.footer-company')
 <div class=social>
 <a href="https://facebook.com/" aria-label="Facebook" title="Facebook" target="_blank" rel="noopener noreferrer">
 <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -37,18 +31,15 @@
 </div>
 <div class=office>
 <h3>TRỤ SỞ CHÍNH</h3>
+@if (filled($storeFooter['office_address']))
 <p class=infoLine data-i="office">
-<strong class="footerKey">Văn phòng giao dịch:</strong> 37/6 Khu Phố Tây, Phường Vĩnh Phú, Thị Xã Thuận An, Tỉnh Bình Dương</p>
+<strong class="footerKey">Văn phòng giao dịch:</strong> {{ $storeFooter['office_address'] }}</p>
+@endif
 <div id=numbers @if (!$storePhones['footer']) hidden @endif>
 @include('store.themes.forklift.home-sections.phone-list', ['footerPhones' => true, 'phoneItems' => $storePhones['footer']])
 </div>
 </div>
-<div class=officeMap>
-<h3>BẢN ĐỒ VĂN PHÒNG</h3>
-<iframe title="Bản đồ XE NÂNG MGA tại Thuận An" loading=lazy allowfullscreen referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d15672.548681720584!2d106.699738!3d10.87717!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x31752643a6346cdb%3A0xcae53b6254821669!2sXE%20N%C3%82NG%20MGA!5e0!3m2!1sen!2sus!4v1742381573206!5m2!1sen!2sus">
-</iframe>
-<a class=mapLink target=_blank rel=noopener href="https://www.google.com/maps?cid=14620157058838828649">Mở Google Maps ↗</a>
-</div>
+@include('store.footer-map')
 </div>
 <div class=legal>© 2026 PhuTungXeNang. All rights reserved.
 @foreach ($storeMenus['footer'] as $item)

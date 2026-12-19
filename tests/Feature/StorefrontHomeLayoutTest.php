@@ -208,6 +208,51 @@ it('renders header, body and footer hotlines independently and preserves them wh
     }
 });
 
+it('displays footer contacts and maps in both themes and keeps settings when publishing home content', function () {
+    Route::middleware('web')->group(base_path('routes/admin.php'));
+    $this->actingAs(User::factory()->create(['is_admin' => true]));
+    $settings = StorefrontSetting::create(['id' => 1, 'theme' => 'forklift']);
+    $saved = StorefrontHomeLayout::create([
+        'theme' => 'forklift', 'revision' => Str::uuid(),
+        'layout' => ['order' => ['hero'], 'footer_details' => [
+            'company_name' => 'MGA & Kho',
+            'tax_code' => null,
+            'address' => '55 Địa chỉ đăng ký mới',
+            'office_address' => '37 Văn phòng mới',
+            'email' => 'contact@example.test',
+            'map_url' => 'https://maps.app.goo.gl/OfficeQA',
+            'map_embed_url' => null,
+        ]],
+    ]);
+    $footer = $saved->layout['footer_details'];
+
+    $this->putJson('/live-edit-storefront', [
+        'theme' => 'forklift', 'revision' => $saved->revision,
+        'layout' => ['order' => ['hero'], 'sections' => []],
+    ])->assertOk();
+    expect($saved->fresh()->layout['footer_details'])->toEqual($footer);
+
+    foreach (['forklift', 'classic'] as $theme) {
+        $settings->update(['theme' => $theme]);
+        $this->app->forgetScopedInstances();
+        $this->get('/')->assertOk()
+            ->assertSee('MGA & Kho')
+            ->assertSee('55 Địa chỉ đăng ký mới')
+            ->assertSee('37 Văn phòng mới')
+            ->assertSee('mailto:contact@example.test', false)
+            ->assertSee('https://maps.app.goo.gl/OfficeQA', false)
+            ->assertSee('https://www.google.com/maps?q='.rawurlencode('37 Văn phòng mới').'&amp;output=embed', false)
+            ->assertDontSee('0319335970');
+    }
+
+    $fresh = $saved->fresh();
+    $fresh->update(['layout' => array_replace($fresh->layout, [
+        'footer_details' => ['show_map' => false, ...$footer],
+    ])]);
+    $this->app->forgetScopedInstances();
+    $this->get('/')->assertOk()->assertDontSee('Mở Google Maps')->assertDontSee('Bản đồ văn phòng');
+});
+
 it('accepts sparse overrides and rejects unknown fields, invalid colors and duplicate sections', function () {
     $home = new HomeLayout('classic');
     $layout = [

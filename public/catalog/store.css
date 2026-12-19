@@ -154,3 +154,8 @@ h2 { font-size: clamp(1.35rem, 2.8vw, 2.1rem); letter-spacing: -.035em; }
     .quote-form { scroll-margin-top: 175px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+.footer-inner .footer-company { max-width: 30rem; gap: .4rem; }
+.footer-company p { margin: 0; }
+.footer-inner .officeMap { width: min(100%, 22rem); gap: .5rem; }
+.footer-inner .officeMap iframe { width: 100%; height: 12rem; border: 0; }

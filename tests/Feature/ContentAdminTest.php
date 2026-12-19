@@ -76,6 +76,35 @@ class ContentAdminTest extends AdminTestCase
         $this->assertSame(['side' => 'left'], $layout['dock']);
     }
 
+    public function test_admin_saves_footer_details_and_validates_google_maps_urls(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $form = Livewire::test(StorefrontContacts::class)
+            ->assertFormSet(['footer_details.tax_code' => '0319335970']);
+        $phone = array_values($form->instance()->data['footer'])[0];
+
+        $form->fillForm([
+            'footer_details.map_url' => 'https://example.test/maps/office',
+            'footer_details.map_embed_url' => 'https://www.google.com/maps/search/?api=1',
+        ])->call('save')->assertHasFormErrors(['footer_details.map_url', 'footer_details.map_embed_url']);
+        $this->assertDatabaseMissing('storefront_home_layouts', ['theme' => 'forklift']);
+
+        $form->fillForm([
+            'footer_details.company_name' => 'MGA QA',
+            'footer_details.address' => '55 Địa chỉ đăng ký mới',
+            'footer_details.office_address' => '37 Văn phòng mới',
+            'footer_details.email' => 'contact@example.test',
+            'footer_details.map_url' => 'https://maps.app.goo.gl/OfficeQA',
+            'footer_details.map_embed_url' => null,
+        ])->call('save')->assertHasNoFormErrors();
+
+        $layout = StorefrontHomeLayout::findOrFail('forklift')->layout;
+        $this->assertSame('37 Văn phòng mới', $layout['footer_details']['office_address']);
+        $this->assertSame('https://maps.app.goo.gl/OfficeQA', $layout['footer_details']['map_url']);
+        $this->assertNull($layout['footer_details']['map_embed_url']);
+        $this->assertSame($phone, $layout['contact_phones']['footer'][0]);
+    }
+
     public function test_menu_deep_link_opens_the_requested_theme_and_location(): void
     {
         $this->actingAs(User::factory()->create(['is_admin' => true]));
