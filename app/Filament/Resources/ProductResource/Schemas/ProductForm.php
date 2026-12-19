@@ -52,7 +52,8 @@ class ProductForm
                                 ->helperText(fn (string $operation): ?string => $operation === 'create'
                                     ? 'Tự tạo từ tên sản phẩm. Bạn có thể chỉnh lại trước khi lưu.'
                                     : null),
-                            Select::make('category_id')->label('Danh mục chính')->relationship('category', 'name')->searchable()->required(),
+                            Select::make('category_id')->label('Danh mục chính')->relationship('category', 'name')
+                                ->searchable(['name'])->preload()->optionsLimit(5)->required(),
                             Select::make('brand_id')->label('Thương hiệu')->relationship('brand', 'name', fn (Builder $query) => $query->where('is_partner', false))->searchable(),
                         ]),
                         Section::make('Hiển thị trên cửa hàng')->columns(['sm' => 2])->schema([
