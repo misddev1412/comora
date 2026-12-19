@@ -129,7 +129,7 @@ class OrderResource extends Resource
                     ->visible(static::canEditOrderDetails(...)),
                 Select::make('status')
                     ->label('Trạng thái')
-                    ->options(Order::STATUSES)
+                    ->options(fn (?Order $record): array => $record ? static::fulfillmentStatuses($record) : Order::STATUSES)
                     ->default('pending')
                     ->in(array_keys(Order::STATUSES))
                     ->required()
@@ -268,7 +268,7 @@ class OrderResource extends Resource
                         ->listWithLineBreaks()
                         ->placeholder('Chưa có mặt hàng'),
                     Select::make('status')->label('Trạng thái đơn')
-                        ->options(static::fulfillmentStatuses(...))
+                        ->options(fn (Order $record): array => static::fulfillmentStatuses($record))
                         ->in(fn (): array => array_keys(static::fulfillmentStatuses()))
                         ->disabled(fn (Order $record): bool => $record->status === 'refunded' && Gate::denies('administer-panel'))
                         ->required(),
@@ -304,6 +304,7 @@ class OrderResource extends Resource
                     ->schema([
                         Select::make('status')
                             ->label('Trạng thái mới')
+                            ->helperText('Tất cả đơn đã chọn phải cho phép chuyển sang trạng thái này.')
                             ->options(static::fulfillmentStatuses(...))
                             ->in(fn (): array => array_keys(static::fulfillmentStatuses()))
                             ->required(),
@@ -328,9 +329,11 @@ class OrderResource extends Resource
         ])->defaultSort('ordered_at', 'desc');
     }
 
-    private static function fulfillmentStatuses(): array
+    private static function fulfillmentStatuses(?Order $record = null): array
     {
-        return Gate::allows('administer-panel') ? Order::STATUSES : Arr::except(Order::STATUSES, 'refunded');
+        $statuses = Gate::allows('administer-panel') ? Order::STATUSES : Arr::except(Order::STATUSES, 'refunded');
+
+        return $record ? Arr::only($statuses, $record->statusOptions()) : $statuses;
     }
 
     private static function canSeeContact(): bool

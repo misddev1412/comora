@@ -19,7 +19,7 @@ class OrderInventory
         return DB::transaction(function () use ($record, $data, $canChangeRefundStatus): Order {
             $order = Order::query()->lockForUpdate()->findOrFail($record->getKey());
 
-            $this->validateRefundTransition($order, $data['status'] ?? $order->status, $canChangeRefundStatus);
+            $this->validateTransition($order, $data['status'] ?? $order->status, $canChangeRefundStatus);
 
             return $this->apply($order, $data);
         }, 3);
@@ -35,7 +35,7 @@ class OrderInventory
     {
         DB::transaction(function () use ($records, $status, $canChangeRefundStatus): void {
             foreach ($this->lockOrders($records) as $order) {
-                $this->validateRefundTransition($order, $status, $canChangeRefundStatus);
+                $this->validateTransition($order, $status, $canChangeRefundStatus);
                 $this->apply($order, ['status' => $status]);
             }
         }, 3);
@@ -49,7 +49,7 @@ class OrderInventory
             foreach ($orders as $order) {
                 if ($order->stock_deductions !== null) {
                     throw ValidationException::withMessages([
-                        'status' => 'Đơn '.$order->number.' đã trừ tồn kho. Hãy hủy đơn để hoàn tồn trước khi xóa.',
+                        'status' => 'Đơn '.$order->number.' đã trừ tồn kho. Hãy hủy đơn hoặc ghi nhận trả hàng để hoàn tồn trước khi xóa.',
                     ]);
                 }
                 if ($order->paymentEntries()->exists()) {
@@ -70,10 +70,20 @@ class OrderInventory
         return Order::query()->whereKey($records->modelKeys())->orderBy('id')->lockForUpdate()->get();
     }
 
-    private function validateRefundTransition(Order $order, string $status, bool $allowed): void
+    private function validateTransition(Order $order, string $status, bool $canChangeRefundStatus): void
     {
-        if (! $allowed && $status !== $order->status && ($status === 'refunded' || $order->status === 'refunded')) {
-            throw ValidationException::withMessages(['status' => 'Chỉ quản trị viên được thay đổi trạng thái hoàn tiền.']);
+        if ($status === $order->status) {
+            return;
+        }
+
+        if (! $canChangeRefundStatus && ($status === 'refunded' || $order->status === 'refunded')) {
+            $this->fail($order, 'Chỉ quản trị viên được thay đổi trạng thái hoàn tiền.');
+        }
+
+        if (! in_array($status, $order->statusOptions(), true)) {
+            $from = Order::STATUSES[$order->status] ?? $order->status;
+            $to = Order::STATUSES[$status] ?? $status;
+            $this->fail($order, 'Không thể chuyển từ “'.$from.'” sang “'.$to.'”.');
         }
     }
 
@@ -102,7 +112,7 @@ class OrderInventory
         }
         $status = $order->status;
 
-        if ($status === 'cancelled' && $order->stock_deductions !== null) {
+        if ($status !== $previousStatus && in_array($status, ['cancelled', 'returned'], true) && $order->stock_deductions !== null) {
             $this->restore($order);
             $order->stock_deductions = null;
         } elseif ($order->stock_deductions === null

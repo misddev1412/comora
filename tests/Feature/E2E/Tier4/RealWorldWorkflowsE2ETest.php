@@ -113,6 +113,8 @@ class RealWorldWorkflowsE2ETest extends AdminTestCase
         $this->assertSame($order->id, $order->items()->sole()->order?->id);
 
         // Step 4: Fulfill order and mark paid
+        $this->editOrderViaResource($order, ['status' => 'confirmed']);
+        $this->editOrderViaResource($order, ['status' => 'shipped']);
         $this->editOrderViaResource($order, [
             'status' => 'delivered',
             'payment_status' => 'paid',
@@ -538,6 +540,7 @@ class RealWorldWorkflowsE2ETest extends AdminTestCase
         $this->assertSame((string) ($baselinePending + 1), (string) OrderResource::getNavigationBadge());
 
         // Step 2: Record partial deposit payment
+        $this->editOrderViaResource($order, ['status' => 'confirmed']);
         $this->editOrderViaResource($order, [
             'status' => 'processing',
             'payment_status' => 'partially_paid',
@@ -547,6 +550,7 @@ class RealWorldWorkflowsE2ETest extends AdminTestCase
         $this->assertSame('partially_paid', $order->fresh()->payment_status);
 
         // Step 3: Complete payment & mark delivered; inventory has already been deducted.
+        $this->editOrderViaResource($order, ['status' => 'shipped']);
         $this->editOrderViaResource($order, [
             'status' => 'delivered',
             'payment_status' => 'paid',

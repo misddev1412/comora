@@ -13,6 +13,17 @@ class Order extends Model
         'returned' => 'Đã trả hàng', 'refunded' => 'Đã hoàn tiền',
     ];
 
+    private const STATUS_TRANSITIONS = [
+        'pending' => ['confirmed', 'cancelled'],
+        'confirmed' => ['processing', 'shipped', 'cancelled'],
+        'processing' => ['shipped', 'cancelled'],
+        'shipped' => ['delivered', 'returned'],
+        'delivered' => ['returned'],
+        'cancelled' => ['refunded'],
+        'returned' => ['refunded'],
+        'refunded' => [],
+    ];
+
     public const PAYMENT_STATUSES = [
         'pending' => 'Chưa thanh toán', 'paid' => 'Đã thanh toán', 'partially_paid' => 'Thanh toán một phần',
         'failed' => 'Thất bại', 'refunded' => 'Đã hoàn tiền', 'cancelled' => 'Đã hủy',
@@ -24,6 +35,12 @@ class Order extends Model
         'status', 'payment_status', 'subtotal_vnd', 'discount_vnd', 'shipping_vnd', 'tax_vnd',
         'total_vnd', 'paid_vnd', 'ordered_at', 'created_at', 'updated_at',
     ];
+
+    /** @return list<string> */
+    public function statusOptions(): array
+    {
+        return [$this->status, ...(self::STATUS_TRANSITIONS[$this->status] ?? [])];
+    }
 
     protected function casts(): array
     {

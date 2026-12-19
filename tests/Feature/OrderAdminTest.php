@@ -31,7 +31,7 @@ class OrderAdminTest extends AdminTestCase
         $admin = User::factory()->create(['is_admin' => true]);
         $this->actingAs($admin);
         Livewire::test(ListOrders::class)->callAction('create', [
-            'number' => 'DH-SHIPPING', 'customer_name' => 'Khách giao hàng', 'phone' => '0912345678',
+            'number' => 'DH-SHIPPING', 'customer_name' => 'Khách giao hàng', 'phone' => '0912345678', 'status' => 'confirmed',
             'shipping_carrier' => 'Vận chuyển A', 'tracking_number' => 'QA-001',
         ])->assertHasNoActionErrors();
         $order = Order::where('number', 'DH-SHIPPING')->sole();

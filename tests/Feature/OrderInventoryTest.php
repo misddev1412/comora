@@ -65,7 +65,7 @@ class OrderInventoryTest extends AdminTestCase
             ->assertSee('tab=out_of_stock')->assertSeeInOrder([$emptyVariants->name, '0 trong kho']);
     }
 
-    public function test_confirm_and_cancel_adjust_only_the_selected_stock_once(): void
+    public function test_confirm_and_return_adjust_only_the_selected_stock_once(): void
     {
         $this->actingAs(User::factory()->create(['is_admin' => true]));
         $simple = $this->product(['stock_quantity' => 10]);
@@ -78,7 +78,7 @@ class OrderInventoryTest extends AdminTestCase
         $this->line($order, $configurable, 4, $variant);
 
         $progress = TestAction::make('updateProgress')->table($order);
-        foreach (['confirmed', 'confirmed', 'shipped'] as $status) {
+        foreach (['confirmed', 'confirmed', 'processing', 'shipped', 'delivered'] as $status) {
             Livewire::test(ListOrders::class)->callAction($progress, ['status' => $status])->assertHasNoActionErrors();
             $this->assertSame(5, $simple->fresh()->stock_quantity);
             $this->assertSame(3, $variant->fresh()->stock_quantity);
@@ -94,12 +94,17 @@ class OrderInventoryTest extends AdminTestCase
 
         // Returning stock must use the quantities already deducted, even if a line is later corrected.
         $order->items()->where('product_variant_id', $variant->id)->update(['quantity' => 1]);
-        foreach (['cancelled', 'cancelled'] as $status) {
+        foreach (['returned', 'returned'] as $status) {
             Livewire::test(ListOrders::class)->callAction($progress, ['status' => $status])->assertHasNoActionErrors();
             $this->assertSame(10, $simple->fresh()->stock_quantity);
             $this->assertSame(7, $variant->fresh()->stock_quantity);
         }
         $this->assertNull($order->fresh()->stock_deductions);
+        $this->assertSame(50, $configurable->fresh()->stock_quantity);
+        $this->assertSame(9, $otherVariant->fresh()->stock_quantity);
+        Livewire::test(ListOrders::class)->callAction($progress, ['status' => 'refunded'])->assertHasNoActionErrors();
+        $this->assertSame(10, $simple->fresh()->stock_quantity);
+        $this->assertSame(7, $variant->fresh()->stock_quantity);
     }
 
     public function test_converted_quote_deducts_the_linked_variant_when_edited_into_fulfillment(): void
@@ -117,12 +122,80 @@ class OrderInventoryTest extends AdminTestCase
 
         $order = app(CreateOrderFromQuote::class)->create($quote, [$item->id => 20000]);
         $this->assertSame(4, $variant->fresh()->stock_quantity);
-        Livewire::test(ListOrders::class)->callTableAction('edit', $order, ['status' => 'processing'])
+        Livewire::test(ListOrders::class)->callTableAction('edit', $order, ['status' => 'confirmed'])
             ->assertHasNoTableActionErrors();
         $this->assertSame(2, $variant->fresh()->stock_quantity);
         Livewire::test(ListOrders::class)->callTableBulkAction('updateStatus', [$order], ['status' => 'cancelled'])
             ->assertHasNoTableBulkActionErrors();
         $this->assertSame(4, $variant->fresh()->stock_quantity);
+        Livewire::test(ListOrders::class)->callTableBulkAction('updateStatus', [$order], ['status' => 'cancelled'])
+            ->assertHasNoTableBulkActionErrors();
+        $this->assertSame(4, $variant->fresh()->stock_quantity);
+        $this->assertNull($order->fresh()->stock_deductions);
+    }
+
+    public function test_progress_and_edit_reject_skipped_steps_and_leave_order_and_stock_unchanged(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $product = $this->product(['stock_quantity' => 10]);
+        $order = $this->order();
+        $this->line($order, $product, 2);
+        $progress = TestAction::make('updateProgress')->table($order);
+
+        Livewire::test(ListOrders::class)->callTableAction('edit', $order, ['status' => 'processing'])
+            ->assertHasTableActionErrors(['status']);
+        Livewire::test(ListOrders::class)->callAction($progress, ['status' => 'shipped', 'notes' => 'Lưu nhầm'])
+            ->assertHasActionErrors(['status']);
+        $this->assertSame('pending', $order->fresh()->status);
+        $this->assertNull($order->fresh()->notes);
+        $this->assertSame(10, $product->fresh()->stock_quantity);
+        $this->assertFalse($order->activities()->exists());
+
+        foreach (['confirmed', 'shipped'] as $status) {
+            Livewire::test(ListOrders::class)->callAction($progress, ['status' => $status])->assertHasNoActionErrors();
+        }
+        Livewire::test(ListOrders::class)->callAction($progress, ['status' => 'cancelled'])
+            ->assertHasActionErrors(['status']);
+        $this->assertSame('shipped', $order->fresh()->status);
+        $this->assertSame(8, $product->fresh()->stock_quantity);
+
+        Livewire::test(ListOrders::class)->callAction($progress, ['status' => 'returned'])->assertHasNoActionErrors();
+        Livewire::test(ListOrders::class)->callAction($progress, ['status' => 'confirmed'])->assertHasActionErrors(['status']);
+        $this->assertSame('returned', $order->fresh()->status);
+        $this->assertSame(10, $product->fresh()->stock_quantity);
+        $this->assertSame(3, $order->activities()->count());
+    }
+
+    public function test_bulk_return_rolls_back_stock_and_history_when_any_order_cannot_be_returned(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $product = $this->product(['stock_quantity' => 10]);
+        $shipped = $this->order();
+        $pending = $this->order();
+        $this->line($shipped, $product, 2);
+        $this->line($pending, $product, 3);
+
+        $progress = TestAction::make('updateProgress')->table($shipped);
+        foreach (['confirmed', 'shipped'] as $status) {
+            Livewire::test(ListOrders::class)->callAction($progress, ['status' => $status])->assertHasNoActionErrors();
+        }
+        $deductions = $shipped->fresh()->stock_deductions;
+        Livewire::test(ListOrders::class)->callTableBulkAction('updateStatus', [$shipped, $pending], ['status' => 'returned'])
+            ->assertHasTableBulkActionErrors(['status']);
+        $this->assertSame('shipped', $shipped->fresh()->status);
+        $this->assertSame($deductions, $shipped->fresh()->stock_deductions);
+        $this->assertSame('pending', $pending->fresh()->status);
+        $this->assertSame(8, $product->fresh()->stock_quantity);
+        $this->assertSame(2, $shipped->activities()->count());
+        $this->assertFalse($pending->activities()->exists());
+
+        $legacy = $this->order(['status' => 'delivered']);
+        $this->line($legacy, $product, 5);
+        Livewire::test(ListOrders::class)->callTableBulkAction('updateStatus', [$shipped, $legacy], ['status' => 'returned'])
+            ->assertHasNoTableBulkActionErrors();
+        $this->assertSame('returned', $legacy->fresh()->status);
+        $this->assertSame('returned', $shipped->fresh()->status);
+        $this->assertSame(10, $product->fresh()->stock_quantity);
     }
 
     public function test_bulk_confirmation_does_not_partially_change_orders_when_stock_is_insufficient(): void

@@ -262,7 +262,7 @@ class OperationsHubE2ETest extends AdminTestCase
     {
         $this->actingAsAdmin();
         $order = $this->createOrder([
-            'status' => 'pending',
+            'status' => 'confirmed',
             'payment_status' => 'pending',
             'subtotal_vnd' => 2000000,
             'total_vnd' => 2000000,
