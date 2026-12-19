@@ -1,10 +1,18 @@
+html.fi,
+.fi-body :is(.fi-sidebar-nav, .fi-ta-content-ctn, .fi-modal-content, .operations-table-wrap) {
+    scrollbar-color: var(--admin-line-control) transparent;
+    scrollbar-width: thin;
+}
+
 .fi-body {
+    --admin-content-width: 90rem;
+    --admin-layout-sidebar-width: 0px;
     background: var(--admin-canvas);
     color: var(--admin-ink);
     font-family: var(--admin-font);
 }
 .fi-main {
-    max-width: 90rem;
+    max-width: var(--admin-content-width);
     padding-inline: var(--admin-page-gutter);
 }
 .fi-page-header-main-ctn {
@@ -13,9 +21,19 @@
 }
 .fi-page-content { gap: var(--admin-space-6); }
 .fi-topbar {
+    padding-inline-end: calc(var(--admin-page-gutter) + max(0px, (100% - var(--admin-layout-sidebar-width) - var(--admin-content-width)) / 2));
     background: var(--admin-surface);
     border-bottom: 1px solid var(--admin-line);
     box-shadow: none;
+}
+@media (min-width: 64rem) {
+    .fi-body.fi-body-has-sidebar-collapsible-on-desktop {
+        --admin-layout-sidebar-width: var(--sidebar-collapsed-width);
+    }
+
+    .fi-body.fi-body-has-sidebar-collapsible-on-desktop:has(.fi-main-ctn-sidebar-open) {
+        --admin-layout-sidebar-width: var(--sidebar-width);
+    }
 }
 .fi-sidebar {
     --gray-50: oklch(33% .025 255);
@@ -1472,6 +1490,106 @@ img.admin-brand-mark { object-fit: contain; background: none; }
     object-position: center;
 }
 .admin-media-table-thumbnail svg { width: 1.5rem; height: 1.5rem; }
+
+.product-table-title :is(.fi-ta-text-item > span, .fi-ta-text-description) {
+    display: block;
+    max-inline-size: clamp(10rem, 20vw, 15rem);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.product-list-table {
+    container-type: inline-size;
+}
+.product-list-table .fi-ta-table {
+    inline-size: 100%;
+    table-layout: fixed;
+}
+.product-list-table :is(.fi-ta-cell, .fi-ta-header-cell) {
+    padding-inline: .5rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.product-list-table :is(.fi-ta-col, .fi-ta-text, .fi-ta-text-item, .fi-ta-text-description) {
+    min-inline-size: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.product-list-table .fi-ta-header-cell-sort-btn {
+    white-space: normal;
+}
+.product-list-table .fi-ta-header-cell-sort-btn .fi-icon {
+    flex-shrink: 0;
+}
+.product-list-table .fi-ta-selection-cell {
+    inline-size: 2.5rem;
+}
+.product-list-table .fi-ta-header-cell-image-path {
+    inline-size: 3.75rem;
+}
+.product-list-table .fi-ta-header-cell-name {
+    inline-size: 21%;
+}
+.product-list-table .fi-ta-actions-header-cell {
+    inline-size: 18%;
+}
+.product-list-table .fi-ta-actions {
+    flex-wrap: wrap;
+    gap: .125rem;
+    padding-inline: 0;
+}
+.product-list-table .product-table-title :is(.fi-ta-text-item > span, .fi-ta-text-description) {
+    max-inline-size: 100%;
+    white-space: nowrap;
+}
+
+@container (max-width: 54rem) {
+    .product-list-table .fi-ta-table :is(thead, tbody) {
+        display: block;
+    }
+    .product-list-table .fi-ta-table thead > tr {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .25rem;
+        padding: .5rem;
+    }
+    .product-list-table .fi-ta-table thead > tr > :is(th, td) {
+        display: none;
+    }
+    .product-list-table .fi-ta-table thead > tr > :is(.fi-ta-selection-cell, .fi-ta-header-cell:has(.fi-ta-header-cell-sort-btn)) {
+        display: block;
+        inline-size: auto;
+        padding: .25rem;
+    }
+    .product-list-table .fi-ta-table tbody > tr.fi-ta-row {
+        display: grid;
+        grid-template-columns: 1.5rem 3rem minmax(0, 1fr) minmax(0, 1fr);
+        align-items: center;
+        gap: .25rem .5rem;
+        padding: .625rem;
+    }
+    .product-list-table .fi-ta-table tbody > tr > td {
+        min-inline-size: 0;
+        padding: 0;
+    }
+    .product-list-table .fi-ta-row > :is(.fi-ta-selection-cell, .fi-ta-cell-image-path) {
+        inline-size: auto;
+    }
+    .product-list-table .fi-ta-cell-name {
+        grid-column: 3 / -1;
+    }
+    .product-list-table .fi-ta-row > td:not(.fi-ta-selection-cell, .fi-ta-cell-image-path, .fi-ta-cell-name) {
+        grid-column: span 2;
+    }
+    .product-list-table .fi-ta-row > td:has(> .fi-ta-actions) {
+        grid-column: 1 / -1;
+    }
+    .product-list-table .fi-ta-row > td:only-child {
+        grid-column: 1 / -1;
+    }
+}
 
 .menu-editor { display: grid; gap: 1.15rem; }
 .menu-editor-toolbar, .menu-editor-save, .menu-editor-heading { display: flex; align-items: center; gap: .65rem; }

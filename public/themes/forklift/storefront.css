@@ -371,8 +371,6 @@ dialog.mobile-navigation::backdrop { background: #08192e99; }
     }
     .layout[data-home-section] > .directory-sidebar .directory-tree {
         max-height: min(72vh, 42rem);
-        scrollbar-width: thin;
-        scrollbar-color: #aab9cc transparent;
     }
     .menu .directory-mobile { display: none; }
     .menu nav .directory-sidebar-link {

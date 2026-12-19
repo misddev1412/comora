@@ -75,6 +75,7 @@ class ProductResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->extraAttributes(['class' => 'product-list-table'])
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->withVariantAvailability()->selectRaw('
                 CASE WHEN products.variants_enabled
                     THEN (SELECT SUM(stock_quantity) FROM product_variants WHERE product_id = products.id)
@@ -90,7 +91,8 @@ class ProductResource extends Resource
                     ]),
                 TextColumn::make('name')->label('Sản phẩm')->searchable(['name', 'sku'])->sortable()
                     ->description(fn (Product $record) => $record->sku === null ? null : 'SKU · '.$record->sku)
-                    ->wrap(),
+                    ->extraAttributes(['class' => 'product-table-title'])
+                    ->tooltip(fn (Product $record): string => $record->name),
                 TextColumn::make('category.name')->label('Danh mục')->sortable(),
                 TextColumn::make('brand.name')->label('Thương hiệu')->placeholder('—')->sortable()->toggleable(),
                 TextColumn::make('price_vnd')->label('Giá')->state(fn (Product $record): string => $record->priceLabel()),

@@ -1,3 +1,9 @@
+:root:has(body[data-theme="classic"], body[data-theme="forklift"]),
+body:is([data-theme="classic"], [data-theme="forklift"]) :is(.directory-tree, .drawer) {
+    scrollbar-color: #8292a8 transparent;
+    scrollbar-width: thin;
+}
+
 .directory-sidebar {
     min-width: 0;
     border: 1px solid var(--line, #dce2e9);
