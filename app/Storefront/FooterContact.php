@@ -26,7 +26,11 @@ class FooterContact
 
     public static function forView(HomeLayout $layout): array
     {
-        $details = self::settings($layout);
+        return self::withMapUrls(self::settings($layout));
+    }
+
+    public static function withMapUrls(array $details): array
+    {
         $address = $details['office_address'] ?: $details['address'];
 
         $link = self::mapUrl($details['map_url'], self::MAP_LINK_PATTERN);
@@ -42,8 +46,8 @@ class FooterContact
         return $details;
     }
 
-    private static function mapUrl(?string $url, string $pattern): ?string
+    private static function mapUrl(mixed $url, string $pattern): ?string
     {
-        return $url && preg_match($pattern, $url) ? $url : null;
+        return is_string($url) && preg_match($pattern, $url) ? $url : null;
     }
 }

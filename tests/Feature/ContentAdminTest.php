@@ -41,7 +41,10 @@ class ContentAdminTest extends AdminTestCase
     {
         $this->actingAs(User::factory()->create())->get(StorefrontContacts::getUrl())->assertForbidden();
         $this->actingAs(User::factory()->create(['is_admin' => true]));
-        $this->get(StorefrontContacts::getUrl())->assertOk()->assertSee('Lưu thông tin liên hệ');
+        $this->get(StorefrontContacts::getUrl())->assertOk()->assertSeeInOrder([
+            'Đầu trang', 'Sửa số đầu trang', 'Nội dung', 'Sửa số nội dung', 'Chân trang',
+            'Sửa thông tin', 'Sửa số chân trang', 'Sửa bản đồ', 'Mở Google Maps',
+        ]);
         $record = StorefrontHomeLayout::create([
             'theme' => 'forklift', 'revision' => Str::uuid(), 'layout' => [
                 'order' => ['hero'],
@@ -51,22 +54,26 @@ class ContentAdminTest extends AdminTestCase
                 'dock' => ['side' => 'left'],
             ],
         ]);
-        $stale = Livewire::test(StorefrontContacts::class);
+        $stale = Livewire::test(StorefrontContacts::class)->mountAction('bodyPhones');
         $form = Livewire::test(StorefrontContacts::class);
-        $firstPhone = array_values($form->instance()->data['phones'])[0];
-        $this->assertSame(['name' => 'Hotline cũ', 'number' => '0911 222 333'], $firstPhone);
-        $this->assertSame($firstPhone, array_values($form->instance()->data['header'])[0]);
-        $this->assertSame($firstPhone, array_values($form->instance()->data['footer'])[0]);
-        $form->fillForm(['phones' => [['name' => 'Kho', 'number' => '09------']]])->call('save')->assertHasErrors();
+        $legacyPhones = $form->instance()->data['phones'];
+        $this->assertSame(['name' => 'Hotline cũ', 'number' => '0911 222 333'], $legacyPhones[0]);
+        $form->assertSet('data.header', $legacyPhones)->assertSet('data.footer', $legacyPhones);
+        $form->callAction('bodyPhones', ['entries' => [['name' => 'Kho', 'number' => '09------']]])
+            ->assertHasActionErrors();
         $this->assertSame('0911 222 333', $record->fresh()->layout['sections']['phones']['data']['number-1']);
+        $form->call('unmountAction');
 
         $phones = [['name' => 'Kho', 'number' => '+84 912 345 678'], ['name' => 'Kỹ thuật', 'number' => '0901 223 344']];
         $header = [['name' => 'Đầu trang', 'number' => '0901 111 111']];
         $footer = [['name' => 'Chân trang', 'number' => '0903 333 333']];
-        $form->fillForm(['header' => $header, 'phones' => $phones, 'footer' => $footer])->call('save')->assertHasNoErrors();
-        $form->fillForm(['footer' => []])->call('save')->assertHasNoErrors();
-        $stale->fillForm(['phones' => [['name' => 'Bản cũ', 'number' => '0999 999 999']]])
-            ->call('save')->assertHasErrors('data.phones');
+        $form->callAction('bodyPhones', ['entries' => $phones])->assertHasNoActionErrors()
+            ->assertSet('data.header', $legacyPhones)->assertSet('data.footer', $legacyPhones);
+        $form->callAction('headerPhones', ['entries' => $header])->assertHasNoActionErrors();
+        $form->callAction('footerPhones', ['entries' => $footer])->assertHasNoActionErrors();
+        $form->callAction('footerPhones', ['entries' => []])->assertHasNoActionErrors();
+        $stale->fillForm(['entries' => [['name' => 'Bản cũ', 'number' => '0999 999 999']]])
+            ->callMountedAction()->assertNotified('Thông tin đã được cập nhật ở nơi khác');
         $layout = $record->fresh()->layout;
         $this->assertSame($phones, $layout['sections']['phones']['items']);
         $this->assertSame($header, $layout['contact_phones']['header']);
@@ -76,33 +83,38 @@ class ContentAdminTest extends AdminTestCase
         $this->assertSame(['side' => 'left'], $layout['dock']);
     }
 
-    public function test_admin_saves_footer_details_and_validates_google_maps_urls(): void
+    public function test_admin_saves_footer_details_and_previews_valid_google_maps_urls(): void
     {
         $this->actingAs(User::factory()->create(['is_admin' => true]));
-        $form = Livewire::test(StorefrontContacts::class)
-            ->assertFormSet(['footer_details.tax_code' => '0319335970']);
-        $phone = array_values($form->instance()->data['footer'])[0];
+        $form = Livewire::test(StorefrontContacts::class);
+        $phone = $form->instance()->data['footer'][0];
 
-        $form->fillForm([
-            'footer_details.map_url' => 'https://example.test/maps/office',
-            'footer_details.map_embed_url' => 'https://www.google.com/maps/search/?api=1',
-        ])->call('save')->assertHasFormErrors(['footer_details.map_url', 'footer_details.map_embed_url']);
+        $form->callAction('footerMap', [
+            'map_url' => 'https://example.test/maps/office',
+            'map_embed_url' => 'https://www.google.com/maps/search/?api=1',
+        ])->assertHasActionErrors(['map_url', 'map_embed_url']);
         $this->assertDatabaseMissing('storefront_home_layouts', ['theme' => 'forklift']);
+        $form->call('unmountAction');
 
-        $form->fillForm([
-            'footer_details.company_name' => 'MGA QA',
-            'footer_details.address' => '55 Địa chỉ đăng ký mới',
-            'footer_details.office_address' => '37 Văn phòng mới',
-            'footer_details.email' => 'contact@example.test',
-            'footer_details.map_url' => 'https://maps.app.goo.gl/OfficeQA',
-            'footer_details.map_embed_url' => null,
-        ])->call('save')->assertHasNoFormErrors();
-
+        $form->callAction('footerDetails', [
+            'company_name' => 'MGA QA',
+            'address' => '55 Địa chỉ đăng ký mới',
+            'office_address' => '37 Văn phòng mới',
+            'email' => 'contact@example.test',
+        ])->assertHasNoActionErrors();
+        $form->callAction('footerMap', [
+            'map_url' => 'https://maps.app.goo.gl/OfficeQA',
+            'map_embed_url' => null,
+        ])->assertHasNoActionErrors()
+            ->assertSee('www.google.com/maps?q='.rawurlencode('37 Văn phòng mới'));
         $layout = StorefrontHomeLayout::findOrFail('forklift')->layout;
         $this->assertSame('37 Văn phòng mới', $layout['footer_details']['office_address']);
         $this->assertSame('https://maps.app.goo.gl/OfficeQA', $layout['footer_details']['map_url']);
         $this->assertNull($layout['footer_details']['map_embed_url']);
-        $this->assertSame($phone, $layout['contact_phones']['footer'][0]);
+        $this->assertSame($phone, $form->instance()->data['footer'][0]);
+
+        $form->callAction('footerMap', ['show_map' => false])->assertHasNoActionErrors()
+            ->assertSee('Bản đồ đang tắt.')->assertDontSee('Mở Google Maps');
     }
 
     public function test_menu_deep_link_opens_the_requested_theme_and_location(): void

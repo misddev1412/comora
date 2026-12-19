@@ -238,6 +238,88 @@
     margin-inline-end: auto;
 }
 
+.contact-preview {
+    border: 1px solid var(--admin-line);
+    border-radius: var(--admin-panel-radius);
+    background: var(--admin-surface);
+    color: var(--admin-ink);
+    font-size: var(--admin-text-sm);
+    overflow-wrap: anywhere;
+}
+.contact-preview-section {
+    padding: var(--admin-section-padding);
+}
+.contact-preview-section + .contact-preview-section {
+    border-block-start: 1px solid var(--admin-line);
+}
+.contact-preview-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--admin-space-2);
+    margin-block-end: var(--admin-space-3);
+}
+.contact-preview-heading h2 {
+    font-size: var(--admin-text-base);
+    font-weight: 650;
+}
+.contact-preview-heading h3 {
+    font-weight: 600;
+}
+.contact-preview-muted,
+.contact-preview-details dt,
+.contact-preview-phones li span {
+    color: var(--admin-muted);
+}
+.contact-preview-details div {
+    display: grid;
+    grid-template-columns: minmax(0, 8rem) minmax(0, 1fr);
+    column-gap: var(--admin-space-3);
+    padding-block: var(--admin-space-2);
+    border-block-end: 1px solid var(--admin-line);
+}
+.contact-preview-phones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--admin-space-3) var(--admin-space-6);
+}
+.contact-preview-phones li {
+    display: grid;
+}
+.contact-footer-preview {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: var(--admin-space-6);
+}
+.contact-footer-phones {
+    margin-block-start: var(--admin-space-5);
+}
+.contact-map iframe {
+    display: block;
+    width: 100%;
+    height: clamp(13rem, 30vw, 18rem);
+    border: 1px solid var(--admin-line);
+    border-radius: var(--admin-control-radius);
+    background: var(--admin-canvas);
+}
+.contact-map a {
+    display: inline-block;
+    margin-block-start: var(--admin-space-2);
+    text-decoration: underline;
+    text-underline-offset: .2em;
+}
+@media (max-width: 56rem) {
+    .contact-footer-preview {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (max-width: 32rem) {
+    .contact-preview-details div {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 .operations { display: grid; gap: var(--admin-space-5); }
 .operations-metrics {
     display: grid;

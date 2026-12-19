@@ -6,21 +6,26 @@ use App\Models\StorefrontHomeLayout;
 use App\Storefront\FooterContact;
 use App\Storefront\HomeLayout;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Schema;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\View;
 use Filament\Support\Icons\Heroicon;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Arr;
 use Livewire\Attributes\Locked;
 use UnitEnum;
 
 class StorefrontContacts extends AdministratorPage
 {
     private const CONTACT_THEME = 'forklift';
+
+    private const DETAILS_FIELDS = ['company_name', 'tax_code', 'address', 'office_address', 'email'];
+
+    private const MAP_FIELDS = ['show_map', 'map_url', 'map_embed_url'];
 
     protected static ?string $title = 'Liên hệ cửa hàng';
 
@@ -33,56 +38,110 @@ class StorefrontContacts extends AdministratorPage
     #[Locked]
     public ?string $revision = null;
 
+    #[Locked]
     public array $data = [];
 
     public function mount(): void
     {
+        $this->loadContacts();
+    }
+
+    private function loadContacts(): void
+    {
         $home = new HomeLayout(self::CONTACT_THEME);
         $this->revision = $home->revision;
-        $this->form->fill([
+        $this->data = [
             'footer_details' => FooterContact::settings($home),
             'phones' => $home->items('phones'),
             ...$home->outerPhones(),
-        ]);
+        ];
     }
 
-    public function form(Schema $schema): Schema
+    public function headerPhonesAction(): Action
     {
-        return $schema->components([
-            Section::make('Thông tin chân trang')
-                ->columns(2)
-                ->schema([
-                    TextInput::make('footer_details.company_name')->label('Tên công ty')->maxLength(255),
-                    TextInput::make('footer_details.tax_code')->label('Mã số thuế')->maxLength(32),
-                    Textarea::make('footer_details.address')->label('Địa chỉ đăng ký')->maxLength(500)->rows(2),
-                    Textarea::make('footer_details.office_address')->label('Địa chỉ văn phòng giao dịch')->maxLength(500)->rows(2),
-                    TextInput::make('footer_details.email')->label('Email liên hệ')->email()->maxLength(255),
-                ]),
-            Section::make('Bản đồ chân trang')
-                ->description('Để trống liên kết để bản đồ tự tìm theo địa chỉ văn phòng.')
-                ->schema([
-                    Toggle::make('footer_details.show_map')->label('Hiển thị bản đồ và liên kết Google Maps'),
-                    TextInput::make('footer_details.map_url')->label('Liên kết mở Google Maps')->url()
-                        ->helperText('Dán liên kết từ nút Chia sẻ trong Google Maps.')
-                        ->regex(FooterContact::MAP_LINK_PATTERN)->maxLength(2048),
-                    TextInput::make('footer_details.map_embed_url')->label('URL bản đồ nhúng')->url()
-                        ->helperText('Trong Google Maps, chọn Chia sẻ → Nhúng bản đồ rồi dán riêng URL trong thuộc tính src.')
-                        ->regex(FooterContact::MAP_EMBED_PATTERN)->maxLength(2048),
-                ]),
-            Section::make('Chân trang (Footer)')
-                ->schema([$this->phonesField('footer')]),
-            Section::make('Đầu trang (Header)')
-                ->description('Số đầu tiên hiện cạnh menu. Giao diện MGA mở danh sách khi bấm vào số đó.')
-                ->schema([$this->phonesField('header')]),
-            Section::make('Nội dung (Body)')
-                ->description('Dùng cho khối liên hệ trên trang chủ và nút gọi trong trang sản phẩm, tra cứu đơn.')
-                ->schema([$this->phonesField('phones')]),
-        ])->statePath('data');
+        return $this->editPhones('headerPhones', 'header', 'Số điện thoại đầu trang', 'Số đầu tiên hiện cạnh menu.');
     }
 
-    private function phonesField(string $field): Repeater
+    public function bodyPhonesAction(): Action
     {
-        return Repeater::make($field)->label('Số điện thoại')->defaultItems(0)->maxItems(HomeLayout::ITEM_LIMIT)
+        return $this->editPhones('bodyPhones', 'phones', 'Số điện thoại nội dung', 'Dùng cho khối liên hệ và các nút gọi trong nội dung cửa hàng.');
+    }
+
+    public function footerPhonesAction(): Action
+    {
+        return $this->editPhones('footerPhones', 'footer', 'Số điện thoại chân trang', 'Hiện cùng địa chỉ và email ở chân trang.');
+    }
+
+    private function editPhones(string $name, string $location, string $heading, string $description): Action
+    {
+        return Action::make($name)
+            ->modalHeading($heading)
+            ->modalDescription($description)
+            ->modalWidth('xl')
+            ->modalSubmitActionLabel('Lưu số điện thoại')
+            ->schema([$this->phonesField()])
+            ->fillForm(fn (): array => ['entries' => $this->data[$location]])
+            ->action(function (array $data, Action $action) use ($location): void {
+                $home = new HomeLayout(self::CONTACT_THEME);
+                $layout = $home->layout;
+                $layout['contact_phones'] = $home->outerPhones();
+
+                if ($location === 'phones') {
+                    $layout['sections']['phones']['items'] = $data['entries'];
+                } else {
+                    $layout['contact_phones'][$location] = $data['entries'];
+                }
+
+                $this->publish($layout, $action);
+            });
+    }
+
+    public function footerDetailsAction(): Action
+    {
+        return Action::make('footerDetails')
+            ->modalHeading('Thông tin chân trang')
+            ->modalWidth('xl')
+            ->modalSubmitActionLabel('Lưu thông tin')
+            ->schema([
+                TextInput::make('company_name')->label('Tên công ty')->maxLength(255),
+                TextInput::make('tax_code')->label('Mã số thuế')->maxLength(32),
+                Textarea::make('address')->label('Địa chỉ đăng ký')->maxLength(500)->rows(2),
+                Textarea::make('office_address')->label('Địa chỉ văn phòng giao dịch')->maxLength(500)->rows(2),
+                TextInput::make('email')->label('Email liên hệ')->email()->maxLength(255),
+            ])
+            ->fillForm(fn (): array => Arr::only($this->data['footer_details'], self::DETAILS_FIELDS))
+            ->action(fn (array $data, Action $action) => $this->saveFooter($data, self::DETAILS_FIELDS, $action));
+    }
+
+    public function footerMapAction(): Action
+    {
+        return Action::make('footerMap')
+            ->modalHeading('Bản đồ chân trang')
+            ->modalDescription('Để trống liên kết để bản đồ tự tìm theo địa chỉ văn phòng.')
+            ->modalWidth('xl')
+            ->modalSubmitActionLabel('Lưu bản đồ')
+            ->schema([
+                Toggle::make('show_map')->label('Hiển thị bản đồ và liên kết Google Maps')->live(),
+                TextInput::make('map_url')->label('Liên kết mở Google Maps')->url()
+                    ->helperText('Dán liên kết từ nút Chia sẻ trong Google Maps.')
+                    ->regex(FooterContact::MAP_LINK_PATTERN)->maxLength(2048)->live(onBlur: true),
+                TextInput::make('map_embed_url')->label('URL bản đồ nhúng')->url()
+                    ->helperText('Trong Google Maps, chọn Chia sẻ → Nhúng bản đồ rồi dán riêng URL trong thuộc tính src.')
+                    ->regex(FooterContact::MAP_EMBED_PATTERN)->maxLength(2048)->live(onBlur: true),
+                View::make('filament.pages.storefront-contact-map')
+                    ->viewData(fn (Get $get): array => ['map' => FooterContact::withMapUrls(array_replace($this->data['footer_details'], [
+                        'show_map' => $get('show_map'),
+                        'map_url' => $get('map_url'),
+                        'map_embed_url' => $get('map_embed_url'),
+                    ]))]),
+            ])
+            ->fillForm(fn (): array => Arr::only($this->data['footer_details'], self::MAP_FIELDS))
+            ->action(fn (array $data, Action $action) => $this->saveFooter($data, self::MAP_FIELDS, $action));
+    }
+
+    private function phonesField(): Repeater
+    {
+        return Repeater::make('entries')->label('Số điện thoại')->defaultItems(0)->maxItems(HomeLayout::ITEM_LIMIT)
             ->reorderableWithButtons()->addActionLabel('Thêm số điện thoại')->columns(['md' => 2])->schema([
                 TextInput::make('name')->label('Tên tư vấn viên hoặc bộ phận')->required()->maxLength(500),
                 TextInput::make('number')->label('Số điện thoại')->placeholder('0901 234 567')->tel()
@@ -90,21 +149,24 @@ class StorefrontContacts extends AdministratorPage
             ]);
     }
 
-    public function save(): void
+    private function saveFooter(array $data, array $fields, Action $action): void
     {
-        $state = $this->form->getState();
         $home = new HomeLayout(self::CONTACT_THEME);
         $layout = $home->layout;
-        $layout['sections']['phones']['items'] = $state['phones'];
-        $layout['footer_details'] = $state['footer_details'];
-        $layout['contact_phones'] = ['header' => $state['header'], 'footer' => $state['footer']];
+        $layout['footer_details'] = array_replace(FooterContact::settings($home), Arr::only($data, $fields));
 
+        $this->publish($layout, $action);
+    }
+
+    private function publish(array $layout, Action $action): void
+    {
         $revision = StorefrontHomeLayout::publishRevision(self::CONTACT_THEME, $this->revision, $layout);
         if ($revision === null) {
-            throw ValidationException::withMessages(['data.phones' => 'Thông tin cửa hàng đã được cập nhật ở nơi khác. Tải lại trang để xem bản mới.']);
+            Notification::make()->title('Thông tin đã được cập nhật ở nơi khác')->body('Tải lại trang để xem bản mới.')->danger()->send();
+            $action->halt();
         }
 
-        $this->revision = $revision;
+        $this->loadContacts();
         Notification::make()->title('Đã lưu thông tin liên hệ')->success()->send();
     }
 }
