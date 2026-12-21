@@ -25,6 +25,8 @@ use UnitEnum;
 
 class AdminThemeBuilder extends AdministratorPage
 {
+    protected static string $permission = 'settings.manage';
+
     protected static ?string $title = 'Giao diện quản trị';
 
     protected static string|UnitEnum|null $navigationGroup = 'Cài đặt';

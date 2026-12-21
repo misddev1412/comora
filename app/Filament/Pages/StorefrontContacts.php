@@ -27,6 +27,8 @@ class StorefrontContacts extends AdministratorPage
 
     private const MAP_FIELDS = ['show_map', 'map_url', 'map_embed_url'];
 
+    protected static string $permission = 'storefront.manage';
+
     protected static ?string $title = 'Liên hệ cửa hàng';
 
     protected static string|UnitEnum|null $navigationGroup = 'Cài đặt';

@@ -27,6 +27,8 @@ class ManageStorefrontMenus extends AdministratorPage
 {
     protected static ?string $slug = 'storefront-menus';
 
+    protected static string $permission = 'storefront.manage';
+
     protected static ?string $title = 'Menu cửa hàng';
 
     protected static string|UnitEnum|null $navigationGroup = 'Cài đặt';
@@ -354,7 +356,7 @@ class ManageStorefrontMenus extends AdministratorPage
     public function editSidebarItemAction(): Action
     {
         return Action::make('editSidebarItem')
-            ->authorize(fn (): bool => auth()->user()?->is_admin === true)
+            ->authorize('storefront.manage')
             ->modalHeading('Sửa mục trong Danh mục phụ tùng')
             ->modalWidth('xl')
             ->modalDescription('Lưu sẽ cập nhật mục menu này ngay trên cửa hàng.')

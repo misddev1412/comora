@@ -23,7 +23,7 @@ class MediaFile extends Model
 
     public function scopeOwnedBy(Builder $query, ?User $user): Builder
     {
-        return $user?->is_admin
+        return $user?->hasPermission('media.manage')
             ? $query->where('user_id', $user->id)
             : $query->whereRaw('1 = 0');
     }

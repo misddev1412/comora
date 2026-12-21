@@ -27,6 +27,8 @@ use UnitEnum;
 
 class StorefrontAppearance extends AdministratorPage
 {
+    protected static string $permission = 'storefront.manage';
+
     protected static ?string $title = 'Giao diện cửa hàng';
 
     protected static ?string $navigationLabel = 'Giao diện cửa hàng';

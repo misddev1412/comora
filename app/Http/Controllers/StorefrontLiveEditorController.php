@@ -205,6 +205,6 @@ class StorefrontLiveEditorController extends Controller
 
     private function authorizeAdmin(Request $request): void
     {
-        abort_unless($request->user()?->is_admin === true, 403);
+        abort_unless($request->user()?->hasPermission('storefront.manage') === true, 403);
     }
 }

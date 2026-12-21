@@ -6,23 +6,21 @@ use App\Models\User;
 
 class QuoteRequestPolicy extends AdministratorResourcePolicy
 {
-    public function viewAny(User $user): bool
-    {
-        return $user->hasAdminRole('sales');
-    }
+    protected string $permission = 'quotes.manage';
 
+    /** Quote requests come from the storefront; manual creation is reserved for holders of quotes.delete. */
     public function create(User $user): bool
     {
-        return $user->is_admin === true;
+        return $user->hasPermission('quotes.delete');
     }
 
     public function delete(User $user): bool
     {
-        return $user->is_admin === true;
+        return $user->hasPermission('quotes.delete');
     }
 
     public function deleteAny(User $user): bool
     {
-        return $user->is_admin === true;
+        return $this->delete($user);
     }
 }

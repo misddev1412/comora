@@ -9,7 +9,7 @@ class MediaFilePolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->hasAdminRole('warehouse');
+        return $user->hasPermission('media.manage');
     }
 
     public function view(User $user, MediaFile $file): bool

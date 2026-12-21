@@ -30,13 +30,13 @@ class ListOrders extends ManageRecords
             CreateAction::make()->label('Tạo đơn hàng')
                 ->using(fn (array $data, CreateManualOrder $orders): Order => OrderResource::withFormErrors(
                     $this,
-                    fn (): Order => $orders->create(Gate::allows('administer-panel') ? $data : array_replace(
+                    fn (): Order => $orders->create(Gate::allows('orders.refund') ? $data : array_replace(
                         Arr::except($data, ['shipping_carrier', 'tracking_number']),
                         ['status' => 'pending', 'payment_status' => 'pending', 'paid_vnd' => 0],
                     )),
                 )),
             Action::make('exportCsv')
-                ->authorize('administer-panel')
+                ->authorize('orders.export')
                 ->label('Xuất CSV')
                 ->icon(Heroicon::OutlinedArrowDownTray)
                 ->color('gray')
@@ -46,34 +46,47 @@ class ListOrders extends ManageRecords
 
     public function getTabs(): array
     {
+        $counts = $this->statusCounts();
+
         return [
             'all' => Tab::make('Tất cả')
-                ->badge(Order::count()),
+                ->badge(array_sum($counts)),
             'pending' => Tab::make('Chờ xác nhận')
-                ->badge(Order::where('status', 'pending')->count())
+                ->badge($counts['pending'] ?? 0)
                 ->badgeColor('warning')
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'pending')),
             'confirmed' => Tab::make('Đã xác nhận')
-                ->badge(Order::where('status', 'confirmed')->count())
+                ->badge($counts['confirmed'] ?? 0)
                 ->badgeColor('info')
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'confirmed')),
             'processing' => Tab::make('Đang xử lý')
-                ->badge(Order::where('status', 'processing')->count())
+                ->badge($counts['processing'] ?? 0)
                 ->badgeColor('primary')
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'processing')),
             'shipped' => Tab::make('Đang giao')
-                ->badge(Order::where('status', 'shipped')->count())
+                ->badge($counts['shipped'] ?? 0)
                 ->badgeColor('info')
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'shipped')),
             'delivered' => Tab::make('Đã giao')
-                ->badge(Order::where('status', 'delivered')->count())
+                ->badge($counts['delivered'] ?? 0)
                 ->badgeColor('success')
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'delivered')),
             'cancelled' => Tab::make('Đã hủy')
-                ->badge(Order::where('status', 'cancelled')->count())
+                ->badge($counts['cancelled'] ?? 0)
                 ->badgeColor('danger')
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'cancelled')),
         ];
+    }
+
+    /** @return array<string, int> One grouped query for every tab badge instead of one count per tab. */
+    private function statusCounts(): array
+    {
+        return Order::query()->toBase()
+            ->selectRaw('status, COUNT(*) AS total')
+            ->groupBy('status')
+            ->pluck('total', 'status')
+            ->map(fn ($total): int => (int) $total)
+            ->all();
     }
 
     protected function exportCsv(): StreamedResponse

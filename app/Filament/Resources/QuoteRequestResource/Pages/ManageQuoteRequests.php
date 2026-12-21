@@ -22,7 +22,7 @@ class ManageQuoteRequests extends ManageRecords
     {
         return [
             Action::make('exportCsv')
-                ->authorize('administer-panel')
+                ->authorize('quotes.export')
                 ->label('Xuất CSV')
                 ->icon(Heroicon::OutlinedArrowDownTray)
                 ->color('gray')
@@ -32,19 +32,25 @@ class ManageQuoteRequests extends ManageRecords
 
     public function getTabs(): array
     {
+        $counts = QuoteRequest::query()->toBase()
+            ->selectRaw('status, COUNT(*) AS total')
+            ->groupBy('status')
+            ->pluck('total', 'status')
+            ->map(fn ($total): int => (int) $total);
+
         return [
             'all' => Tab::make('Tất cả')
-                ->badge(QuoteRequest::count()),
+                ->badge($counts->sum()),
             'new' => Tab::make('Mới')
-                ->badge(QuoteRequest::where('status', 'new')->count())
+                ->badge($counts['new'] ?? 0)
                 ->badgeColor('warning')
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'new')),
             'contacted' => Tab::make('Đã liên hệ')
-                ->badge(QuoteRequest::where('status', 'contacted')->count())
+                ->badge($counts['contacted'] ?? 0)
                 ->badgeColor('success')
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'contacted')),
             'closed' => Tab::make('Đã đóng')
-                ->badge(QuoteRequest::where('status', 'closed')->count())
+                ->badge($counts['closed'] ?? 0)
                 ->badgeColor('gray')
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', 'closed')),
         ];

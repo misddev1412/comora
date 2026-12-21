@@ -20,7 +20,8 @@ class ManageUsers extends ListRecords
     {
         return [
             Action::make('accountActivities')->label('Nhật ký tài khoản')->icon(Heroicon::OutlinedClock)
-                ->color('gray')->url(AccountActivities::getUrl()),
+                ->color('gray')->url(AccountActivities::getUrl())
+                ->visible(fn (): bool => AccountActivities::canAccess()),
             CreateAction::make()->label('Thêm tài khoản'),
         ];
     }

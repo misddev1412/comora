@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\UserResource\Pages;
 
+use App\Admin\PermissionGrants;
 use App\Filament\Resources\UserResource;
 use App\Models\AccountActivity;
 use App\Models\User;
@@ -26,6 +27,8 @@ class EditUser extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            UserResource::forceLogoutAction()->outlined(),
+            UserResource::resetMultiFactorAction()->outlined(),
             DeleteAction::make()
                 ->label('Xóa tài khoản')
                 ->modalHeading('Xóa tài khoản?')
@@ -42,7 +45,9 @@ class EditUser extends EditRecord
         $nextIsAdmin = $hasIsAdmin ? (bool) $data['is_admin'] : null;
         $hasStaffRole = array_key_exists('staff_role', $data);
         $staffRole = $data['staff_role'] ?? null;
-        unset($data['is_admin'], $data['staff_role']);
+        $hasIsActive = array_key_exists('is_active', $data);
+        $nextIsActive = (bool) ($data['is_active'] ?? true);
+        unset($data['is_admin'], $data['staff_role'], $data['is_active']);
 
         if (empty($data['password'])) {
             unset($data['password']);
@@ -50,11 +55,33 @@ class EditUser extends EditRecord
 
         $actor = Filament::auth()->user();
 
-        return DB::transaction(function () use ($record, $data, $hasIsAdmin, $nextIsAdmin, $hasStaffRole, $staffRole, $actor): User {
+        $actor = $actor instanceof User ? $actor : null;
+
+        return DB::transaction(function () use ($record, $data, $hasIsAdmin, $nextIsAdmin, $hasStaffRole, $staffRole, $hasIsActive, $nextIsActive, $actor): User {
             DB::select('SELECT pg_advisory_xact_lock(?)', [UserResource::ADMIN_GUARD_LOCK_KEY]);
 
             $record->refresh();
             $before = $record->adminRole();
+            $wasActive = $record->isActive();
+
+            abort_unless(PermissionGrants::canManageUser($actor, $record), 403);
+
+            // Only administrators may grant or revoke administrator rights.
+            if ($hasIsAdmin && $nextIsAdmin !== $record->is_admin && $actor?->is_admin !== true) {
+                throw ValidationException::withMessages([
+                    'data.is_admin' => 'Chỉ quản trị viên mới có thể thay đổi quyền quản trị.',
+                ]);
+            }
+
+            if ($hasStaffRole && $staffRole !== $record->staff_role && ! PermissionGrants::canAssignRole($actor, $staffRole)) {
+                throw ValidationException::withMessages([
+                    'data.staff_role' => 'Bạn không thể gán vai trò có quyền vượt quá quyền của bạn.',
+                ]);
+            }
+
+            if ($hasIsActive && $wasActive && ! $nextIsActive && ($error = UserResource::deactivationError($record, $actor)) !== null) {
+                throw ValidationException::withMessages(['data.is_active' => $error]);
+            }
 
             if ($hasIsAdmin) {
                 if ($record->is_admin && ! $nextIsAdmin) {
@@ -64,7 +91,7 @@ class EditUser extends EditRecord
                         ]);
                     }
 
-                    if (User::where('is_admin', true)->whereKeyNot($record->getKey())->doesntExist()) {
+                    if (User::isLastActiveAdmin($record)) {
                         throw ValidationException::withMessages([
                             'data.is_admin' => 'Không thể gỡ quyền quản trị của quản trị viên cuối cùng.',
                         ]);
@@ -80,12 +107,20 @@ class EditUser extends EditRecord
                 $record->staff_role = $staffRole;
             }
 
+            if ($hasIsActive) {
+                $record->is_active = $nextIsActive;
+            }
+
             $record->fill($data);
             $record->save();
 
             $after = $record->adminRole();
             if ($before !== $after) {
                 AccountActivity::record($record, 'role_changed', $actor, $before, $after);
+            }
+
+            if ($wasActive !== $record->isActive()) {
+                AccountActivity::record($record, $record->isActive() ? 'activated' : 'deactivated', $actor, $after, $after);
             }
 
             return $record;

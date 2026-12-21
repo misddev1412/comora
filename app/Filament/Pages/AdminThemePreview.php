@@ -4,6 +4,8 @@ namespace App\Filament\Pages;
 
 class AdminThemePreview extends AdministratorPage
 {
+    protected static string $permission = 'settings.manage';
+
     protected static ?string $title = 'Tổng quan';
 
     protected static bool $shouldRegisterNavigation = false;

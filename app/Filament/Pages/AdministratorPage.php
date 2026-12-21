@@ -7,8 +7,11 @@ use Illuminate\Support\Facades\Gate;
 
 abstract class AdministratorPage extends Page
 {
+    /** Permission key (see App\Admin\Permissions) required to open the page. */
+    protected static string $permission;
+
     public static function canAccess(): bool
     {
-        return Gate::allows('administer-panel');
+        return Gate::allows(static::$permission);
     }
 }
