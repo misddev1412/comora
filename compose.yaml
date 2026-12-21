@@ -10,6 +10,16 @@ x-laravel-environment: &laravel-environment
   DB_PASSWORD: "${COMORA_DB_PASSWORD:?Set COMORA_DB_PASSWORD in .env.docker}"
   CACHE_STORE: redis
   REDIS_HOST: redis
+  QUEUE_CONNECTION: database
+  ADMIN_URL: "${COMORA_ADMIN_URL:-http://127.0.0.1:18474}"
+  ADMIN_REQUIRE_MFA: "${ADMIN_REQUIRE_MFA:-false}"
+  MAIL_MAILER: "${MAIL_MAILER:-log}"
+  MAIL_HOST: "${MAIL_HOST:-}"
+  MAIL_PORT: "${MAIL_PORT:-587}"
+  MAIL_USERNAME: "${MAIL_USERNAME:-}"
+  MAIL_PASSWORD: "${MAIL_PASSWORD:-}"
+  MAIL_FROM_ADDRESS: "${MAIL_FROM_ADDRESS:-no-reply@comora.local}"
+  MAIL_FROM_NAME: "${MAIL_FROM_NAME:-Comora}"
 
 x-app-image: &app-image
   image: comora-app:local
@@ -49,6 +59,23 @@ services:
       S3_USE_PATH_STYLE_ENDPOINT: "${S3_USE_PATH_STYLE_ENDPOINT:-true}"
     ports:
       - "127.0.0.1:18474:18474"
+    depends_on: *web-dependencies
+
+  # Processes queued jobs (notification emails). Restarts after each hour or 500 jobs to pick up fresh code and free memory.
+  queue:
+    image: comora-admin:local
+    environment: *laravel-environment
+    command: ["php", "artisan", "queue:work", "--queue=default", "--sleep=3", "--tries=3", "--backoff=10", "--max-time=3600", "--max-jobs=500"]
+    stop_grace_period: 60s
+    restart: unless-stopped
+    depends_on: *web-dependencies
+
+  # Runs routes/console.php schedules (e.g. comora:prune-notifications daily).
+  scheduler:
+    image: comora-admin:local
+    environment: *laravel-environment
+    command: ["php", "artisan", "schedule:work"]
+    restart: unless-stopped
     depends_on: *web-dependencies
 
   migrate:

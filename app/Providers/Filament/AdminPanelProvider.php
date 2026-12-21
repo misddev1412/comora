@@ -3,17 +3,12 @@
 namespace App\Providers\Filament;
 
 use App\Admin\AdminAppearance;
+use App\Admin\Security\RequireAdminMultiFactorAuthentication;
 use App\Filament\ActionIcons;
 use App\Filament\AvatarProviders\InitialsAvatar;
-use App\Filament\Pages\AccountActivities;
-use App\Filament\Pages\AdminThemeBuilder;
-use App\Filament\Pages\AdminThemePreview;
-use App\Filament\Pages\ManageStorefrontMenus;
-use App\Filament\Pages\OperationsDashboard;
-use App\Filament\Pages\PaymentReconciliation;
-use App\Filament\Pages\StorefrontAppearance;
-use App\Filament\Pages\StorefrontContacts;
+use App\Filament\Pages\Auth\EditProfile;
 use Filament\Actions\Action;
+use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Enums\ThemeMode;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -64,11 +59,20 @@ class AdminPanelProvider extends PanelProvider
             ->brandLogoHeight('2.5rem')
             ->defaultAvatarProvider(InitialsAvatar::class)
             ->login()
+            ->passwordReset()
+            // Every page carries the "MFA required" middleware; RequireAdminMultiFactorAuthentication
+            // only enforces it for administrators while config('admin-security.require_mfa_for_admins') is on.
+            ->multiFactorAuthentication([
+                AppAuthentication::make()->recoverable(),
+            ], isRequired: true)
+            ->multiFactorAuthenticationRequiredMiddlewareName(RequireAdminMultiFactorAuthentication::class)
             ->defaultThemeMode(ThemeMode::Light)
-            ->profile(isSimple: false)
+            ->profile(EditProfile::class, isSimple: false)
             ->spa()
             ->globalSearchKeyBindings(['command+k', 'ctrl+k'])
             ->globalSearchDebounce('300ms')
+            ->databaseNotifications()
+            ->databaseNotificationsPollingInterval(fn (): ?string => config('admin-notifications.polling_interval'))
             ->colors(fn () => [
                 'primary' => AdminAppearance::primaryPalette(app(AdminAppearance::class)->settings['accent']),
             ])
@@ -77,7 +81,7 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarWidth('16rem')
             ->sidebarCollapsibleOnDesktop()
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
-            ->pages([OperationsDashboard::class, StorefrontAppearance::class, StorefrontContacts::class, ManageStorefrontMenus::class, AdminThemeBuilder::class, AdminThemePreview::class, AccountActivities::class, PaymentReconciliation::class])
+            ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->middleware([
                 DisableBladeIconComponents::class,
                 EncryptCookies::class,
