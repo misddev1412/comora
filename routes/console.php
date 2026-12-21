@@ -1,7 +1,10 @@
 <?php
 
 use App\Admin\CreateAccount;
+use App\Admin\Settings\AdminSettings;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Validator;
 
 Artisan::command('comora:make-admin {email}', function () {
@@ -27,3 +30,23 @@ Artisan::command('comora:make-admin {email}', function () {
 
     return 0;
 })->purpose('Create an authorized Comora admin account');
+
+Artisan::command('comora:prune-notifications {--days= : Delete read notifications older than this many days}', function () {
+    $days = (int) ($this->option('days') ?? app(AdminSettings::class)->pruneReadAfterDays());
+    if ($days < 1) {
+        $this->error('Số ngày phải lớn hơn 0.');
+
+        return 1;
+    }
+
+    $deleted = DatabaseNotification::query()
+        ->whereNotNull('read_at')
+        ->where('read_at', '<', now()->subDays($days))
+        ->delete();
+
+    $this->info('Đã xóa '.$deleted.' thông báo đã đọc quá '.$days.' ngày.');
+
+    return 0;
+})->purpose('Delete read admin notifications older than the configured retention');
+
+Schedule::command('comora:prune-notifications')->daily();
