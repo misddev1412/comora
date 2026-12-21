@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RefreshesNavigationBadges;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ProductVariant extends Model
 {
+    use RefreshesNavigationBadges;
+
     protected $fillable = ['name', 'sku', 'price_vnd', 'stock_quantity', 'sort_order', 'option_values', 'combination_key'];
 
     protected function casts(): array
@@ -50,5 +53,10 @@ class ProductVariant extends Model
         }
 
         return $this->stockLabel();
+    }
+
+    protected static function navigationBadgeColumns(): array
+    {
+        return ['stock_quantity', 'product_id'];
     }
 }

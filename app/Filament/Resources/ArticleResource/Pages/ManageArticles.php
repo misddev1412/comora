@@ -25,19 +25,27 @@ class ManageArticles extends ListRecords
 
     public function getTabs(): array
     {
+        $counts = Article::query()->toBase()->selectRaw(
+            'COUNT(*) AS total,
+            COUNT(*) FILTER (WHERE published_at <= ?) AS published,
+            COUNT(*) FILTER (WHERE published_at > ?) AS scheduled,
+            COUNT(*) FILTER (WHERE published_at IS NULL) AS draft',
+            [$now = now(), $now],
+        )->first();
+
         return [
             'all' => Tab::make('Tất cả')
-                ->badge(Article::count()),
+                ->badge($counts->total),
             'published' => Tab::make('Đã xuất bản')
-                ->badge(Article::whereNotNull('published_at')->where('published_at', '<=', now())->count())
+                ->badge($counts->published)
                 ->badgeColor('success')
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->whereNotNull('published_at')->where('published_at', '<=', now())),
             'scheduled' => Tab::make('Đã lên lịch')
-                ->badge(Article::whereNotNull('published_at')->where('published_at', '>', now())->count())
+                ->badge($counts->scheduled)
                 ->badgeColor('warning')
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->whereNotNull('published_at')->where('published_at', '>', now())),
             'draft' => Tab::make('Bản nháp')
-                ->badge(Article::whereNull('published_at')->count())
+                ->badge($counts->draft)
                 ->badgeColor('gray')
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->whereNull('published_at')),
         ];

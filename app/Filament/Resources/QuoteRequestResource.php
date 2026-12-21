@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Forms\CustomerPhoneField;
 use App\Filament\Resources\QuoteRequestResource\Pages\ManageQuoteRequests;
+use App\Filament\Resources\Support\NavigationBadgeCounts;
 use App\Filament\Tables\TruncatedTextColumn;
 use App\Models\Order;
 use App\Models\QuoteRequest;
@@ -33,6 +34,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -56,14 +58,52 @@ class QuoteRequestResource extends Resource
 
     protected static ?int $navigationSort = 1;
 
+    protected static int $globalSearchResultsLimit = 8;
+
     public static function getGloballySearchableAttributes(): array
     {
         return ['reference', 'customer_name', 'phone', 'email'];
     }
 
+    public static function getGlobalSearchEloquentQuery(): Builder
+    {
+        return parent::getGlobalSearchEloquentQuery()
+            ->select(['id', 'reference', 'customer_name', 'phone', 'email', 'topic', 'status', 'created_at'])
+            ->latest('created_at');
+    }
+
+    public static function getGlobalSearchResultTitle(Model $record): string
+    {
+        return $record->customer_name;
+    }
+
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        return array_filter([
+            'Điện thoại' => $record->phone,
+            'Nhu cầu' => QuoteRequest::TOPICS[$record->topic] ?? $record->topic,
+            'Trạng thái' => QuoteRequest::STATUSES[$record->status] ?? $record->status,
+            'Tiếp nhận' => $record->created_at?->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y H:i'),
+        ], filled(...));
+    }
+
+    /** Lists the matching quote and opens it for processing. */
+    public static function getGlobalSearchResultUrl(Model $record): string
+    {
+        return static::getUrl(parameters: [
+            'search' => $record->reference,
+            'tableAction' => 'edit',
+            'tableActionRecord' => $record->getKey(),
+        ]);
+    }
+
     public static function getNavigationBadge(): ?string
     {
-        $count = QuoteRequest::where('status', 'new')->count();
+        if (! static::canViewAny()) {
+            return null;
+        }
+
+        $count = NavigationBadgeCounts::get('new_quotes');
 
         return $count > 0 ? (string) $count : null;
     }
@@ -71,6 +111,11 @@ class QuoteRequestResource extends Resource
     public static function getNavigationBadgeColor(): ?string
     {
         return 'warning';
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return static::getNavigationBadge() === null ? null : 'Yêu cầu báo giá mới chưa xử lý';
     }
 
     public static function form(Schema $schema): Schema

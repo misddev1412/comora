@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RefreshesNavigationBadges;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Order extends Model
 {
+    use RefreshesNavigationBadges;
+
     public const STATUSES = [
         'pending' => 'Chờ xác nhận', 'confirmed' => 'Đã xác nhận', 'processing' => 'Đang xử lý',
         'shipped' => 'Đang giao', 'delivered' => 'Đã giao', 'cancelled' => 'Đã hủy',
@@ -60,5 +63,10 @@ class Order extends Model
     public function activities(): HasMany
     {
         return $this->hasMany(OrderActivity::class);
+    }
+
+    protected static function navigationBadgeColumns(): array
+    {
+        return ['status'];
     }
 }

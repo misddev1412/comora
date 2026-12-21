@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Media\MediaStorage;
+use App\Models\Concerns\RefreshesNavigationBadges;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,6 +12,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Product extends Model
 {
+    use RefreshesNavigationBadges;
+
     protected $fillable = [
         'category_id', 'brand_id', 'name', 'slug', 'sku', 'description', 'specifications',
         'image_path', 'price_vnd', 'is_published', 'is_featured', 'legacy_id', 'description_html',
@@ -144,5 +147,10 @@ class Product extends Model
     public static function formatPrice(?int $price): string
     {
         return $price === null ? 'Liên hệ báo giá' : number_format($price, 0, ',', '.').' ₫';
+    }
+
+    protected static function navigationBadgeColumns(): array
+    {
+        return ['stock_quantity', 'variants_enabled'];
     }
 }

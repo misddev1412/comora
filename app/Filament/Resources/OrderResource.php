@@ -7,6 +7,7 @@ use App\Filament\Forms\ManualOrderItems;
 use App\Filament\Resources\OrderResource\Pages\ListOrders;
 use App\Filament\Resources\OrderResource\Pages\ViewDeliveryHistory;
 use App\Filament\Resources\OrderResource\Pages\ViewOrderHistory;
+use App\Filament\Resources\Support\NavigationBadgeCounts;
 use App\Filament\Tables\TruncatedTextColumn;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -42,6 +43,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -65,6 +67,8 @@ class OrderResource extends Resource
 
     protected static ?int $navigationSort = 2;
 
+    protected static int $globalSearchResultsLimit = 8;
+
     public static function getGloballySearchableAttributes(): array
     {
         return static::canSeeContact()
@@ -72,16 +76,69 @@ class OrderResource extends Resource
             : ['number', 'customer_name'];
     }
 
+    public static function getGlobalSearchEloquentQuery(): Builder
+    {
+        return parent::getGlobalSearchEloquentQuery()
+            ->select(['id', 'number', 'customer_name', 'phone', 'status', 'payment_status', 'total_vnd', 'ordered_at'])
+            ->latest('ordered_at');
+    }
+
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        return array_filter([
+            'Khách hàng' => $record->customer_name,
+            'Điện thoại' => static::canSeeContact() ? $record->phone : null,
+            'Trạng thái' => Order::STATUSES[$record->status] ?? $record->status,
+            'Tổng tiền' => static::canSeeAmounts() ? self::formatVnd($record->total_vnd) : null,
+            'Ngày đặt' => $record->ordered_at?->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y H:i'),
+        ], filled(...));
+    }
+
+    /** Lists the matching order, and opens it for editing when the user may update orders. */
+    public static function getGlobalSearchResultUrl(Model $record): string
+    {
+        return static::getUrl(parameters: ['search' => $record->number] + (static::canEdit($record) ? [
+            'tableAction' => 'edit',
+            'tableActionRecord' => $record->getKey(),
+        ] : []));
+    }
+
+    /**
+     * Order managers see orders awaiting confirmation; warehouse staff, who only
+     * fulfil orders, see confirmed orders still waiting to be shipped.
+     */
     public static function getNavigationBadge(): ?string
     {
-        $count = Order::where('status', 'pending')->count();
+        $count = match (static::navigationBadgeQueue()) {
+            'pending' => NavigationBadgeCounts::get('pending_orders'),
+            'fulfill' => NavigationBadgeCounts::get('orders_to_fulfill'),
+            default => 0,
+        };
 
         return $count > 0 ? (string) $count : null;
     }
 
     public static function getNavigationBadgeColor(): ?string
     {
-        return 'warning';
+        return static::navigationBadgeQueue() === 'fulfill' ? 'info' : 'warning';
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return match (static::navigationBadgeQueue()) {
+            'pending' => 'Đơn hàng chờ xác nhận',
+            'fulfill' => 'Đơn đã xác nhận, chờ xuất kho và giao hàng',
+            default => null,
+        };
+    }
+
+    private static function navigationBadgeQueue(): ?string
+    {
+        return match (true) {
+            ! static::canViewAny() => null,
+            Gate::allows('fulfill', Order::class) && Gate::denies('create', Order::class) => 'fulfill',
+            default => 'pending',
+        };
     }
 
     public static function statusColor(string $state): string
@@ -134,7 +191,7 @@ class OrderResource extends Resource
                     ->default('pending')
                     ->in(array_keys(Order::STATUSES))
                     ->required()
-                    ->visible(fn (): bool => Gate::allows('administer-panel')),
+                    ->visible(fn (): bool => Gate::allows('orders.refund')),
                 TextInput::make('customer_name')
                     ->label('Khách hàng')
                     ->required()
@@ -150,7 +207,7 @@ class OrderResource extends Resource
                     ->disabled(static::hasPaymentEntries(...))
                     ->options(Order::PAYMENT_STATUSES)
                     ->default('pending')
-                    ->visible(fn (): bool => Gate::allows('administer-panel'))
+                    ->visible(fn (): bool => Gate::allows('orders.refund'))
                     ->hidden(ManualOrderItems::hasItems(...))
                     ->in(array_keys(Order::PAYMENT_STATUSES))
                     ->required(),
@@ -195,7 +252,7 @@ class OrderResource extends Resource
                     ->hidden(ManualOrderItems::hasItems(...)),
                 ManualOrderItems::total('total', 'Tổng cộng'),
                 TextInput::make('paid_vnd')->label('Đã thu ròng (₫)')->numeric()->minValue(0)->default(0)->required()
-                    ->visible(fn (): bool => Gate::allows('administer-panel'))
+                    ->visible(fn (): bool => Gate::allows('orders.refund'))
                     ->disabled(static::hasPaymentEntries(...)),
             ])->columns(2),
         ]);
@@ -208,7 +265,7 @@ class OrderResource extends Resource
 
     private static function canEditOrderDetails(string $operation): bool
     {
-        return $operation === 'create' || Gate::allows('administer-panel');
+        return $operation === 'create' || Gate::allows('orders.refund');
     }
 
     public static function table(Table $table): Table
@@ -253,7 +310,7 @@ class OrderResource extends Resource
             EditAction::make()->label('Xem & cập nhật')
                 ->using(fn (Order $record, array $data, ListOrders $livewire, OrderInventory $inventory): Order => static::withFormErrors(
                     $livewire,
-                    fn (): Order => $inventory->update($record, Gate::allows('administer-panel')
+                    fn (): Order => $inventory->update($record, Gate::allows('orders.refund')
                         ? $data
                         : Arr::only($data, ['customer_name', 'phone', 'email', 'shipping_address', 'notes'])),
                 )),
@@ -271,7 +328,7 @@ class OrderResource extends Resource
                     Select::make('status')->label('Trạng thái đơn')
                         ->options(fn (Order $record): array => static::fulfillmentStatuses($record))
                         ->in(fn (): array => array_keys(static::fulfillmentStatuses()))
-                        ->disabled(fn (Order $record): bool => $record->status === 'refunded' && Gate::denies('administer-panel'))
+                        ->disabled(fn (Order $record): bool => $record->status === 'refunded' && Gate::denies('orders.refund'))
                         ->required(),
                     ...static::shippingFields(),
                     Textarea::make('notes')->label('Ghi chú nội bộ'),
@@ -282,7 +339,7 @@ class OrderResource extends Resource
                     fn (): Order => $inventory->update(
                         $record,
                         Arr::only($data, ['status', 'notes', 'shipping_carrier', 'tracking_number']),
-                        canChangeRefundStatus: Gate::allows('administer-panel'),
+                        canChangeRefundStatus: Gate::allows('orders.refund'),
                     ),
                 ))
                 ->successNotificationTitle('Đã cập nhật tiến độ'),
@@ -314,7 +371,7 @@ class OrderResource extends Resource
                         static::withFormErrors($livewire, fn () => $inventory->updateStatus(
                             $records,
                             $data['status'],
-                            canChangeRefundStatus: Gate::allows('administer-panel'),
+                            canChangeRefundStatus: Gate::allows('orders.refund'),
                         ));
 
                         Notification::make()
@@ -332,7 +389,7 @@ class OrderResource extends Resource
 
     private static function fulfillmentStatuses(?Order $record = null): array
     {
-        $statuses = Gate::allows('administer-panel') ? Order::STATUSES : Arr::except(Order::STATUSES, 'refunded');
+        $statuses = Gate::allows('orders.refund') ? Order::STATUSES : Arr::except(Order::STATUSES, 'refunded');
 
         return $record ? Arr::only($statuses, $record->statusOptions()) : $statuses;
     }
@@ -352,9 +409,9 @@ class OrderResource extends Resource
     {
         return [
             TextInput::make('shipping_carrier')->label('Đơn vị vận chuyển')->maxLength(120)
-                ->visible(fn (): bool => ! $adminOnly || Gate::allows('administer-panel')),
+                ->visible(fn (): bool => ! $adminOnly || Gate::allows('orders.refund')),
             TextInput::make('tracking_number')->label('Mã vận đơn')->maxLength(100)
-                ->visible(fn (): bool => ! $adminOnly || Gate::allows('administer-panel'))
+                ->visible(fn (): bool => ! $adminOnly || Gate::allows('orders.refund'))
                 ->helperText('Khách xem thông tin giao vận sau khi tra cứu bằng mã đơn và số điện thoại.'),
         ];
     }

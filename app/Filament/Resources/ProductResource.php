@@ -8,6 +8,7 @@ use App\Filament\Resources\ProductResource\Pages\EditProduct;
 use App\Filament\Resources\ProductResource\Pages\ManageProducts;
 use App\Filament\Resources\ProductResource\Pages\ViewStockHistory;
 use App\Filament\Resources\ProductResource\Schemas\ProductForm;
+use App\Filament\Resources\Support\NavigationBadgeCounts;
 use App\Filament\Tables\TruncatedTextColumn;
 use App\Inventory\AdjustStock;
 use App\Models\Category;
@@ -41,6 +42,7 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use UnitEnum;
@@ -63,9 +65,58 @@ class ProductResource extends Resource
 
     protected static ?int $navigationSort = 1;
 
+    protected static int $globalSearchResultsLimit = 8;
+
     public static function getGloballySearchableAttributes(): array
     {
         return ['name', 'sku'];
+    }
+
+    public static function getGlobalSearchEloquentQuery(): Builder
+    {
+        return parent::getGlobalSearchEloquentQuery()
+            ->select(['id', 'category_id', 'name', 'slug', 'sku', 'price_vnd', 'stock_quantity', 'variants_enabled', 'is_published'])
+            ->with('category:id,name')
+            ->orderByDesc('is_published')
+            ->orderBy('name');
+    }
+
+    public static function getGlobalSearchResultDetails(Model $record): array
+    {
+        return array_filter([
+            'SKU' => $record->sku,
+            'Danh mục' => $record->category?->name,
+            'Giá' => $record->priceLabel(),
+            'Tồn kho' => $record->variants_enabled ? null : match (true) {
+                $record->stock_quantity === null => 'Chưa cập nhật',
+                $record->stock_quantity === 0 => 'Hết hàng',
+                default => number_format($record->stock_quantity, 0, ',', '.'),
+            },
+            'Trạng thái' => $record->is_published ? null : 'Bản nháp',
+        ], filled(...));
+    }
+
+    public static function getNavigationBadge(): ?string
+    {
+        if (! static::canViewAny()) {
+            return null;
+        }
+
+        $count = NavigationBadgeCounts::get('low_stock_products');
+
+        return $count > 0 ? (string) $count : null;
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'danger';
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return static::getNavigationBadge() === null
+            ? null
+            : 'Sản phẩm sắp hết hàng (tồn kho ≤ '.NavigationBadgeCounts::lowStockThreshold().')';
     }
 
     public static function form(Schema $schema): Schema

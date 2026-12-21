@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RefreshesNavigationBadges;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class QuoteRequest extends Model
 {
+    use RefreshesNavigationBadges;
+
     public const STATUSES = ['new' => 'Mới', 'contacted' => 'Đã liên hệ', 'closed' => 'Đã đóng'];
 
     public const TOPICS = [
@@ -29,5 +32,10 @@ class QuoteRequest extends Model
     public function order(): HasOne
     {
         return $this->hasOne(Order::class);
+    }
+
+    protected static function navigationBadgeColumns(): array
+    {
+        return ['status'];
     }
 }
