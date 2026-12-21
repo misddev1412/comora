@@ -53,13 +53,13 @@ class OperationsDashboard extends Dashboard
                 ->color('gray')
                 ->outlined()
                 ->url(config('app.storefront_url'), shouldOpenInNewTab: true)
-                ->authorize('administer-panel'),
+                ->authorize('dashboard.view'),
         ];
     }
 
     protected function getViewData(): array
     {
-        if (Gate::denies('administer-panel')) {
+        if (Gate::denies('dashboard.view')) {
             return [];
         }
 

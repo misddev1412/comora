@@ -9,7 +9,7 @@
 @endphp
 
 <x-filament-panels::page>
-    @can('administer-panel')
+    @can('dashboard.view')
     <div class="operations">
         <div class="operations-metrics" aria-label="Số liệu vận hành">
             <a class="operations-metric operations-metric-priority" href="{{ $quotesUrl }}" wire:navigate>
