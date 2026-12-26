@@ -15,10 +15,16 @@ use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Pages\Dashboard;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class OperationsDashboard extends Dashboard
 {
+    private const TIMEZONE = 'Asia/Ho_Chi_Minh';
+
     protected static ?string $title = 'Tổng quan';
 
     protected string $view = 'filament.pages.operations-dashboard';
@@ -63,40 +69,38 @@ class OperationsDashboard extends Dashboard
             return [];
         }
 
-        $now = CarbonImmutable::now('Asia/Ho_Chi_Minh');
+        $today = CarbonImmutable::today(self::TIMEZONE);
+        $firstDay = $today->subDays(29);
+        $byDay = $this->countByDay($firstDay, $today);
+        $quotesByDay = $byDay['quotes'] ?? [];
+        $ordersByDay = $byDay['orders'] ?? [];
         $trendDays = [];
         $maxTrend = 1;
 
-        for ($offset = 6; $offset >= 0; $offset--) {
-            $day = $now->subDays($offset);
-            $start = $day->startOfDay()->utc();
-            $end = $day->endOfDay()->utc();
-
-            $quoteTotal = QuoteRequest::whereBetween('created_at', [$start, $end])->count();
-            $orderTotal = Order::whereBetween('ordered_at', [$start, $end])->count();
+        for ($day = $firstDay; $day <= $today; $day = $day->addDay()) {
+            $date = $day->toDateString();
+            $quoteTotal = $quotesByDay[$date] ?? 0;
+            $orderTotal = $ordersByDay[$date] ?? 0;
             $maxTrend = max($maxTrend, $quoteTotal, $orderTotal);
-
-            $trendDays[] = [
-                'label' => $day->format('d/m'),
-                'quotes' => $quoteTotal,
-                'orders' => $orderTotal,
-            ];
+            $trendDays[] = ['label' => $day->format('d/m'), 'quotes' => $quoteTotal, 'orders' => $orderTotal];
         }
 
-        $paidRevenue = (float) Order::whereIn('payment_status', ['paid', 'partially_paid'])
-            ->whereNotIn('status', ['cancelled', 'refunded'])
-            ->sum('paid_vnd');
+        $metrics = $this->metrics();
+        $outOfStockProducts = Product::outOfStock()->latest('updated_at')->limit(5)->get();
+        $recentProducts = Product::latest('id')->limit(5)->get();
+        // One category query for both product lists.
+        (new EloquentCollection([...$outOfStockProducts, ...$recentProducts]))->load('category');
 
         return [
-            'newQuotes' => QuoteRequest::where('status', 'new')->count(),
-            'quoteCount' => QuoteRequest::count(),
-            'pendingOrders' => Order::where('status', 'pending')->count(),
-            'orderCount' => Order::count(),
-            'paidRevenue' => $paidRevenue,
-            'publishedParts' => Product::published()->count(),
-            'draftParts' => Product::where('is_published', false)->count(),
-            'outOfStockCount' => Product::outOfStock()->count(),
-            'publishedArticles' => Article::published()->count(),
+            'newQuotes' => $metrics['new_quotes'],
+            'quoteCount' => $metrics['quote_count'],
+            'pendingOrders' => $metrics['pending_orders'],
+            'orderCount' => $metrics['order_count'],
+            'paidRevenue' => $metrics['paid_revenue'],
+            'publishedParts' => $metrics['published_parts'],
+            'draftParts' => $metrics['draft_parts'],
+            'outOfStockCount' => $metrics['out_of_stock_count'],
+            'publishedArticles' => $metrics['published_articles'],
             'trendDays' => $trendDays,
             'maxTrend' => $maxTrend,
             'visits' => app(VisitStatistics::class)->counts(),
@@ -106,12 +110,8 @@ class OperationsDashboard extends Dashboard
             'recentOrders' => Order::latest('ordered_at')->limit(5)->get([
                 'id', 'number', 'customer_name', 'status', 'payment_status', 'total_vnd', 'ordered_at',
             ]),
-            'outOfStockProducts' => Product::with('category')
-                ->outOfStock()
-                ->latest('updated_at')
-                ->limit(5)
-                ->get(),
-            'recentProducts' => Product::with('category')->latest('id')->limit(5)->get(),
+            'outOfStockProducts' => $outOfStockProducts,
+            'recentProducts' => $recentProducts,
             'quotesUrl' => QuoteRequestResource::getUrl(),
             'ordersUrl' => OrderResource::getUrl(),
             'pendingOrdersUrl' => OrderResource::getUrl(parameters: ['filters' => ['status' => ['value' => 'pending']]]),
@@ -119,5 +119,48 @@ class OperationsDashboard extends Dashboard
             'outOfStockUrl' => ProductResource::getUrl(parameters: ['tab' => 'out_of_stock']),
             'articlesUrl' => ArticleResource::getUrl(),
         ];
+    }
+
+    /**
+     * Every headline figure in one round trip.
+     *
+     * @return array<string, int|float>
+     */
+    private function metrics(): array
+    {
+        $count = fn (Builder $query): QueryBuilder => $query->toBase()->selectRaw('COUNT(*)');
+        $row = DB::query()
+            ->selectSub(Order::query()->toBase()->selectRaw("COALESCE(SUM(paid_vnd) FILTER (WHERE payment_status IN ('paid', 'partially_paid') AND status NOT IN ('cancelled', 'refunded')), 0)"), 'paid_revenue')
+            ->selectSub(Order::query()->toBase()->selectRaw("COUNT(*) FILTER (WHERE status = 'pending')"), 'pending_orders')
+            ->selectSub($count(Order::query()), 'order_count')
+            ->selectSub(QuoteRequest::query()->toBase()->selectRaw("COUNT(*) FILTER (WHERE status = 'new')"), 'new_quotes')
+            ->selectSub($count(QuoteRequest::query()), 'quote_count')
+            ->selectSub(Product::query()->toBase()->selectRaw('COUNT(*) FILTER (WHERE is_published = true)'), 'published_parts')
+            ->selectSub(Product::query()->toBase()->selectRaw('COUNT(*) FILTER (WHERE is_published = false)'), 'draft_parts')
+            ->selectSub($count(Product::outOfStock()), 'out_of_stock_count')
+            ->selectSub($count(Article::published()), 'published_articles')
+            ->first();
+
+        return [
+            'paid_revenue' => (float) $row->paid_revenue,
+            ...array_map(intval(...), array_diff_key((array) $row, ['paid_revenue' => true])),
+        ];
+    }
+
+    /** @return array{quotes?: array<string, int>, orders?: array<string, int>} Daily counts in local time, from one query. */
+    private function countByDay(CarbonImmutable $firstDay, CarbonImmutable $today): array
+    {
+        $series = fn (Builder $query, string $name, string $column): QueryBuilder => $query->toBase()
+            ->where($column, '>=', $firstDay->utc())
+            ->where($column, '<', $today->addDay()->utc())
+            ->selectRaw("CAST(? AS text) AS series, CAST(timezone(?, {$column} AT TIME ZONE 'UTC') AS date) AS local_day, COUNT(*) AS total", [$name, self::TIMEZONE])
+            ->groupBy('local_day');
+
+        return $series(QuoteRequest::query(), 'quotes', 'created_at')
+            ->unionAll($series(Order::query(), 'orders', 'ordered_at'))
+            ->get()
+            ->groupBy('series')
+            ->map(fn ($rows) => $rows->pluck('total', 'local_day')->map(fn ($total): int => (int) $total)->all())
+            ->all();
     }
 }

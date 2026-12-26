@@ -48,8 +48,8 @@ class FillProductDescriptionsSeeder extends Seeder
 
     private function hasDescription(?string $description, string $name): bool
     {
-        $normalized = Str::of($description ?? '')->squish()->lower()->trim(" .,—–-");
-        $normalizedName = Str::of($name)->squish()->lower()->trim(" .,—–-");
+        $normalized = Str::of($description ?? '')->squish()->lower()->trim(' .,—–-');
+        $normalizedName = Str::of($name)->squish()->lower()->trim(' .,—–-');
 
         return $normalized->isNotEmpty() && ! $normalized->exactly($normalizedName);
     }

@@ -45,24 +45,24 @@
 
         <section class="operations-section" aria-labelledby="operations-trend">
             <header class="operations-section-header">
-                <h2 id="operations-trend">Xu hướng 7 ngày qua (Báo giá &amp; Đơn hàng)</h2>
+                <h2 id="operations-trend">Xu hướng 30 ngày qua (Báo giá &amp; Đơn hàng)</h2>
                 <div style="display:flex;gap:1rem;font-size:.8rem;color:var(--admin-muted);">
                     <span><strong style="color:var(--admin-accent);">■</strong> Báo giá</span>
                     <span><strong style="color:#0284c7;">■</strong> Đơn hàng</span>
                 </div>
             </header>
-            <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:.75rem;align-items:end;padding:1rem 1.25rem;min-height:8rem;">
+            <div style="display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:2px;align-items:end;padding:1rem 1.25rem;min-height:8rem;">
                 @foreach ($trendDays as $day)
                     @php
                         $quotePct = max(4, (int) round(($day['quotes'] / $maxTrend) * 100));
                         $orderPct = max(4, (int) round(($day['orders'] / $maxTrend) * 100));
                     @endphp
                     <div style="display:flex;flex-direction:column;align-items:center;gap:.35rem;">
-                        <div style="display:flex;align-items:flex-end;gap:4px;height:4.5rem;width:100%;justify-content:center;">
-                            <span title="Báo giá: {{ $day['quotes'] }}" style="width:14px;height:{{ $day['quotes'] > 0 ? $quotePct : 4 }}%;background:var(--admin-accent);border-radius:3px 3px 0 0;opacity:{{ $day['quotes'] > 0 ? 1 : .2 }};"></span>
-                            <span title="Đơn hàng: {{ $day['orders'] }}" style="width:14px;height:{{ $day['orders'] > 0 ? $orderPct : 4 }}%;background:#0284c7;border-radius:3px 3px 0 0;opacity:{{ $day['orders'] > 0 ? 1 : .2 }};"></span>
+                        <div style="display:flex;align-items:flex-end;gap:1px;height:4.5rem;width:100%;justify-content:center;">
+                            <span title="Báo giá: {{ $day['quotes'] }}" style="flex:0 1 14px;min-width:0;height:{{ $day['quotes'] > 0 ? $quotePct : 4 }}%;background:var(--admin-accent);border-radius:3px 3px 0 0;opacity:{{ $day['quotes'] > 0 ? 1 : .2 }};"></span>
+                            <span title="Đơn hàng: {{ $day['orders'] }}" style="flex:0 1 14px;min-width:0;height:{{ $day['orders'] > 0 ? $orderPct : 4 }}%;background:#0284c7;border-radius:3px 3px 0 0;opacity:{{ $day['orders'] > 0 ? 1 : .2 }};"></span>
                         </div>
-                        <span style="font-size:.75rem;color:var(--admin-muted);">{{ $day['label'] }}</span>
+                        <span style="font-size:.75rem;color:var(--admin-muted);height:1rem;white-space:nowrap;">{{ $loop->remaining % 7 === 0 ? $day['label'] : '' }}</span>
                     </div>
                 @endforeach
             </div>
