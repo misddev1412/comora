@@ -5,6 +5,7 @@ namespace App\Inventory;
 use App\Models\Product;
 use App\Models\StockAdjustment;
 use App\Models\User;
+use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
@@ -13,6 +14,10 @@ use Illuminate\Validation\ValidationException;
 class AdjustStock
 {
     public const MAX_QUANTITY = 2147483647;
+
+    public const MAX_NOTE_LENGTH = 450;
+
+    public const MOVEMENTS = ['receive' => 'Nhập kho', 'issue' => 'Xuất kho'];
 
     public function adjust(Product $record, array $data, User $actor): void
     {
@@ -23,10 +28,43 @@ class AdjustStock
         ])->validate();
         $reason = self::validateReason($data['reason'] ?? null, 'reason');
 
-        DB::transaction(function () use ($record, $validated, $reason, $actor): void {
+        $this->write($record, $validated['variant_id'] ?? null, fn (): int => (int) $validated['quantity'], $reason, $actor);
+    }
+
+    /** Add stock to (receive) or remove stock from (issue) the quantity on hand at the time of the write. */
+    public function move(Product $record, string $direction, array $data, User $actor): void
+    {
+        Gate::forUser($actor)->authorize('update', $record);
+        $label = self::MOVEMENTS[$direction];
+        $validated = Validator::make($data, [
+            'quantity' => ['required', 'integer', 'min:1', 'max:'.self::MAX_QUANTITY],
+            'variant_id' => ['nullable', 'integer', 'min:1'],
+            'note' => ['nullable', 'string', 'max:'.self::MAX_NOTE_LENGTH],
+        ])->validate();
+        $quantity = (int) $validated['quantity'];
+        $note = trim($validated['note'] ?? '');
+
+        $this->write($record, $validated['variant_id'] ?? null, function (?int $before) use ($direction, $quantity): int {
+            $message = match (true) {
+                $before === null => 'Mặt hàng chưa có số lượng tồn kho. Hãy kiểm kê trước.',
+                $direction === 'issue' && $quantity > $before => 'Chỉ còn '.number_format($before, 0, ',', '.').' trong kho.',
+                $direction === 'receive' && $quantity > self::MAX_QUANTITY - $before => 'Tồn kho sau khi nhập vượt quá giới hạn cho phép.',
+                default => null,
+            };
+            if ($message !== null) {
+                throw ValidationException::withMessages(['quantity' => $message]);
+            }
+
+            return $direction === 'receive' ? $before + $quantity : $before - $quantity;
+        }, $note === '' ? $label : $label.': '.$note, $actor);
+    }
+
+    /** @param Closure(?int): int $target Returns the new quantity from the locked current quantity. */
+    private function write(Product $record, ?int $variantId, Closure $target, string $reason, User $actor): void
+    {
+        DB::transaction(function () use ($record, $variantId, $target, $reason, $actor): void {
             // Order fulfillment also locks the product before locking its variants.
             $product = Product::query()->lockForUpdate()->findOrFail($record->getKey());
-            $variantId = $validated['variant_id'] ?? null;
             if ($product->variants_enabled) {
                 $stock = $variantId === null ? null : $product->variants()->whereKey($variantId)->lockForUpdate()->first();
                 if ($stock === null) {
@@ -40,7 +78,7 @@ class AdjustStock
             }
 
             $before = $stock->stock_quantity;
-            $quantity = (int) $validated['quantity'];
+            $quantity = $target($before);
             if ($before === $quantity) {
                 throw ValidationException::withMessages(['quantity' => 'Số lượng sau điều chỉnh phải khác tồn kho hiện tại.']);
             }

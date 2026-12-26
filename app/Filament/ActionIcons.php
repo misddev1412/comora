@@ -56,6 +56,12 @@ final class ActionIcons
 
     public const RESET = Heroicon::OutlinedArrowUturnLeft;
 
+    public const HISTORY = Heroicon::OutlinedClock;
+
+    public const NAVIGATE = Heroicon::OutlinedArrowRight;
+
+    public const MORE = Heroicon::OutlinedEllipsisVertical;
+
     public static function register(): void
     {
         FilamentIcon::register([
