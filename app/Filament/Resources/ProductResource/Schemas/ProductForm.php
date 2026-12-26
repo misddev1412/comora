@@ -71,6 +71,8 @@ class ProductForm
                             Toggle::make('is_published')->label('Hiển thị trên website')->inline(false)
                                 ->helperText('Tắt để lưu sản phẩm dưới dạng bản nháp.'),
                             Toggle::make('is_featured')->label('Nổi bật ở trang chủ')->inline(false),
+                            Toggle::make('show_stock')->label('Hiển thị tồn kho trên cửa hàng')->inline(false)
+                                ->helperText('Tắt để khách không thấy số lượng hoặc tình trạng tồn kho của sản phẩm.'),
                         ]),
                     ]),
                     Tab::make('Giá và biến thể')->key('pricing-variants', isInheritable: false)->icon(Heroicon::OutlinedTag)->schema([

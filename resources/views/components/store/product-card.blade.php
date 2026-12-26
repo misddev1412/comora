@@ -10,7 +10,7 @@
             <p data-product-category>{{ $product->category->name }}</p>
             <h3>{{ $product->name }}</h3>
             @if ($product->sku)<small>Mã {{ $product->sku }}</small>@endif
-            @if ($availability = $product->variantAvailabilityLabel())<small data-product-availability>{{ $availability }}</small>@endif
+            @if ($availability = $product->storefrontStockLabel())<small data-product-availability>{{ $availability }}</small>@endif
             <strong><span data-product-price>{{ $product->priceLabel() }}</span> <span aria-hidden="true">↗</span></strong>
         </div>
     </a>

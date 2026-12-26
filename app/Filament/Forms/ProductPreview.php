@@ -28,6 +28,7 @@ class ProductPreview
         $product->name ??= 'Sản phẩm chưa đặt tên';
         $product->description = $record?->description;
         $product->variants_enabled = (bool) ($draft['variants_enabled'] ?? false);
+        $product->show_stock = (bool) ($draft['show_stock'] ?? false);
         $cover = $this->mediaUrl($draft['image_path'] ?? null);
         $product->image_path = $cover && ! MediaStorage::isVideoUrl($cover) ? $cover : null;
         $product->gallery = collect(Arr::wrap($draft['gallery'] ?? null))

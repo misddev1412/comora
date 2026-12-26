@@ -112,6 +112,35 @@ class InventoryPageTest extends AdminTestCase
         $this->assertSame([8, 250, 'Sửa trực tiếp trên bảng tồn kho'], [$entry->quantity_before, $entry->quantity_after, $entry->reason]);
     }
 
+    public function test_category_filter_includes_child_categories(): void
+    {
+        $this->actingAs(User::factory()->create(['staff_role' => 'warehouse']));
+        $prefix = 'Lọc '.Str::ulid();
+        [$inChild, $elsewhere] = [$this->product(['name' => $prefix]), $this->product(['name' => $prefix])];
+        $parent = Category::create(['name' => 'Danh mục cha', 'slug' => 'inventory-parent-'.Str::lower(Str::ulid())]);
+        $inChild->category->update(['parent_id' => $parent->id, 'name' => 'Danh mục con']);
+        $item = StockItem::findOrFail('p'.$inChild->id);
+
+        foreach ([$parent->id, $inChild->category_id] as $category) {
+            Livewire::test(Inventory::class)->searchTable($prefix)->filterTable('category', $category)
+                ->assertCanSeeTableRecords([$item])->assertCountTableRecords(1)->assertSee('Danh mục con');
+        }
+        Livewire::test(Inventory::class)->searchTable($prefix)->assertCountTableRecords(2);
+        $this->assertNotSame($inChild->category_id, $elsewhere->category_id);
+    }
+
+    public function test_storefront_visibility_can_be_switched_in_the_table(): void
+    {
+        $this->actingAs(User::factory()->create(['staff_role' => 'warehouse']));
+        $product = $this->product(['stock_quantity' => 5]);
+
+        foreach ([true, false] as $visible) {
+            Livewire::test(Inventory::class)->call('updateTableColumnState', 'product.show_stock', 'p'.$product->id, $visible);
+            $this->assertSame($visible, $product->fresh()->show_stock);
+        }
+        $this->assertSame(5, $product->fresh()->stock_quantity);
+    }
+
     public function test_status_filter_separates_low_empty_and_uncounted_items(): void
     {
         config(['admin-notifications.low_stock_threshold' => 5]);

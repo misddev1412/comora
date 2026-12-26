@@ -47,7 +47,7 @@ class QuoteCart
                 'quantity' => $cart[$key],
                 'price' => $variant ? $variant->price_vnd : $product->price_vnd,
                 'sku' => $variant ? $variant->sku : $product->sku,
-                'stock_label' => $variant?->quoteStockLabel($cart[$key]),
+                'stock_label' => $product->show_stock ? ($variant ?? $product)->quoteStockLabel($cart[$key]) : null,
             ];
         })->filter();
     }

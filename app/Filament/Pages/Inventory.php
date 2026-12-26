@@ -9,6 +9,7 @@ use App\Filament\Support\TableDefaults;
 use App\Filament\Tables\TruncatedTextColumn;
 use App\Inventory\AdjustStock;
 use App\Inventory\StockItem;
+use App\Models\Category;
 use App\Models\User;
 use App\Storefront\Storefront;
 use BackedEnum;
@@ -26,8 +27,10 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\TextInputColumn;
+use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -69,7 +72,7 @@ class Inventory extends Page implements HasTable
 
         $table = $table->extraAttributes(['class' => 'inventory-table'])
             ->stackedOnMobile()
-            ->query(StockItem::query()->with('product'))
+            ->query(StockItem::query()->with('product.category'))
             // A click anywhere on the row, including the photo, opens the product details.
             ->recordAction('viewProduct')
             ->columns([
@@ -79,6 +82,7 @@ class Inventory extends Page implements HasTable
                     ->extraImgAttributes(['alt' => '', 'loading' => 'lazy', 'style' => 'border-radius: .5rem; object-fit: contain']),
                 TruncatedTextColumn::make('product_name')->label('Mặt hàng')
                     ->searchable(['product_name', 'variant_name', 'sku'])->sortable()
+                    ->description(fn (StockItem $record): ?string => $record->product->category?->name, position: 'above')
                     ->description(fn (StockItem $record): ?string => collect([
                         $record->variant_name,
                         filled($record->sku) ? 'SKU · '.$record->sku : null,
@@ -103,16 +107,31 @@ class Inventory extends Page implements HasTable
                         'out' => 'danger',
                         default => 'gray',
                     }),
+                ToggleColumn::make('product.show_stock')->label('Khách thấy')->grow(false)
+                    ->tooltip('Cho khách thấy tồn kho. Áp dụng cho cả sản phẩm, gồm mọi biến thể.')
+                    ->authorize(fn (): bool => static::canAccess())
+                    ->updateStateUsing(function (StockItem $record, bool $state): bool {
+                        $record->product->update(['show_stock' => $state]);
+
+                        return $state;
+                    }),
             ])
             ->searchPlaceholder('Tìm tên hoặc SKU')
             ->filters([
+                SelectFilter::make('category')->label('Danh mục')->searchable()
+                    ->options(fn (): array => self::categoryOptions())
+                    ->query(fn (Builder $query, array $data): Builder => filled($data['value'] ?? null)
+                        ? $query->whereHas('product', fn (Builder $products): Builder => $products->whereIn('category_id', self::categoryWithChildren((int) $data['value'])))
+                        : $query),
                 SelectFilter::make('status')->label('Tình trạng')->options(StockItem::STATUSES)
                     ->query(fn (Builder $query, array $data): Builder => $query->status((string) ($data['value'] ?? ''), $threshold)),
             ])
-            ->recordActions(TableDefaults::rowActions([
+            ->filtersLayout(FiltersLayout::AboveContent)
+            ->filtersFormColumns(['default' => 1, 'sm' => 2])
+            ->deferFilters(false)
+            ->recordActions(TableDefaults::rowActions([], [
                 $this->movementAction('receive', Heroicon::OutlinedPlus),
                 $this->movementAction('issue', Heroicon::OutlinedMinus),
-            ], [
                 $this->countAction(),
                 $this->viewProductAction(),
             ]))
@@ -258,6 +277,20 @@ class Inventory extends Page implements HasTable
                 fn (array $messages, string $field): array => [$path.'.'.($field === 'variant_id' ? 'quantity' : $field) => $messages],
             )->all());
         }
+    }
+
+    /** @return array<int, string> */
+    private static function categoryOptions(): array
+    {
+        return Category::query()->with('parent')->get()->mapWithKeys(fn (Category $category): array => [
+            $category->id => $category->parent ? $category->parent->name.' › '.$category->name : $category->name,
+        ])->sort()->all();
+    }
+
+    /** @return list<int> */
+    private static function categoryWithChildren(int $id): array
+    {
+        return [$id, ...Category::query()->where('parent_id', $id)->pluck('id')->all()];
     }
 
     private static function imageUrl(StockItem $record): string

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Media\MediaStorage;
+use App\Models\Concerns\DescribesStock;
 use App\Models\Concerns\RefreshesNavigationBadges;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -12,11 +13,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Product extends Model
 {
-    use RefreshesNavigationBadges;
+    use DescribesStock, RefreshesNavigationBadges;
 
     protected $fillable = [
         'category_id', 'brand_id', 'name', 'slug', 'sku', 'description', 'specifications',
-        'image_path', 'price_vnd', 'is_published', 'is_featured', 'legacy_id', 'description_html',
+        'image_path', 'price_vnd', 'is_published', 'is_featured', 'show_stock', 'legacy_id', 'description_html',
         'summary', 'gallery', 'stock_quantity', 'compare_at_price_vnd', 'seo_title', 'seo_description',
         'variants_enabled', 'variant_axes', 'created_at', 'updated_at',
     ];
@@ -31,9 +32,18 @@ class Product extends Model
             'price_vnd' => 'integer',
             'is_published' => 'boolean',
             'is_featured' => 'boolean',
+            'show_stock' => 'boolean',
             'variants_enabled' => 'boolean',
             'variant_axes' => 'array',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Products with variants have always shown availability; other products opt in.
+        static::creating(function (self $product): void {
+            $product->show_stock ??= (bool) $product->variants_enabled;
+        });
     }
 
     public function scopePublished(Builder $query): Builder
@@ -128,6 +138,16 @@ class Product extends Model
     public function priceLabel(): string
     {
         return $this->variants_enabled ? 'Xem giá theo biến thể' : static::formatPrice($this->price_vnd);
+    }
+
+    /** Stock text for customers, or null when this product keeps its stock private. */
+    public function storefrontStockLabel(): ?string
+    {
+        if (! $this->show_stock) {
+            return null;
+        }
+
+        return $this->variants_enabled ? $this->variantAvailabilityLabel() : $this->stockLabel();
     }
 
     public function variantAvailabilityLabel(): ?string

@@ -55,7 +55,7 @@ class ForkliftCatalog
             'category' => $category->name,
             'price' => $product->variants_enabled ? null : $product->price_vnd,
             'priceLabel' => $product->priceLabel(),
-            'availabilityLabel' => $product->variantAvailabilityLabel(),
+            'availabilityLabel' => $product->storefrontStockLabel(),
         ];
     }
 }

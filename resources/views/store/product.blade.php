@@ -63,7 +63,7 @@
                             @foreach ($variants as $variant)
                                 <option value="{{ $variant->id }}" @selected($selectedVariant->is($variant))
                                     data-price="{{ $variant->priceLabel() }}"
-                                    data-sku="{{ $variant->sku ?: '—' }}">{{ $variant->name }} · {{ $variant->availabilityLabel() }}</option>
+                                    data-sku="{{ $variant->sku ?: '—' }}">{{ $variant->name }}{{ $product->show_stock ? ' · '.$variant->availabilityLabel() : '' }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -75,12 +75,13 @@
                         <del class="previous-price">{{ number_format($product->compare_at_price_vnd, 0, ',', '.') }} ₫</del>
                     @endif
                 </p>
-                @if ($selectedVariant || (! $product->variants_enabled && $product->sku))
+                @if ($selectedVariant || (! $product->variants_enabled && ($product->sku || $product->show_stock)))
                     <dl class="sub-specs product-detail-facts">
                         @if ($selectedVariant)
                             <dt>Mã biến thể</dt><dd id="variant-sku">{{ $selectedVariant->sku ?: '—' }}</dd>
                         @else
-                            <dt>Mã phụ tùng</dt><dd>{{ $product->sku }}</dd>
+                            @if ($product->sku)<dt>Mã phụ tùng</dt><dd>{{ $product->sku }}</dd>@endif
+                            @if ($product->show_stock)<dt>Tồn kho</dt><dd>{{ $product->storefrontStockLabel() }}</dd>@endif
                         @endif
                     </dl>
                 @endif
