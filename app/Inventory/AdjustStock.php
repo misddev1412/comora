@@ -19,6 +19,7 @@ class AdjustStock
 
     public const MOVEMENTS = ['receive' => 'Nhập kho', 'issue' => 'Xuất kho'];
 
+    /** Set the counted quantity. With an `expected` key, only when the quantity on hand still equals it. */
     public function adjust(Product $record, array $data, User $actor): void
     {
         Gate::forUser($actor)->authorize('update', $record);
@@ -28,7 +29,14 @@ class AdjustStock
         ])->validate();
         $reason = self::validateReason($data['reason'] ?? null, 'reason');
 
-        $this->write($record, $validated['variant_id'] ?? null, fn (): int => (int) $validated['quantity'], $reason, $actor);
+        $this->write($record, $validated['variant_id'] ?? null, function (?int $before) use ($data, $validated): int {
+            if (array_key_exists('expected', $data) && $data['expected'] !== $before) {
+                $label = fn (?int $quantity): string => $quantity === null ? 'chưa kiểm kê' : number_format($quantity, 0, ',', '.');
+                throw ValidationException::withMessages(['quantity' => "Tồn kho đã đổi từ {$label($data['expected'])} thành {$label($before)}. Hãy xuất lại file."]);
+            }
+
+            return (int) $validated['quantity'];
+        }, $reason, $actor);
     }
 
     /** Add stock to (receive) or remove stock from (issue) the quantity on hand at the time of the write. */

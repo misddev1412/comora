@@ -9,6 +9,7 @@ use App\Filament\Support\TableDefaults;
 use App\Filament\Tables\TruncatedTextColumn;
 use App\Inventory\AdjustStock;
 use App\Inventory\StockItem;
+use App\Inventory\StockSheet;
 use App\Models\Category;
 use App\Models\User;
 use App\Storefront\Storefront;
@@ -16,6 +17,7 @@ use BackedEnum;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\ImageEntry;
@@ -35,6 +37,8 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use UnitEnum;
 
 class Inventory extends Page implements HasTable
@@ -63,6 +67,21 @@ class Inventory extends Page implements HasTable
         return [
             Action::make('stockHistory')->label('Lịch sử')->icon(ActionIcons::HISTORY)
                 ->color('gray')->outlined()->url(ProductResource::getUrl('stock-history')),
+            Action::make('exportStock')->label('Xuất Excel')->icon(Heroicon::OutlinedArrowDownTray)
+                ->color('success')
+                ->tooltip('Xuất các mặt hàng đang hiện theo bộ lọc và tìm kiếm')
+                ->authorize(fn (): bool => static::canAccess())
+                ->action(fn (): StreamedResponse => $this->exportStock()),
+            Action::make('importStock')->label('Nhập Excel')->icon(Heroicon::OutlinedArrowUpTray)
+                ->color('info')
+                ->authorize(fn (): bool => static::canAccess())
+                ->modalDescription('Xuất Excel, điền số lượng thực tế vào cột “Tồn mới”, lưu file rồi chọn ở đây. Dòng để trống giữ nguyên tồn kho.')
+                ->schema([
+                    FileUpload::make('file')->label('File Excel (.xlsx, tối đa 5 MB)')->required()->storeFiles(false)
+                        ->acceptedFileTypes(['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])->maxSize(5120),
+                ])
+                ->modalSubmitActionLabel('Nhập tồn kho')
+                ->action(fn (array $data) => $this->importStock($data['file'])),
         ];
     }
 
@@ -237,6 +256,35 @@ class Inventory extends Page implements HasTable
                 fn (AdjustStock $stock, User $actor) => $stock->adjust($record->product, $data + ['variant_id' => $record->variant_id], $actor),
             ))
             ->successNotificationTitle('Đã lưu kiểm kê');
+    }
+
+    private function exportStock(): StreamedResponse
+    {
+        $items = $this->getFilteredSortedTableQuery()->get();
+
+        return response()->streamDownload(
+            fn () => app(StockSheet::class)->write($items, 'php://output'),
+            'ton-kho-'.now('Asia/Ho_Chi_Minh')->format('Ymd-His').'.xlsx',
+            ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+        );
+    }
+
+    private function importStock(TemporaryUploadedFile $file): void
+    {
+        // Excel files are read by path, which a remote upload disk does not have.
+        $path = tempnam(sys_get_temp_dir(), 'stock');
+
+        try {
+            file_put_contents($path, $file->readStream());
+            $changed = 0;
+            $this->save(function (AdjustStock $stock, User $actor) use ($path, $file, &$changed): void {
+                $changed = app(StockSheet::class)->import($path, 'Nhập từ Excel: '.mb_substr($file->getClientOriginalName(), 0, 200), $actor);
+            });
+        } finally {
+            unlink($path);
+        }
+
+        Notification::make()->title($changed > 0 ? "Đã cập nhật tồn kho của {$changed} mặt hàng" : 'Không có tồn kho nào thay đổi')->success()->send();
     }
 
     /** @return int|array{error: string} */
