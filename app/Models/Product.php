@@ -93,6 +93,16 @@ class Product extends Model
         return $this->belongsTo(Category::class);
     }
 
+    public function syncAdditionalCategories(array $selected): void
+    {
+        $this->additionalCategories()->sync(array_diff($selected, [$this->category_id]));
+    }
+
+    public function additionalCategories(): BelongsToMany
+    {
+        return $this->belongsToMany(Category::class);
+    }
+
     public function brand(): BelongsTo
     {
         return $this->belongsTo(Brand::class);

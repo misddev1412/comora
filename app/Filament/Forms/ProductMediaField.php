@@ -29,7 +29,7 @@ use Throwable;
 
 class ProductMediaField
 {
-    private const IMAGE_URL = '~^(?:https://[^\s]+|/catalog/[a-zA-Z0-9._-]+\.(?:jpg|jpeg|png|webp|avif|gif))$~i';
+    public const IMAGE_URL = '~^(?:https://[^\s]+|/catalog/[a-zA-Z0-9._-]+\.(?:jpg|jpeg|png|webp|avif|gif))$~i';
 
     private const GALLERY_URL = '~^(?:https://[^\s]+|/catalog/[a-zA-Z0-9._-]+\.(?:jpg|jpeg|png|webp|avif|gif|mp4|webm))$~i';
 

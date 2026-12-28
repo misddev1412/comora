@@ -2,20 +2,30 @@
 
 namespace App\Filament\Resources\ProductResource\Pages;
 
+use App\Filament\ActionIcons;
 use App\Filament\Concerns\LinksTablePageSize;
 use App\Filament\Resources\ProductResource;
+use App\Import\ProductSheet;
 use App\Models\Product;
+use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
+use Filament\Facades\Filament;
+use Filament\Forms\Components\FileUpload;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Validation\ValidationException;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ManageProducts extends ListRecords
 {
     use LinksTablePageSize;
+
+    private const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
     protected static string $resource = ProductResource::class;
 
@@ -32,6 +42,25 @@ class ManageProducts extends ListRecords
                 ->icon(Heroicon::OutlinedArrowDownTray)
                 ->color('gray')
                 ->action(fn (): StreamedResponse => $this->exportCsv()),
+            Action::make('importProducts')->label('Nhập Excel')
+                ->icon(ActionIcons::IMPORT)->color('gray')
+                ->tooltip('Thêm nhiều sản phẩm từ file Excel')
+                ->authorize(fn (): bool => ProductResource::canCreate())
+                ->modalHeading('Nhập sản phẩm từ Excel')
+                ->modalDescription('Tải file mẫu, điền mỗi sản phẩm một dòng rồi chọn file ở đây. Ảnh có thể chèn thẳng vào ô hoặc dán link. Nếu có dòng lỗi, không sản phẩm nào được tạo.')
+                ->schema([
+                    FileUpload::make('file')->label('File Excel (.xlsx, tối đa 12 MB)')->required()->storeFiles(false)
+                        ->acceptedFileTypes([self::XLSX])->maxSize(12288)
+                        ->helperText('Tối đa '.ProductSheet::MAX_ROWS.' sản phẩm và '.ProductSheet::MAX_IMAGES.' ảnh mỗi file. File quá nặng: dùng Nén ảnh (Compress Pictures) trong Excel hoặc chia nhỏ.')
+                        ->hintAction(Action::make('downloadTemplate')->label('Tải file mẫu')->icon(ActionIcons::DOWNLOAD)
+                            ->action(fn (): StreamedResponse => response()->streamDownload(
+                                fn () => app(ProductSheet::class)->writeTemplate('php://output'),
+                                'mau-nhap-san-pham.xlsx',
+                                ['Content-Type' => self::XLSX],
+                            ))),
+                ])
+                ->modalSubmitActionLabel('Nhập sản phẩm')
+                ->action(fn (array $data) => $this->importProducts($data['file'])),
         ];
     }
 
@@ -64,6 +93,27 @@ class ManageProducts extends ListRecords
                 ->badgeColor('danger')
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->outOfStock()),
         ];
+    }
+
+    private function importProducts(TemporaryUploadedFile $file): void
+    {
+        $actor = Filament::auth()->user();
+        abort_unless($actor instanceof User, 403);
+        // Excel files are read by path, which a remote upload disk does not have.
+        $path = tempnam(sys_get_temp_dir(), 'products');
+
+        try {
+            file_put_contents($path, $file->readStream());
+            $created = app(ProductSheet::class)->import($path, $actor);
+        } catch (ValidationException $exception) {
+            $statePath = $this->getSchema($this->getMountedActionSchemaName())->getStatePath();
+
+            throw ValidationException::withMessages([$statePath.'.file' => $exception->errors()['file']]);
+        } finally {
+            unlink($path);
+        }
+
+        Notification::make()->title("Đã thêm {$created} sản phẩm")->success()->send();
     }
 
     protected function exportCsv(): StreamedResponse

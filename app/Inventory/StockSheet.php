@@ -13,6 +13,7 @@ use OpenSpout\Common\Entity\Cell\NumericCell;
 use OpenSpout\Common\Entity\Cell\StringCell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Style;
+use OpenSpout\Reader\XLSX\Options as ReaderOptions;
 use OpenSpout\Reader\XLSX\Reader;
 use OpenSpout\Writer\XLSX\Entity\SheetView;
 use OpenSpout\Writer\XLSX\Options;
@@ -139,14 +140,22 @@ class StockSheet
     private function read(string $path): Collection
     {
         $rows = collect();
-        $reader = new Reader;
+        $options = new ReaderOptions;
+        // Otherwise blank rows are not counted and errors name the wrong Excel row.
+        $options->SHOULD_PRESERVE_EMPTY_ROWS = true;
+        $reader = new Reader($options);
 
         try {
             $reader->open($path);
             foreach ($reader->getSheetIterator() as $sheet) {
                 $columns = null;
-                foreach ($sheet->getRowIterator() as $line => $row) {
-                    if ($line > self::MAX_ROWS + 1) {
+                $line = $filled = 0;
+                foreach ($sheet->getRowIterator() as $row) {
+                    $line++;
+                    if ($row->isEmpty()) {
+                        continue;
+                    }
+                    if (++$filled > self::MAX_ROWS + 1) {
                         $this->rejectIf(['File có quá '.number_format(self::MAX_ROWS, 0, ',', '.').' dòng. Hãy chia thành nhiều file.']);
                     }
                     $values = array_map($this->cellValue(...), $row->getCells());
