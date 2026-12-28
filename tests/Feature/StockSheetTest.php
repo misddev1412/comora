@@ -151,6 +151,23 @@ class StockSheetTest extends AdminTestCase
         }
     }
 
+    public function test_errors_name_the_excel_row_when_the_file_has_blank_rows(): void
+    {
+        $product = $this->product(['stock_quantity' => 3]);
+        $valid = ['p'.$product->id, $product->sku, 3, 9];
+
+        try {
+            $this->import([[], self::HEADER, [], $valid, [], [], ['', 'KHONG-CO-'.Str::ulid(), '', 5]]);
+            $this->fail('The file was accepted.');
+        } catch (ValidationException $exception) {
+            $this->assertStringStartsWith('Dòng 7: không tìm thấy', $exception->getMessage());
+        }
+        $this->assertSame(3, $product->fresh()->stock_quantity);
+
+        $this->assertSame(1, $this->import([[], self::HEADER, [], $valid]));
+        $this->assertSame(9, $product->fresh()->stock_quantity);
+    }
+
     private function import(array $rows, string $formulaResult = ''): int
     {
         $path = $this->sheet($rows);

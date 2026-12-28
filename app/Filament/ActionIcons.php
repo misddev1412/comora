@@ -56,6 +56,8 @@ final class ActionIcons
 
     public const RESET = Heroicon::OutlinedArrowUturnLeft;
 
+    public const IMPORT = Heroicon::OutlinedArrowUpTray;
+
     public const HISTORY = Heroicon::OutlinedClock;
 
     public const NAVIGATE = Heroicon::OutlinedArrowRight;
