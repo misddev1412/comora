@@ -67,30 +67,36 @@ class ManageProducts extends ListRecords
 
     public function getTabs(): array
     {
-        $counts = Product::query()->toBase()->selectRaw(
-            'COUNT(*) AS total,
-            COUNT(*) FILTER (WHERE is_published) AS published,
-            COUNT(*) FILTER (WHERE NOT is_published) AS draft,
-            COUNT(*) FILTER (WHERE is_featured) AS featured'
-        )->selectSub(Product::query()->outOfStock()->toBase()->selectRaw('COUNT(*)'), 'out_of_stock')->first();
+        // Counted when the page renders: tabs are built before an action such as an import runs.
+        $counts = null;
+        $count = function (string $key) use (&$counts): int {
+            $counts ??= Product::query()->toBase()->selectRaw(
+                'COUNT(*) AS total,
+                COUNT(*) FILTER (WHERE is_published) AS published,
+                COUNT(*) FILTER (WHERE NOT is_published) AS draft,
+                COUNT(*) FILTER (WHERE is_featured) AS featured'
+            )->selectSub(Product::query()->outOfStock()->toBase()->selectRaw('COUNT(*)'), 'out_of_stock')->first();
+
+            return $counts->{$key};
+        };
 
         return [
             'all' => Tab::make('Tất cả')
-                ->badge($counts->total),
+                ->badge(fn (): int => $count('total')),
             'published' => Tab::make('Đang hiển thị')
-                ->badge($counts->published)
+                ->badge(fn (): int => $count('published'))
                 ->badgeColor('success')
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('is_published', true)),
             'draft' => Tab::make('Bản nháp')
-                ->badge($counts->draft)
+                ->badge(fn (): int => $count('draft'))
                 ->badgeColor('gray')
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('is_published', false)),
             'featured' => Tab::make('Nổi bật')
-                ->badge($counts->featured)
+                ->badge(fn (): int => $count('featured'))
                 ->badgeColor('warning')
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('is_featured', true)),
             'out_of_stock' => Tab::make('Hết hàng')
-                ->badge($counts->out_of_stock)
+                ->badge(fn (): int => $count('out_of_stock'))
                 ->badgeColor('danger')
                 ->modifyQueryUsing(fn (Builder $query): Builder => $query->outOfStock()),
         ];

@@ -90,8 +90,10 @@ class ProductSheetTest extends AdminTestCase
         $rows[1] = ["https://cdn.example.test/a.jpg\nhttps://cdn.example.test/b.jpg", null, null, 'Lọc dầu', $this->prefix, mb_strtoupper($this->category->name).'; Cha '.$this->prefix,
             $brand->name, '1.500.000', null, 12, 'Ngắn', "Dòng <1>\nDòng 2\n\nĐoạn 2", 'Có'];
         $upload = UploadedFile::fake()->createWithContent('sp.xlsx', file_get_contents($this->sheet($rows)));
-        Livewire::test(ManageProducts::class)->callAction('importProducts', ['file' => $upload])
+        $total = Product::count();
+        $page = Livewire::test(ManageProducts::class)->callAction('importProducts', ['file' => $upload])
             ->assertHasNoActionErrors()->assertNotified('Đã thêm 1 sản phẩm');
+        $this->assertMatchesRegularExpression('~Tất cả\s*</span>.*?fi-badge.*?>\s*'.($total + 1).'\s*<~su', $page->html());
 
         $product = Product::where('sku', $this->prefix)->sole();
         $this->assertSame(
