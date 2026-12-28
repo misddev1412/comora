@@ -208,17 +208,33 @@ class ProductSheetTest extends AdminTestCase
 
         foreach (['Dòng 4: SKU “'.$this->prefix.'-CU” đã có', 'Dòng 5: thiếu Tên sản phẩm; SKU “'.$this->prefix.'-A” bị lặp với dòng 2',
             'Dòng 6: không có danh mục “Không có”; không có thương hiệu “Lạ”', 'Dòng 7: giá bán phải là số nguyên từ 0; tồn kho phải là số nguyên từ 0; cột “Hiển thị”',
-            'Dòng 8: link ảnh', 'Chưa có sản phẩm nào được tạo.'] as $expected) {
+            'Dòng 8: link ảnh', 'Có 5 lỗi, chưa có sản phẩm nào được tạo.'] as $expected) {
             $this->assertStringContainsString($expected, $message);
         }
         $this->assertSame(1, Product::where('sku', 'like', $this->prefix.'%')->count());
+    }
+
+    public function test_page_lists_every_invalid_row_on_its_own_line(): void
+    {
+        $rows = array_map(fn (int $index): array => array_replace($this->row('R'.$index), [4 => 'abc']), range(1, 15));
+        $upload = UploadedFile::fake()->createWithContent('sp.xlsx', file_get_contents($this->sheet([self::HEADER, ...$rows])));
+        $page = Livewire::test(ManageProducts::class)->callAction('importProducts', ['file' => $upload])->assertHasActionErrors(['file']);
+
+        $messages = $page->errors()->get('mountedActions.0.data.file');
+        $this->assertCount(16, $messages);
+        $this->assertStringStartsWith('Có 15 lỗi', $messages[0]);
+        $html = implode('', $page->effects['partials'] ?? []).$page->html();
+        foreach (range(2, 16) as $line) {
+            $this->assertStringStartsWith("Dòng {$line}: giá bán phải là số nguyên", $messages[$line - 1]);
+            $this->assertMatchesRegularExpression("~<li[^>]*>\\s*Dòng {$line}: giá bán~u", $html);
+        }
     }
 
     public function test_failed_upload_creates_nothing_and_removes_earlier_pictures(): void
     {
         Storage::fake('s3');
         $path = $this->pictureSheet([$this->gif('1'), $this->gif('FAIL')]);
-        $this->assertStringContainsString('Không tải được ảnh', $this->error($path));
+        $this->assertStringContainsString('Dòng 3: không tải được ảnh', $this->error($path));
         $this->assertCount(1, $this->uploads);
         $this->assertSame(0, $this->user->mediaFiles()->count());
         $this->assertSame(0, Product::where('sku', 'like', $this->prefix.'%')->count());
@@ -263,7 +279,7 @@ class ProductSheetTest extends AdminTestCase
         try {
             $this->import($path);
         } catch (ValidationException $exception) {
-            return $exception->errors()['file'][0];
+            return implode(' ', $exception->errors()['file']);
         }
 
         $this->fail('The file was accepted.');

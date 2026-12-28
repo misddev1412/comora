@@ -51,6 +51,7 @@ class ManageProducts extends ListRecords
                 ->schema([
                     FileUpload::make('file')->label('File Excel (.xlsx, tối đa 9 MB)')->required()->storeFiles(false)
                         ->acceptedFileTypes([self::XLSX])->maxSize(9216)
+                        ->showAllValidationMessages()
                         ->helperText('Tối đa '.ProductSheet::MAX_ROWS.' sản phẩm và '.ProductSheet::MAX_IMAGES.' ảnh mỗi file. File quá nặng: dùng Nén ảnh (Compress Pictures) trong Excel hoặc chia nhỏ.')
                         ->hintAction(Action::make('downloadTemplate')->label('Tải file mẫu')->icon(ActionIcons::DOWNLOAD)
                             ->action(fn (): StreamedResponse => response()->streamDownload(
