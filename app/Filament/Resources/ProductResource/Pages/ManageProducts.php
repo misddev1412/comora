@@ -49,8 +49,8 @@ class ManageProducts extends ListRecords
                 ->modalHeading('Nhập sản phẩm từ Excel')
                 ->modalDescription('Tải file mẫu, điền mỗi sản phẩm một dòng rồi chọn file ở đây. Ảnh có thể chèn thẳng vào ô hoặc dán link. Nếu có dòng lỗi, không sản phẩm nào được tạo.')
                 ->schema([
-                    FileUpload::make('file')->label('File Excel (.xlsx, tối đa 12 MB)')->required()->storeFiles(false)
-                        ->acceptedFileTypes([self::XLSX])->maxSize(12288)
+                    FileUpload::make('file')->label('File Excel (.xlsx, tối đa 9 MB)')->required()->storeFiles(false)
+                        ->acceptedFileTypes([self::XLSX])->maxSize(9216)
                         ->helperText('Tối đa '.ProductSheet::MAX_ROWS.' sản phẩm và '.ProductSheet::MAX_IMAGES.' ảnh mỗi file. File quá nặng: dùng Nén ảnh (Compress Pictures) trong Excel hoặc chia nhỏ.')
                         ->hintAction(Action::make('downloadTemplate')->label('Tải file mẫu')->icon(ActionIcons::DOWNLOAD)
                             ->action(fn (): StreamedResponse => response()->streamDownload(
