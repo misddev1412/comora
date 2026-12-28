@@ -7,6 +7,7 @@ use App\Filament\Resources\ProductResource;
 use App\Filament\Resources\ProductResource\Pages\CreateProduct;
 use App\Filament\Resources\ProductResource\Pages\EditProduct;
 use App\Filament\Resources\ProductResource\Pages\ManageProducts;
+use App\Filament\Support\TableDefaults;
 use App\Livewire\MediaImageGrid;
 use App\Media\MediaStorage;
 use App\Models\Brand;
@@ -19,6 +20,7 @@ use App\Models\User;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 use RuntimeException;
 use Tests\AdminTestCase;
@@ -26,6 +28,23 @@ use Tests\AdminTestCase;
 class ProductAdminTest extends AdminTestCase
 {
     use DatabaseTransactions;
+
+    public function test_product_list_shows_and_sorts_by_posted_date_in_vietnam_time(): void
+    {
+        $this->actingAs(User::factory()->create(['is_admin' => true]));
+        $category = Category::create(['name' => 'Danh mục ngày đăng', 'slug' => 'danh-muc-ngay-dang']);
+        $newer = Product::create(['category_id' => $category->id, 'name' => 'Ngày đăng mới', 'slug' => 'ngay-dang-moi', 'created_at' => '2026-03-02 20:30:00']);
+        $older = Product::create(['category_id' => $category->id, 'name' => 'Ngày đăng cũ', 'slug' => 'ngay-dang-cu', 'created_at' => '2026-03-01 02:00:00']);
+
+        Livewire::test(ManageProducts::class)
+            ->searchTable('Ngày đăng')
+            ->assertTableColumnVisible('created_at')
+            ->assertTableColumnFormattedStateSet('created_at', Carbon::parse('2026-03-03 03:30:00')->format(TableDefaults::DATE_TIME_FORMAT), $newer)
+            ->sortTable('created_at')
+            ->assertCanSeeTableRecords([$older, $newer], inOrder: true)
+            ->sortTable('created_at', 'desc')
+            ->assertCanSeeTableRecords([$newer, $older], inOrder: true);
+    }
 
     public function test_product_deep_links_restore_the_form_tab_and_table_page_size(): void
     {

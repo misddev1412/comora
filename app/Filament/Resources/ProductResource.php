@@ -9,6 +9,7 @@ use App\Filament\Resources\ProductResource\Pages\ManageProducts;
 use App\Filament\Resources\ProductResource\Pages\ViewStockHistory;
 use App\Filament\Resources\ProductResource\Schemas\ProductForm;
 use App\Filament\Resources\Support\NavigationBadgeCounts;
+use App\Filament\Support\TableDefaults;
 use App\Filament\Tables\TruncatedTextColumn;
 use App\Inventory\AdjustStock;
 use App\Models\Category;
@@ -163,6 +164,7 @@ class ProductResource extends Resource
                 TextColumn::make('is_published')->label('Trạng thái')->badge()
                     ->formatStateUsing(fn (bool $state) => $state ? 'Đang hiển thị' : 'Bản nháp')
                     ->color(fn (bool $state) => $state ? 'success' : 'gray'),
+                TableDefaults::dateTime('created_at', 'Ngày đăng')->sortable()->visibleFrom('lg')->toggleable(),
                 TextColumn::make('updated_at')->label('Cập nhật')->dateTime('d/m/Y H:i', 'Asia/Ho_Chi_Minh')->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
