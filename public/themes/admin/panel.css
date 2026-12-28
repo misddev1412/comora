@@ -1587,6 +1587,31 @@ img.admin-brand-mark { object-fit: contain; background: none; }
     white-space: nowrap;
 }
 
+/* Product list: fixed-size columns get the width their content needs; name, category and brand share the rest. */
+@container (min-width: 54.01rem) {
+    .product-list-table .fi-ta-table {
+        min-inline-size: 79rem;
+    }
+    .product-list-table .fi-ta-header-cell {
+        overflow-wrap: normal;
+    }
+    .product-list-table :is(.fi-ta-cell-price-vnd, .fi-ta-cell-stock-quantity, .fi-ta-cell-is-featured, .fi-ta-cell-is-published, .fi-ta-cell-created-at, .fi-ta-cell-updated-at) :is(.fi-ta-text, .fi-ta-icon) {
+        padding-inline: 0;
+    }
+    .product-list-table :is(.fi-ta-cell-price-vnd, .fi-ta-cell-stock-quantity) :is(.fi-ta-col, .fi-ta-text, .fi-ta-text-item, .fi-ta-text-description) {
+        overflow-wrap: normal;
+    }
+    .product-list-table :is(.fi-ta-cell-is-published, .fi-ta-cell-created-at, .fi-ta-cell-updated-at) :is(.fi-ta-col, .fi-ta-text, .fi-ta-text-item) {
+        white-space: nowrap;
+    }
+    .product-list-table .fi-ta-header-cell-price-vnd { inline-size: 7rem; }
+    .product-list-table .fi-ta-header-cell-stock-quantity { inline-size: 6rem; }
+    .product-list-table .fi-ta-header-cell-is-featured { inline-size: 4.75rem; }
+    .product-list-table .fi-ta-header-cell-is-published { inline-size: 7rem; }
+    .product-list-table :is(.fi-ta-header-cell-created-at, .fi-ta-header-cell-updated-at) { inline-size: 8.5rem; }
+    .product-list-table .fi-ta-actions-header-cell { inline-size: 10rem; }
+}
+
 @container (max-width: 54rem) {
     .admin-fit-table .fi-ta-table :is(thead, tbody) {
         display: block;
