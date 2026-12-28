@@ -95,8 +95,6 @@ class ProductSheet
 
     private const SAMPLE_LINK = 'https://example.com/anh-san-pham.jpg';
 
-    private const SHOWN_ERRORS = 10;
-
     public function writeTemplate(string $target): void
     {
         // Pictures are added to the finished file, which a stream such as php://output does not allow.
@@ -203,13 +201,18 @@ class ProductSheet
         [$products, $entries] = $this->validate($rows, $images, $actor);
 
         $uploaded = [];
+        $line = 0;
+        $uploading = true;
         try {
             foreach ($entries as $entry => $name) {
+                $line = collect($products)->first(fn (array $product): bool => in_array($entry, array_column($product['images'], 'entry'), true))['line'];
                 $uploaded[$entry] = $this->upload($images->contents($entry), $name, $actor);
             }
 
-            DB::transaction(function () use ($products, $uploaded): void {
+            $uploading = false;
+            DB::transaction(function () use ($products, $uploaded, &$line): void {
                 foreach ($products as $product) {
+                    $line = $product['line'];
                     $urls = array_values(array_unique(array_map(
                         fn (array $image): string => $image['url'] ?? $uploaded[$image['entry']]->publicUrl(), $product['images'],
                     )));
@@ -225,10 +228,10 @@ class ProductSheet
         } catch (Throwable $exception) {
             $this->discard($uploaded);
             if ($exception instanceof UniqueConstraintViolationException) {
-                $this->rejectIf(['Có sản phẩm trùng SKU hoặc đường dẫn vừa được người khác tạo. Hãy thử lại.']);
+                $this->rejectIf(["Dòng {$line}: SKU hoặc đường dẫn vừa được người khác dùng. Hãy kiểm tra rồi nhập lại."]);
             }
             report($exception);
-            $this->rejectIf(['Không tải được ảnh hoặc không lưu được sản phẩm. Hãy thử lại sau.']);
+            $this->rejectIf(["Dòng {$line}: ".($uploading ? 'không tải được ảnh lên kho ảnh' : 'không lưu được sản phẩm').'. Hãy thử lại sau.']);
         }
 
         return count($products);
@@ -300,12 +303,9 @@ class ProductSheet
                     }
                     $data = $this->row($headers, $values, $pictures[$line] ?? []);
                     $data['sample'] = isset($samples[$line]);
-                    if ((self::SAMPLES[$this->text($data['values'][self::SKU] ?? '')] ?? null) === ($data['values'][self::NAME] ?? '')) {
-                        // A picture of the user's own here would otherwise vanish without a word.
-                        if (isset($pictures[$line])) {
-                            $this->rejectIf(["Dòng {$line}: có ảnh riêng nhưng vẫn là dòng mẫu. Hãy sửa tên và SKU, hoặc chuyển ảnh sang dòng sản phẩm."]);
-                        }
-
+                    if ((self::SAMPLES[$this->text($data['values'][self::SKU] ?? '')] ?? null) === ($data['values'][self::NAME] ?? '')
+                        // A picture of the user's own is reported instead of vanishing without a word.
+                        && ! isset($pictures[$line])) {
                         continue;
                     }
                     if (count($rows) === self::MAX_ROWS) {
@@ -483,6 +483,7 @@ class ProductSheet
             }
 
             $products[] = [
+                'line' => $line,
                 'attributes' => [
                     'name' => $name,
                     'sku' => $sku,
@@ -628,18 +629,19 @@ class ProductSheet
         ));
     }
 
-    /** @param list<string> $errors */
+    /**
+     * The first message sums up, and each further message is one row.
+     *
+     * @param  list<string>  $errors
+     */
     private function rejectIf(array $errors): void
     {
         if ($errors === []) {
             return;
         }
 
-        $more = count($errors) - self::SHOWN_ERRORS;
-        throw ValidationException::withMessages(['file' => implode(' ', [
-            ...array_slice($errors, 0, self::SHOWN_ERRORS),
-            ...($more > 0 ? ["Và {$more} dòng lỗi khác."] : []),
-            'Chưa có sản phẩm nào được tạo.',
-        ])]);
+        throw ValidationException::withMessages(['file' => count($errors) === 1
+            ? $errors[0].' Chưa có sản phẩm nào được tạo.'
+            : ['Có '.count($errors).' lỗi, chưa có sản phẩm nào được tạo. Hãy sửa rồi nhập lại file:', ...$errors]]);
     }
 }
