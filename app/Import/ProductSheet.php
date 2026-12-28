@@ -21,6 +21,7 @@ use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Cell\BooleanCell;
 use OpenSpout\Common\Entity\Cell\ErrorCell;
 use OpenSpout\Common\Entity\Cell\FormulaCell;
+use OpenSpout\Common\Entity\Cell\NumericCell;
 use OpenSpout\Common\Entity\Cell\StringCell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Style;
@@ -62,7 +63,7 @@ class ProductSheet
 
     /** Header => [column width, instructions]. */
     private const COLUMNS = [
-        'Ảnh' => [18, 'Chèn ảnh vào ô, hoặc dán link https:// của ảnh (mỗi dòng một link). Ảnh đầu tiên bên trái là ảnh đại diện. JPG, PNG, WebP, GIF, AVIF, tối đa 5 MB mỗi ảnh.'],
+        'Ảnh' => [18, 'Chọn ô rồi chèn ảnh (Insert › Pictures), kéo góc ảnh để thu nhỏ cho vừa ô như dòng mẫu. Ảnh to tràn sang dòng dưới vẫn nhận theo ô đặt góc trên bên trái. Excel 365 có thể đặt hẳn ảnh vào ô bằng Insert › Pictures › Place in Cell. Hoặc dán link https:// (mỗi dòng một link). Ảnh đầu tiên bên trái là ảnh đại diện. JPG, PNG, WebP, GIF, AVIF, tối đa 5 MB mỗi ảnh.'],
         'Ảnh 2' => [18, 'Ảnh phụ, không bắt buộc.'],
         'Ảnh 3' => [18, 'Ảnh phụ, không bắt buộc.'],
         self::NAME => [44, 'Bắt buộc.'],
@@ -83,9 +84,44 @@ class ProductSheet
 
     private const MAX_STOCK = 2_147_483_647;
 
+    private const ROW_HEIGHT = 75;
+
+    /** SKU => name of the example rows in the template, which are never imported. */
+    private const SAMPLES = [
+        'MAU-01' => '[Mẫu] Lọc dầu động cơ – một ảnh',
+        'MAU-02' => '[Mẫu] Má phanh – hai ảnh',
+        'MAU-03' => '[Mẫu] Bugi – dùng link ảnh',
+    ];
+
+    private const SAMPLE_LINK = 'https://example.com/anh-san-pham.jpg';
+
     private const SHOWN_ERRORS = 10;
 
-    public function writeTemplate(string $path): void
+    public function writeTemplate(string $target): void
+    {
+        // Pictures are added to the finished file, which a stream such as php://output does not allow.
+        $path = tempnam(sys_get_temp_dir(), 'product-template');
+
+        try {
+            $this->writeSheets($path);
+            $cell = fn (int $row, int $column): array => [
+                'row' => $row, 'column' => $column,
+                // Excel's width in characters of 7 pixels plus padding, at 96 pixels per inch.
+                'width' => (array_values(self::COLUMNS)[$column][0] * 7 + 5) * 0.75, 'height' => self::ROW_HEIGHT,
+            ];
+            SheetImages::insert($path, self::samplePicture(), [$cell(2, 0), $cell(3, 0), $cell(3, 1)]);
+            copy($path, $target);
+        } finally {
+            unlink($path);
+        }
+    }
+
+    private static function samplePicture(): string
+    {
+        return resource_path('excel/product-sample.png');
+    }
+
+    private function writeSheets(string $path): void
     {
         $options = new Options;
         foreach (array_values(self::COLUMNS) as $index => [$width]) {
@@ -96,30 +132,48 @@ class ProductSheet
         $wrap = (new Style)->setShouldWrapText();
         // Explicit text cells: a name that starts with "=" must not become a formula.
         $line = fn (array $values, ?Style $style = null, float $height = 20): Row => (new Row(
-            array_map(fn (?string $value): Cell => new StringCell((string) $value, null), $values), $style,
+            array_map(fn (int|string $value): Cell => is_int($value) ? new NumericCell($value, null) : new StringCell($value, null), $values), $style,
         ))->setHeight($height);
 
         $writer = new Writer($options);
         $writer->openToFile($path);
         $writer->getCurrentSheet()->setName('Sản phẩm')->setSheetView((new SheetView)->setFreezeRow(2));
         $writer->addRow($line(array_keys(self::COLUMNS), $bold));
+        $categories = array_values($this->categoryLabels());
+        $brands = Brand::query()->selectableFor()->orderBy('name')->pluck('name')->all();
+        $grey = (new Style)->setFontItalic()->setFontColor('808080');
+        foreach (array_keys(self::SAMPLES) as $index => $sku) {
+            $sample = [
+                'Ảnh' => $index === 2 ? self::SAMPLE_LINK : '',
+                self::NAME => self::SAMPLES[$sku],
+                self::SKU => $sku,
+                self::CATEGORY => $categories[$index] ?? $categories[0] ?? '',
+                self::BRAND => $brands[$index] ?? '',
+                self::PRICE => [150000, 320000, ''][$index],
+                self::COMPARE_PRICE => [180000, '', ''][$index],
+                self::STOCK => [20, 8, ''][$index],
+                self::SUMMARY => 'Dòng mẫu, không được nhập',
+                self::DESCRIPTION => 'Mô tả sản phẩm',
+                self::PUBLISHED => ['Có', '', 'Không'][$index],
+            ];
+            $writer->addRow($line(array_map(fn (string $header): int|string => $sample[$header] ?? '', array_keys(self::COLUMNS)), $grey, self::ROW_HEIGHT));
+        }
         // Rows tall enough for a picture, with SKU as text so that leading zeros stay.
         $asText = (new Style)->setFormat('@');
         $blank = array_map(fn (string $header): Cell => new StringCell('', $header === self::SKU ? $asText : null), array_keys(self::COLUMNS));
         for ($index = 0; $index < self::MAX_ROWS; $index++) {
-            $writer->addRow((new Row($blank))->setHeight(75));
+            $writer->addRow((new Row($blank))->setHeight(self::ROW_HEIGHT));
         }
 
         $writer->addNewSheetAndMakeItCurrent()->setName('Hướng dẫn')->setColumnWidth(110, 2);
         $writer->addRow($line(['Cột', 'Cách điền'], $bold));
+        $writer->addRow($line(['Dòng mẫu', 'Các dòng chữ xám có tên bắt đầu bằng “[Mẫu]” chỉ để tham khảo và không được nhập. Có thể xóa hoặc để nguyên, rồi điền sản phẩm từ dòng 5.'], $wrap, 34));
         foreach (self::COLUMNS as $header => [, $help]) {
-            $writer->addRow($line([$header, $help], $wrap, 34));
+            $writer->addRow($line([$header, $help], $wrap, mb_strlen($help) > 220 ? 85 : 34));
         }
 
         $writer->addNewSheetAndMakeItCurrent()->setName('Danh sách')->setColumnWidth(50, 1, 2);
         $writer->addRow($line([self::CATEGORY, self::BRAND], $bold));
-        $categories = array_values($this->categoryLabels());
-        $brands = Brand::query()->selectableFor()->orderBy('name')->pluck('name')->all();
         for ($index = 0; $index < max(count($categories), count($brands)); $index++) {
             $writer->addRow($line([$categories[$index] ?? '', $brands[$index] ?? '']));
         }
@@ -137,7 +191,8 @@ class ProductSheet
             $images = new SheetImages($path);
             $pictures = $images->byRow();
             unset($pictures[1]); // A logo beside the header is not a product picture.
-            $rows = $this->read($path, $pictures);
+            [$pictures, $samples] = $this->separateSamples($pictures, $images);
+            $rows = $this->read($path, $pictures, $samples);
         } catch (ValidationException $exception) {
             throw $exception;
         } catch (Throwable $exception) {
@@ -180,10 +235,39 @@ class ProductSheet
     }
 
     /**
+     * Take out the template's example picture, so that it is never uploaded.
+     *
      * @param  array<int, list<array{column: int, entry: string}>>  $pictures
-     * @return array<int, array{values: array<string, mixed>, images: list<array{url?: string, entry?: string}>, broken: bool}> Keyed by Excel row number.
+     * @return array{array<int, list<array{column: int, entry: string}>>, array<int, true>} Real pictures, and the rows that held the example.
      */
-    private function read(string $path, array $pictures): array
+    private function separateSamples(array $pictures, SheetImages $images): array
+    {
+        $size = filesize(self::samplePicture());
+        $hash = sha1_file(self::samplePicture());
+        $known = [];
+        $samples = [];
+
+        foreach ($pictures as $line => $row) {
+            $real = array_filter($row, function (array $picture) use ($images, $size, $hash, &$known): bool {
+                $entry = $picture['entry'];
+
+                return ! ($known[$entry] ??= $images->size($entry) === $size && sha1($images->contents($entry)) === $hash);
+            });
+            if (count($real) < count($row)) {
+                $samples[$line] = true;
+            }
+            $pictures[$line] = array_values($real);
+        }
+
+        return [array_filter($pictures), $samples];
+    }
+
+    /**
+     * @param  array<int, list<array{column: int, entry: string}>>  $pictures
+     * @param  array<int, true>  $samples  Rows that still show the example picture.
+     * @return array<int, array{values: array<string, mixed>, images: list<array{url?: string, entry?: string}>, broken: bool, sample: bool}> Keyed by Excel row number.
+     */
+    private function read(string $path, array $pictures, array $samples): array
     {
         $options = new ReaderOptions;
         // Otherwise blank rows are not counted and pictures would move to another product.
@@ -214,10 +298,20 @@ class ProductSheet
                     if ($filled === [] && ! isset($pictures[$line])) {
                         continue;
                     }
+                    $data = $this->row($headers, $values, $pictures[$line] ?? []);
+                    $data['sample'] = isset($samples[$line]);
+                    if ((self::SAMPLES[$this->text($data['values'][self::SKU] ?? '')] ?? null) === ($data['values'][self::NAME] ?? '')) {
+                        // A picture of the user's own here would otherwise vanish without a word.
+                        if (isset($pictures[$line])) {
+                            $this->rejectIf(["Dòng {$line}: có ảnh riêng nhưng vẫn là dòng mẫu. Hãy sửa tên và SKU, hoặc chuyển ảnh sang dòng sản phẩm."]);
+                        }
+
+                        continue;
+                    }
                     if (count($rows) === self::MAX_ROWS) {
                         $this->rejectIf(['File có quá '.self::MAX_ROWS.' sản phẩm. Hãy chia thành nhiều file.']);
                     }
-                    $rows[$line] = $this->row($headers, $values, $pictures[$line] ?? []);
+                    $rows[$line] = $data;
                     unset($pictures[$line]);
                 }
 
@@ -229,7 +323,7 @@ class ProductSheet
 
         // Pictures below the last written row.
         foreach (array_keys($pictures) as $line) {
-            $rows[$line] = ['values' => [], 'images' => [], 'broken' => false];
+            $rows[$line] = ['values' => [], 'images' => [], 'broken' => false, 'sample' => false];
         }
         if ($rows === []) {
             $this->rejectIf(['File chưa có sản phẩm nào.']);
@@ -277,7 +371,7 @@ class ProductSheet
     }
 
     /**
-     * @param  array<int, array{values: array<string, mixed>, images: list<array{url?: string, entry?: string}>, broken: bool}>  $rows
+     * @param  array<int, array{values: array<string, mixed>, images: list<array{url?: string, entry?: string}>, broken: bool, sample: bool}>  $rows
      * @return array{list<array<string, mixed>>, array<string, string>} Products, and the pictures to upload (zip entry => file name).
      */
     private function validate(array $rows, SheetImages $images, User $actor): array
@@ -316,6 +410,12 @@ class ProductSheet
                 $problems[] = 'SKU “'.$sku.'” bị lặp với dòng '.$lines[$sku];
             }
             $lines[$sku] ??= $line;
+            if (isset(self::SAMPLES[$sku]) || in_array($name, self::SAMPLES, true)) {
+                $problems[] = 'tên hoặc SKU vẫn là của dòng mẫu';
+            }
+            if ($row['sample'] || in_array(self::SAMPLE_LINK, array_column($row['images'], 'url'), true)) {
+                $problems[] = 'ảnh vẫn là ảnh mẫu, hãy thay hoặc xóa';
+            }
             if (mb_strlen($summary) > 500) {
                 $problems[] = 'tóm tắt dài quá 500 ký tự';
             }

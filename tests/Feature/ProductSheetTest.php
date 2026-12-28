@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Filament\Resources\ProductResource\Pages\ManageProducts;
 use App\Import\ProductSheet;
+use App\Import\SheetImages;
 use App\Media\MediaStorage;
 use App\Models\Brand;
 use App\Models\Category;
@@ -77,8 +78,9 @@ class ProductSheetTest extends AdminTestCase
         file_put_contents($path, base64_decode($page->effects['download']['content']));
         $zip = new ZipArchive;
         $zip->open($path);
-        $this->assertSame(ProductSheet::MAX_ROWS, substr_count($zip->getFromName('xl/worksheets/sheet1.xml'), 'ht="75" customHeight="1"'));
+        $this->assertSame(ProductSheet::MAX_ROWS + 3, substr_count($zip->getFromName('xl/worksheets/sheet1.xml'), 'ht="75" customHeight="1"'));
         $zip->close();
+        // Example rows and pictures are never imported.
         $this->assertStringContainsString('File chưa có sản phẩm nào.', $this->error($path));
         $sheets = $this->sheets($path);
         $this->assertSame(['Sản phẩm', 'Hướng dẫn', 'Danh sách'], array_keys($sheets));
@@ -123,6 +125,51 @@ class ProductSheetTest extends AdminTestCase
         $this->assertSame([$url('1'), [$url('2')]], [$a->image_path, $a->gallery]);
         $this->assertSame([$url('2'), []], [$this->product('B')->image_path, $this->product('B')->gallery]);
         $this->assertFalse($a->is_published);
+    }
+
+    public function test_picture_larger_than_its_cell_stays_with_the_row_it_was_inserted_in(): void
+    {
+        // 3,000,000 EMU covers about 15 rows.
+        $this->assertSame(2, $this->import($this->pictureSheet([$this->gif('1'), $this->gif('2')], 3_000_000)));
+        $this->assertStringContainsString(md5($this->gif('1')), $this->product('P0')->image_path);
+        $this->assertStringContainsString(md5($this->gif('2')), $this->product('P1')->image_path);
+    }
+
+    public function test_template_examples_are_skipped_but_reused_ones_are_reported(): void
+    {
+        app(ProductSheet::class)->writeTemplate($path = $this->path());
+        $this->assertSame([2 => 1, 3 => 2], array_map(count(...), (new SheetImages($path))->byRow()));
+        // Excel repairs or refuses a file with a dangling link or the drawing after the comments.
+        $zip = new ZipArchive;
+        $zip->open($path);
+        $xml = $zip->getFromName('xl/worksheets/sheet1.xml');
+        preg_match_all('~r:id="([^"]+)"~', $xml, $used);
+        preg_match_all('~ Id="([^"]+)"~', $zip->getFromName('xl/worksheets/_rels/sheet1.xml.rels'), $linked);
+        $zip->close();
+        $this->assertSame([], array_diff($used[1], $linked[1]));
+        $this->assertMatchesRegularExpression('~<drawing [^>]+/>(<legacyDrawing [^>]+/>)?</worksheet>$~', trim($xml));
+
+        $fill = function (array $cells) use ($path): string {
+            $copy = $this->path();
+            copy($path, $copy);
+            $patterns = [];
+            foreach ($cells as $cell => $value) {
+                $patterns['~<c r="'.$cell.'"( s="\d+")?[^>]*?(/>|>.*?</c>)~'] = '<c r="'.$cell.'" t="inlineStr"><is><t>'.$value.'</t></is></c>';
+            }
+            $this->patchSheet($copy, [], $patterns);
+
+            return $copy;
+        };
+
+        $product = ['D5' => 'Thật', 'E5' => $this->prefix, 'F5' => $this->category->name];
+        $this->assertSame(1, $this->import($fill($product)));
+        $this->assertSame('Thật', Product::where('sku', $this->prefix)->sole()->name);
+        $this->assertSame(0, Product::where('sku', 'like', 'MAU-0%')->count());
+        $this->assertSame([], $this->uploads);
+
+        $message = $this->error($fill(['D2' => 'Thật', 'E2' => $this->prefix.'-2', 'F2' => $this->category->name, 'E3' => $this->prefix.'-3', 'F3' => $this->category->name]));
+        $this->assertStringContainsString('Dòng 2: ảnh vẫn là ảnh mẫu', $message);
+        $this->assertStringContainsString('Dòng 3: tên hoặc SKU vẫn là của dòng mẫu', $message);
     }
 
     public function test_pictures_placed_in_a_cell_by_excel_and_wps_are_read(): void
@@ -228,7 +275,7 @@ class ProductSheetTest extends AdminTestCase
     }
 
     /** One product per picture, each floating over its own row. */
-    private function pictureSheet(array $pictures): string
+    private function pictureSheet(array $pictures, int $height = 100_000): string
     {
         $path = $this->sheet([self::HEADER, ...array_map(fn (int $index): array => $this->row('P'.$index), array_keys($pictures))]);
         $anchors = '';
@@ -236,7 +283,7 @@ class ProductSheetTest extends AdminTestCase
         $entries = [];
         foreach ($pictures as $index => $contents) {
             $row = $index + 1;
-            $anchors .= "<x:oneCellAnchor><x:from><x:col>0</x:col><x:colOff>0</x:colOff><x:row>{$row}</x:row><x:rowOff>0</x:rowOff></x:from><x:ext cx=\"9\" cy=\"100000\"/><x:pic><a:blip r:embed=\"rId{$row}\"/></x:pic></x:oneCellAnchor>";
+            $anchors .= "<x:oneCellAnchor><x:from><x:col>0</x:col><x:colOff>0</x:colOff><x:row>{$row}</x:row><x:rowOff>0</x:rowOff></x:from><x:ext cx=\"9\" cy=\"{$height}\"/><x:pic><a:blip r:embed=\"rId{$row}\"/></x:pic></x:oneCellAnchor>";
             $targets['rId'.$row] = "/xl/media/image{$row}.gif";
             $entries["xl/media/image{$row}.gif"] = $contents;
         }

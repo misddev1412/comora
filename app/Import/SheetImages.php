@@ -31,6 +31,59 @@ class SheetImages
         }
     }
 
+    /**
+     * Put one picture into cells of the first sheet, sized to the cell and resized along with it.
+     *
+     * @param  list<array{row: int, column: int, width: float, height: float}>  $cells  Excel row number, zero-based column, cell size in points.
+     */
+    public static function insert(string $path, string $picture, array $cells): void
+    {
+        $zip = new ZipArchive;
+        if ($zip->open($path) !== true) {
+            throw new RuntimeException('The spreadsheet is not a readable zip archive.');
+        }
+
+        $margin = 3 * self::EMU_PER_POINT;
+        $anchors = '';
+        foreach ($cells as $index => $cell) {
+            $row = $cell['row'] - 1;
+            $right = (int) round($cell['width'] * self::EMU_PER_POINT) - $margin;
+            $bottom = (int) round($cell['height'] * self::EMU_PER_POINT) - $margin;
+            $id = $index + 2;
+            $anchors .= '<xdr:twoCellAnchor editAs="twoCell">'
+                ."<xdr:from><xdr:col>{$cell['column']}</xdr:col><xdr:colOff>{$margin}</xdr:colOff><xdr:row>{$row}</xdr:row><xdr:rowOff>{$margin}</xdr:rowOff></xdr:from>"
+                ."<xdr:to><xdr:col>{$cell['column']}</xdr:col><xdr:colOff>{$right}</xdr:colOff><xdr:row>{$row}</xdr:row><xdr:rowOff>{$bottom}</xdr:rowOff></xdr:to>"
+                ."<xdr:pic><xdr:nvPicPr><xdr:cNvPr id=\"{$id}\" name=\"Picture {$id}\"/><xdr:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></xdr:cNvPicPr></xdr:nvPicPr>"
+                .'<xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>'
+                .'<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'.($right - $margin).'" cy="'.($bottom - $margin).'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:twoCellAnchor>';
+        }
+
+        $header = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+        $office = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+        $relation = fn (string $id, string $type, string $target): string => "<Relationship Id=\"{$id}\" Type=\"{$office}/{$type}\" Target=\"{$target}\"/>";
+        $empty = $header.'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
+        $sheet = 'xl/worksheets/sheet1.xml';
+        $links = 'xl/worksheets/_rels/sheet1.xml.rels';
+        // The writer always links a comments part, which has to stay and has to come after the drawing.
+        $add = function (string $xml, string $pattern, string $addition): string {
+            $result = preg_replace($pattern, $addition.'$0', $xml, 1, $count);
+
+            return $count === 1 ? $result : throw new RuntimeException('Unexpected spreadsheet structure.');
+        };
+
+        $zip->addFile($picture, 'xl/media/image1.png');
+        $zip->addFromString('xl/drawings/drawing1.xml', $header.'<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"'
+            ." xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"{$office}\">{$anchors}</xdr:wsDr>");
+        $zip->addFromString('xl/drawings/_rels/drawing1.xml.rels', $add($empty, '~</Relationships>~', $relation('rId1', 'image', '../media/image1.png')));
+        $zip->addFromString($links, $add($zip->getFromName($links) ?: $empty, '~</Relationships>~', $relation('rIdPictures', 'drawing', '../drawings/drawing1.xml')));
+        $zip->addFromString($sheet, $add($zip->getFromName($sheet), '~<legacyDrawing\b|</worksheet>~', "<drawing xmlns:r=\"{$office}\" r:id=\"rIdPictures\"/>"));
+        $zip->addFromString('[Content_Types].xml', $add($zip->getFromName('[Content_Types].xml'), '~</Types>~', '<Default Extension="png" ContentType="image/png"/>'
+            .'<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>'));
+        if (! $zip->close()) {
+            throw new RuntimeException('Unable to add pictures to the spreadsheet.');
+        }
+    }
+
     /** @return array<int, list<array{column: int, entry: string}>> Keyed by Excel row number, pictures from left to right. */
     public function byRow(): array
     {
@@ -126,6 +179,8 @@ class SheetImages
 
     /**
      * A picture belongs to the row under its middle: people rarely line up the top edge exactly.
+     * One taller than its row keeps its original size and hangs over the rows below, so only the first
+     * row's worth of it counts.
      *
      * @param  array<int, float>  $heights
      * @return array<int, list<array{column: int, offset: int, entry: string}>>
@@ -157,7 +212,7 @@ class SheetImages
                 $bottom = $top + $number('*[local-name()="ext"]/@cy');
             }
 
-            for ($middle = intdiv($top + $bottom, 2); $middle > $height($row) && $row < 1_048_576; $row++) {
+            for ($middle = $top + intdiv(min($bottom - $top, $height($row)), 2); $middle > $height($row) && $row < 1_048_576; $row++) {
                 $middle -= $height($row);
             }
 

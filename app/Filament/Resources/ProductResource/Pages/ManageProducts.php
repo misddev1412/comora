@@ -47,7 +47,7 @@ class ManageProducts extends ListRecords
                 ->tooltip('Thêm nhiều sản phẩm từ file Excel')
                 ->authorize(fn (): bool => ProductResource::canCreate())
                 ->modalHeading('Nhập sản phẩm từ Excel')
-                ->modalDescription('Tải file mẫu, điền mỗi sản phẩm một dòng rồi chọn file ở đây. Ảnh có thể chèn thẳng vào ô hoặc dán link. Nếu có dòng lỗi, không sản phẩm nào được tạo.')
+                ->modalDescription('Tải file mẫu, điền mỗi sản phẩm một dòng rồi chọn file ở đây. Ảnh có thể chèn thẳng vào ô hoặc dán link. Các dòng [Mẫu] trong file không được nhập. Nếu có dòng lỗi, không sản phẩm nào được tạo.')
                 ->schema([
                     FileUpload::make('file')->label('File Excel (.xlsx, tối đa 9 MB)')->required()->storeFiles(false)
                         ->acceptedFileTypes([self::XLSX])->maxSize(9216)
