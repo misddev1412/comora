@@ -8,6 +8,7 @@ use App\Models\MediaFile;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use App\Models\User;
+use Filament\Facades\Filament;
 use finfo;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -62,7 +63,8 @@ class SftpImages
         }
 
         $owner = User::query()->where('email', $email)->first();
-        $allowed = $owner?->isActive() && $owner->hasPermission('catalog.manage')
+        $allowed = $owner !== null && $owner->canAccessPanel(Filament::getPanel('admin'))
+            && Gate::forUser($owner)->allows('update', Product::class)
             && Gate::forUser($owner)->allows('create', MediaFile::class);
 
         foreach ($files as $path => $since) {
