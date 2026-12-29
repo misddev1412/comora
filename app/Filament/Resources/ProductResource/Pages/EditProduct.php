@@ -29,6 +29,13 @@ class EditProduct extends EditRecord
     #[Locked]
     public array $stockAtLoad = [];
 
+    /** @var array{image_path?: string|null, gallery?: list<string>|null} */
+    #[Locked]
+    public array $mediaAtLoad = [];
+
+    /** @var array{image_path?: string|null, gallery?: list<string>|null} */
+    private array $submittedMedia = [];
+
     protected function getHeaderActions(): array
     {
         return [
@@ -46,6 +53,29 @@ class EditProduct extends EditRecord
     {
         $product = $this->getRecord();
         $this->stockAtLoad = $this->stockQuantities($product);
+        $this->mediaAtLoad = $product->only(['image_path', 'gallery']);
+    }
+
+    /** Keep pictures that were attached (over SFTP, for example) while this form was open. */
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        $this->submittedMedia = ['image_path' => $data['image_path'] ?? null, 'gallery' => array_values($data['gallery'] ?? [])];
+        $current = Product::query()->findOrFail($this->getRecord()->getKey(), ['id', 'image_path', 'gallery']);
+        $added = array_diff($current->gallery ?? [], $this->mediaAtLoad['gallery'] ?? []);
+        $before = $this->mediaAtLoad['image_path'] ?? null;
+
+        if (filled($current->image_path) && $current->image_path !== $before) {
+            if ($this->submittedMedia['image_path'] === $before && ! ($data['use_default_cover'] ?? false)) {
+                $data['image_path'] = $current->image_path;
+            } else {
+                array_unshift($added, $current->image_path);
+            }
+        }
+        if ($added !== []) {
+            $data['gallery'] = array_values(array_unique([...$this->submittedMedia['gallery'], ...$added]));
+        }
+
+        return $data;
     }
 
     protected function beforeValidate(): void
@@ -75,6 +105,7 @@ class EditProduct extends EditRecord
         }
 
         $this->stockAtLoad = $current;
+        $this->mediaAtLoad = $this->submittedMedia;
         $this->data['stock_reason'] = null;
     }
 

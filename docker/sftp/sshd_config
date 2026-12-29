@@ -1,0 +1,23 @@
+Port 22
+HostKey /etc/ssh/host-keys/ssh_host_ed25519_key
+
+# Keys only, and only for the accounts that entrypoint.sh creates.
+AllowGroups sftp
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+AuthenticationMethods publickey
+AuthorizedKeysFile /etc/ssh/authorized/%u
+MaxAuthTries 3
+LoginGraceTime 30
+
+# File transfer inside the account's own folder and nothing else.
+Subsystem sftp internal-sftp
+ForceCommand internal-sftp -u 0022 -P symlink,hardlink
+ChrootDirectory /srv/sftp/%u
+DisableForwarding yes
+PermitTTY no
+PermitUserRC no
+
+ClientAliveInterval 60
+ClientAliveCountMax 3

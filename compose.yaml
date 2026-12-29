@@ -21,6 +21,15 @@ x-laravel-environment: &laravel-environment
   MAIL_FROM_ADDRESS: "${MAIL_FROM_ADDRESS:-no-reply@comora.local}"
   MAIL_FROM_NAME: "${MAIL_FROM_NAME:-Comora}"
 
+x-s3-environment: &s3-environment
+  S3_ENDPOINT: "${S3_ENDPOINT:-}"
+  S3_REGION: "${S3_REGION:-us-east-1}"
+  S3_BUCKET: "${S3_BUCKET:-}"
+  S3_ACCESS_KEY_ID: "${S3_ACCESS_KEY_ID:-}"
+  S3_SECRET_ACCESS_KEY: "${S3_SECRET_ACCESS_KEY:-}"
+  S3_PUBLIC_URL: "${S3_PUBLIC_URL:-}"
+  S3_USE_PATH_STYLE_ENDPOINT: "${S3_USE_PATH_STYLE_ENDPOINT:-true}"
+
 x-app-image: &app-image
   image: comora-app:local
   build:
@@ -47,16 +56,9 @@ services:
       context: .
       target: admin
     environment:
-      <<: *laravel-environment
+      <<: [*laravel-environment, *s3-environment]
       APP_URL: "${COMORA_ADMIN_URL:-http://127.0.0.1:18474}"
       STOREFRONT_URL: "${COMORA_APP_URL:-http://127.0.0.1:18473}"
-      S3_ENDPOINT: "${S3_ENDPOINT:-}"
-      S3_REGION: "${S3_REGION:-us-east-1}"
-      S3_BUCKET: "${S3_BUCKET:-}"
-      S3_ACCESS_KEY_ID: "${S3_ACCESS_KEY_ID:-}"
-      S3_SECRET_ACCESS_KEY: "${S3_SECRET_ACCESS_KEY:-}"
-      S3_PUBLIC_URL: "${S3_PUBLIC_URL:-}"
-      S3_USE_PATH_STYLE_ENDPOINT: "${S3_USE_PATH_STYLE_ENDPOINT:-true}"
     ports:
       - "127.0.0.1:18474:18474"
     depends_on: *web-dependencies
@@ -70,13 +72,33 @@ services:
     restart: unless-stopped
     depends_on: *web-dependencies
 
-  # Runs routes/console.php schedules (e.g. comora:prune-notifications daily).
+  # Runs routes/console.php schedules (e.g. comora:prune-notifications daily, SFTP pictures every minute).
   scheduler:
     image: comora-admin:local
-    environment: *laravel-environment
+    environment:
+      <<: [*laravel-environment, *s3-environment]
+      SFTP_ACCOUNTS: "${SFTP_ACCOUNTS:-}"
+      SFTP_ROOT: /srv/sftp
+    volumes:
+      - sftp-files:/srv/sftp
     command: ["php", "artisan", "schedule:work"]
     restart: unless-stopped
     depends_on: *web-dependencies
+
+  # Staff drop product pictures here. Starts only with "--profile sftp".
+  sftp:
+    profiles: ["sftp"]
+    image: comora-sftp:local
+    build: ./docker/sftp
+    environment:
+      SFTP_ACCOUNTS: "${SFTP_ACCOUNTS:-}"
+    ports:
+      - "${SFTP_BIND:-127.0.0.1:2222}:22"
+    volumes:
+      - sftp-files:/srv/sftp
+      - sftp-host-keys:/etc/ssh/host-keys
+      - "${SFTP_KEYS_DIR:-./docker/sftp/keys}:/keys:ro"
+    restart: unless-stopped
 
   migrate:
     <<: *app-image
@@ -111,3 +133,5 @@ services:
 
 volumes:
   postgres-data:
+  sftp-files:
+  sftp-host-keys:

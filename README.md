@@ -122,6 +122,25 @@ Use the provider's S3 API address for `S3_ENDPOINT`, and use the public HTTPS ad
 
 Apply updated Compose settings with `docker compose --env-file .env.docker up -d admin`. Open **Chọn ảnh** beside an image field to choose an existing image or upload a new one, then save the form to attach its public URL. Existing image paths and HTTPS links remain valid. [Laravel S3-compatible storage](https://laravel.com/docs/13.x/filesystem#amazon-s3-compatible-filesystems)
 
+### Product pictures over SFTP
+
+Staff can drop pictures over SFTP, and the scheduler attaches them to products by SKU every minute. `LOC-01.jpg` becomes the cover if the product has none, and `LOC-01_2.jpg` joins the gallery. Existing pictures are never replaced.
+
+Set `SFTP_ACCOUNTS` in `.env.docker`, one `account=admin email` pair per person. That admin account owns the pictures and needs permission to manage media and products.
+
+```dotenv
+SFTP_ACCOUNTS=lan=lan@example.com,minh=minh@example.com
+SFTP_BIND=127.0.0.1:2222
+```
+
+Save each person's SSH public key as `docker/sftp/keys/<account>.pub`. Passwords are not accepted. Then start the services, and run the same command again after changing accounts or keys.
+
+```bash
+docker compose --env-file .env.docker --profile sftp up -d --build --force-recreate sftp scheduler
+```
+
+Each account sees three folders: `cho-xu-ly` for new pictures, `da-xong` for attached ones, and `loi` for rejected ones with the reason in a `.txt` file. Files in the last two are deleted after 30 days.
+
 Open **Nội dung → Tệp của tôi** to browse and download your uploads. The image picker shows public images uploaded by your account. Public images are readable by URL. Private uploads accept images, PDF and plain text up to 5 MB and are downloaded through the authenticated admin. Grant the admin credentials read and write access under `private-media/` and keep that prefix outside public bucket and CDN policies. Files uploaded before the library was introduced retain their existing URLs.
 
 ## Admin kit
