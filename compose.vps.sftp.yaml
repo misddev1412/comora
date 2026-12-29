@@ -1,0 +1,64 @@
+# Production only, on top of compose.yaml and compose.vps.yaml: the SFTP server and the scheduler that attaches its pictures.
+# .env.docker needs SFTP_ACCOUNTS and SFTP_ADMIN_IMAGE. The image has to contain the SFTP import, and stays pinned here
+# when a later release changes the admin image.
+x-logging: &logging
+  driver: local
+  options:
+    max-size: 10m
+    max-file: '3'
+
+services:
+  scheduler:
+    image: "${SFTP_ADMIN_IMAGE:?Set SFTP_ADMIN_IMAGE in .env.docker}"
+    entrypoint: [php, artisan]
+    command: [schedule:work]
+    environment:
+      APP_ENV: production
+      APP_DEBUG: 'false'
+      APP_KEY: "${COMORA_APP_KEY:?Set COMORA_APP_KEY in .env.docker}"
+      # Scheduled commands discard their output, so errors go to storage/logs instead of stderr.
+      LOG_CHANNEL: daily
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_DATABASE: comora
+      DB_USERNAME: postgres
+      DB_PASSWORD: "${COMORA_DB_PASSWORD:?Set COMORA_DB_PASSWORD in .env.docker}"
+      CACHE_STORE: redis
+      REDIS_HOST: redis
+      S3_ENDPOINT: "${S3_ENDPOINT:-}"
+      S3_REGION: "${S3_REGION:-us-east-1}"
+      S3_BUCKET: "${S3_BUCKET:-}"
+      S3_ACCESS_KEY_ID: "${S3_ACCESS_KEY_ID:-}"
+      S3_SECRET_ACCESS_KEY: "${S3_SECRET_ACCESS_KEY:-}"
+      S3_PUBLIC_URL: "${S3_PUBLIC_URL:-}"
+      S3_USE_PATH_STYLE_ENDPOINT: "${S3_USE_PATH_STYLE_ENDPOINT:-true}"
+      SFTP_ACCOUNTS: "${SFTP_ACCOUNTS:?Set SFTP_ACCOUNTS in .env.docker}"
+      SFTP_ROOT: /srv/sftp
+    volumes:
+      - sftp-files:/srv/sftp
+    healthcheck:
+      disable: true
+    mem_limit: 384m
+    restart: unless-stopped
+    logging: *logging
+
+  sftp:
+    # Drops the profile of the development file, so that both services start together.
+    profiles: !reset []
+    image: comora-sftp:production
+    build: ./docker/sftp
+    environment:
+      SFTP_ACCOUNTS: "${SFTP_ACCOUNTS:?Set SFTP_ACCOUNTS in .env.docker}"
+    ports: !override
+      - "${SFTP_BIND:-0.0.0.0:2222}:22"
+    volumes:
+      - sftp-files:/srv/sftp
+      - sftp-host-keys:/etc/ssh/host-keys
+      - ./docker/sftp/keys:/keys:ro
+    mem_limit: 128m
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  sftp-files:
+  sftp-host-keys:
