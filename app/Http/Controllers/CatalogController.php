@@ -51,7 +51,7 @@ class CatalogController extends Controller
 
             return $storefront->view('home', $homeData + [
                 'title' => $storefront->option('name', 'MGA Forklift').' | Phụ tùng xe nâng',
-                'description' => $hero ? $homeLayout->text($hero, 'description', $description) : $description,
+                'description' => $storefront->option('share_description', Storefront::DEFAULT_SHARE_DESCRIPTION),
                 'defaultHeroDescription' => $description,
                 'demoProducts' => $withCatalog ? app(ForkliftCatalog::class)->products() : collect(),
                 'catalogRows' => $withCatalog ? app(ForkliftCatalog::class)->homeRows() : [],
@@ -68,7 +68,7 @@ class CatalogController extends Controller
 
         return $storefront->view('home', $homeData + [
             'title' => 'Phụ tùng xe nâng chính hãng | '.$storefront->option('name', 'MGA Forklift'),
-            'description' => $hero ? $homeLayout->text($hero, 'description', $description) : $description,
+            'description' => $storefront->option('share_description', $hero ? $homeLayout->text($hero, 'description', $description) : $description),
             'homeCategoryGroups' => $withCatalog ? $this->homeCategoryGroups() : collect(),
             'products' => $withCatalog ? Product::published()->withVariantAvailability()->with('category')->orderByDesc('is_featured')->orderBy('id')->limit(8)->get() : collect(),
         ]);

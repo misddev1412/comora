@@ -57,7 +57,7 @@ class StorefrontAppearance extends AdministratorPage
         $storefront = app(Storefront::class);
         $options = $storefront->optionsForTheme($theme);
         $this->form->fill([
-            ...Arr::only($options, ['name', 'logo_url', 'hero_title', 'hero_accent', 'hero_description', 'hero_url', 'hero_mobile_url', 'hero_mode', 'hero_full_width', 'hero_slides']),
+            ...Arr::only($options, ['name', 'logo_url', 'hero_title', 'hero_accent', 'hero_description', 'share_description', 'hero_url', 'hero_mobile_url', 'hero_mode', 'hero_full_width', 'hero_slides']),
             'hero_mode' => $options['hero_mode'] ?? 'single',
             'hero_full_width' => $options['hero_full_width'] ?? $theme === 'classic',
             'admin_theme' => $storefront->option('admin_theme', Storefront::FOLLOW_STOREFRONT),
@@ -118,6 +118,11 @@ class StorefrontAppearance extends AdministratorPage
                                 : null, preview: 'logo')->label('Logo cửa hàng')->placeholder('https://…')
                                 ->url()->regex('~^https://~i'),
                         ])->columns(['lg' => 2]),
+                        Section::make('Chia sẻ link')->schema([
+                            Textarea::make('share_description')->label('Mô tả khi chia sẻ link')->rows(3)->maxLength(250)
+                                ->placeholder($theme === 'forklift' ? Storefront::DEFAULT_SHARE_DESCRIPTION : null)
+                                ->helperText('Hiện dưới tên trang khi gửi link trang chủ qua Zalo, Facebook và trên Google. Không đổi chữ trên ảnh bìa.'),
+                        ]),
                         Section::make('Giao diện quản trị')->schema([
                             Select::make('admin_theme')->label('Giao diện quản trị mặc định')
                                 ->helperText('Dùng khi chưa áp dụng giao diện quản trị tùy chỉnh.')

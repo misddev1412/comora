@@ -16,6 +16,8 @@ class Storefront
 
     public const DEFAULT_THEME = 'forklift';
 
+    public const DEFAULT_SHARE_DESCRIPTION = 'Chuyên Cung Cấp Phụ Tùng Xe Nâng Chính Hãng. Với Kinh Nghiệm Trên 30 năm trên thị trường cung cấp Phụ Tùng Và Xe Nâng tại Việt Nam.';
+
     private const GENERIC_PRODUCT_IMAGE = 'catalog/product-placeholder-generic.webp';
 
     private const THEME_PRODUCT_IMAGES = [
