@@ -1,0 +1,103 @@
+/*
+ * Dropdown of a header menu item that has children (store/header-submenu.blade.php), shared by every theme.
+ * Unlayered on purpose: it overrides the themes' generic header link rules (.menu nav a, .navigation a).
+ */
+.header-submenu { position: relative; min-width: 0; max-width: 100%; }
+.header-submenu > summary {
+    display: flex;
+    align-items: center;
+    gap: .45rem;
+    cursor: pointer;
+    list-style: none;
+}
+/* Layered so the MGA bar height (@layer themes) wins. */
+@layer components { .header-submenu > summary { min-height: 44px; } }
+.header-submenu > summary::-webkit-details-marker { display: none; }
+.header-submenu > summary::after {
+    content: '';
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin-inline: 2px 3px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-2px) rotate(45deg);
+}
+.header-submenu[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+.header-submenu-panel {
+    position: absolute;
+    inset: 100% auto auto 0;
+    z-index: 5;
+    width: max-content;
+    min-width: 100%;
+    max-width: min(20rem, 92vw);
+    max-height: min(60vh, 32rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid #dce2e9;
+    border-radius: 0 0 10px 10px;
+    background: #fff;
+    color: #10233b;
+    box-shadow: 0 8px 24px #10233b26;
+}
+.header-submenu[data-align="end"] > .header-submenu-panel { inset-inline: auto 0; }
+:is(.menu nav, .nav-links) .header-submenu-panel a {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    min-height: 44px;
+    padding: .65rem .95rem;
+    color: #10233b;
+    font-size: .9rem;
+    font-weight: 600;
+    line-height: 1.4;
+    text-decoration: none;
+    text-transform: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+:is(.menu nav, .nav-links) .header-submenu-panel a + a { border-top: 1px solid #eef1f5; }
+:is(.menu nav, .nav-links) .header-submenu-panel a:is(:hover, :focus-visible) { background: #eef3f9; color: #10233b; }
+.header-submenu-panel a:focus-visible { outline: 2px solid #254366; outline-offset: -2px; }
+
+/* Forklift */
+.menu nav .header-submenu > summary { padding: 0; font-weight: 700; text-transform: uppercase; white-space: normal; }
+.menu > nav > .header-submenu > summary { color: #fff; }
+.menu > nav > .header-submenu:is(:hover, [open], [data-current]) > summary { color: var(--fk-navigation-gold, #feb916); }
+.menu > nav > .header-submenu > summary:focus-visible { outline: 2px solid var(--fk-navigation-gold, #feb916); outline-offset: -2px; }
+/* In the mobile menu dialog the children open in place, below their parent. */
+.menu .mobile-navigation .header-submenu { border-bottom: 1px solid #eef1f5; }
+.menu .mobile-navigation .header-submenu > summary {
+    justify-content: space-between;
+    min-height: 48px;
+    padding: 10px 12px;
+    font-size: 15px;
+    line-height: 1.35;
+    text-transform: none;
+}
+.mobile-navigation .header-submenu > .header-submenu-panel {
+    position: static;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    max-height: none;
+    margin-inline-start: 12px;
+    border-width: 0 0 0 2px;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+/* Classic and MGA */
+.nav-links:has(.header-submenu) { overflow: visible; flex-wrap: wrap; }
+.nav-links > .header-submenu > summary { padding-inline: 1.05rem; font-weight: 650; }
+.nav-links > .header-submenu:is(:hover, [open]) > summary { background: rgb(255 255 255 / .12); }
+[data-theme="mga-vietnam"] .nav-links > .header-submenu > summary { font-weight: 750; }
+@media (max-width: 620px) {
+    [data-theme="classic"] .nav-links > .header-submenu > summary { padding-inline: .65rem; min-height: 40px; font-size: .85rem; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+    [data-theme="mga-vietnam"] .nav-links > .header-submenu > summary { padding-inline: .7rem; }
+}
+@media (max-width: 1023px) {
+    [data-theme="mga-vietnam"] .nav-links > .header-submenu > summary { padding-inline: .5rem; }
+}

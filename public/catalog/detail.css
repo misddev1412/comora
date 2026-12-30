@@ -260,12 +260,21 @@ body:has(.product-image-dialog[open]) { overflow: hidden; }
     aspect-ratio: 4 / 3;
 }
 
-.article-detail { --article-column: 47rem; }
+/* A white sheet across the page with the title and the text centred in it. */
+.article-detail {
+    --article-column: 68rem;
+    padding: clamp(18px, 3vw, 44px) clamp(14px, 3vw, 44px);
+    border-radius: max(var(--sub-radius), 12px);
+    background: var(--sub-surface);
+}
 .article-detail-lead {
     display: grid;
-    gap: 16px;
-    max-width: 58rem;
-    padding: clamp(22px, 4vw, 50px) 0 clamp(24px, 4vw, 44px);
+    justify-items: center;
+    gap: 12px;
+    max-width: var(--article-column);
+    margin-inline: auto;
+    padding-bottom: clamp(18px, 2.5vw, 30px);
+    text-align: center;
 }
 .article-detail-meta {
     display: flex;
@@ -280,11 +289,13 @@ body:has(.product-image-dialog[open]) { overflow: hidden; }
     color: var(--sub-muted);
     font-weight: 600;
 }
-.article-detail-lead h1 { font-size: clamp(2.1rem, 4.65vw, 4rem); }
-.article-detail-lead p { max-width: 65ch; color: var(--sub-muted); font-size: clamp(1rem, 1.6vw, 1.23rem); }
+.article-detail-lead h1 { font-size: clamp(1.4rem, 1.1rem + 1.1vw, 2rem); line-height: 1.3; letter-spacing: -.015em; text-wrap: balance; }
+.article-detail-lead p { max-width: 65ch; color: var(--sub-muted); font-size: clamp(1rem, 1.2vw, 1.1rem); }
 .article-detail-cover {
     display: block;
     width: 100%;
+    max-width: var(--article-column);
+    margin: 0 auto clamp(18px, 2.5vw, 30px);
     max-height: 34rem;
     aspect-ratio: 2.55;
     object-fit: cover;
@@ -294,25 +305,21 @@ body:has(.product-image-dialog[open]) { overflow: hidden; }
     display: grid;
     gap: clamp(16px, 4vw, 64px);
     align-items: start;
-    grid-template-columns: minmax(0, var(--article-column)) minmax(0, 1fr);
-    padding-top: clamp(24px, 5vw, 56px);
+    grid-template-columns: minmax(0, var(--article-column));
+    justify-content: center;
 }
-.article-detail-reading:not(:has(.article-detail-nav)) { grid-template-columns: minmax(0, var(--article-column)); }
 .article-detail-reading .article-detail-body {
+    max-width: none;
     padding-top: 18px;
     border-top: 2px solid var(--sub-accent);
     line-height: 1.75;
     font-size: clamp(1rem, 1.3vw, 1.1rem);
 }
 .article-detail-body > :first-child { margin-top: 0; }
-.article-detail-nav {
-    position: sticky;
-    top: 24px;
-    justify-self: start;
-    padding-block: 10px;
-    border-block: 1px solid var(--sub-line);
-}
-[data-theme="classic"] .article-detail-nav { top: 9rem; }
+.article-detail-body h2 { font-size: clamp(1.2rem, 1rem + .6vw, 1.5rem); }
+.article-detail-body h3 { font-size: clamp(1.08rem, 1rem + .3vw, 1.25rem); }
+.article-detail-body img { display: block; margin-inline: auto; }
+.article-detail-nav { padding-top: 14px; border-top: 1px solid var(--sub-line); }
 .article-detail-nav a { display: inline-flex; align-items: center; gap: 9px; min-height: 32px; }
 
 .category-detail-hero {
@@ -386,17 +393,32 @@ body:has(.product-image-dialog[open]) { overflow: hidden; }
     align-items: center;
     gap: 12px;
     min-height: 44px;
-    padding: 7px 12px;
+    padding: 9px 16px;
     border: 1px solid var(--sub-line);
     border-radius: 7px;
     background: var(--sub-surface);
     color: var(--sub-ink);
     text-decoration: none;
+    font-size: 1.08rem;
     font-weight: 700;
     overflow-wrap: anywhere;
     transition: border-color 160ms ease, background-color 160ms ease;
 }
 .category-detail-groups > a:hover { border-color: var(--sub-accent); background: var(--sub-accent-soft); }
+.category-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 44px;
+    margin-bottom: 8px;
+    color: var(--sub-link);
+    font-size: 1.08rem;
+    font-weight: 700;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+.category-back:hover { text-decoration: underline; }
+.category-back svg { flex: none; width: 20px; height: 20px; }
 .category-detail-catalog { grid-template-columns: minmax(0, 1fr); margin-top: clamp(24px, 4vw, 44px); }
 .category-detail-catalog.has-directory-sidebar { grid-template-columns: minmax(170px, 224px) minmax(0, 1fr); }
 .category-detail-catalog .sub-results { min-width: 0; }
@@ -413,11 +435,6 @@ body:has(.product-image-dialog[open]) { overflow: hidden; }
 .category-detail-results h2 { font-size: clamp(1.2rem, 2.25vw, 1.75rem); }
 .category-detail-results p { color: var(--sub-muted); }
 .category-detail-results .sub-link { margin-inline-start: auto; font-size: .9rem; }
-
-@media (max-width: 900px) {
-    .article-detail-reading { grid-template-columns: minmax(0, var(--article-column)); }
-    .article-detail-nav { position: static; }
-}
 
 @media (max-width: 960px) {
     [data-theme="forklift"] .sub-catalog.has-directory-sidebar { grid-template-columns: minmax(0, 1fr); }
@@ -456,8 +473,8 @@ body:has(.product-image-dialog[open]) { overflow: hidden; }
         justify-content: space-between;
         gap: 6px;
         min-width: 0;
-        padding-inline: 10px;
-        font-size: .875rem;
+        padding-inline: 12px;
+        font-size: 1rem;
     }
     .category-detail-groups > a > [aria-hidden] { flex: none; }
 }

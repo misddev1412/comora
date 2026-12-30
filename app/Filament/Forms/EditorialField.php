@@ -3,6 +3,7 @@
 namespace App\Filament\Forms;
 
 use App\Filament\ActionIcons;
+use App\Filament\Forms\RichEditor\FontSizePlugin;
 use App\Models\MediaFile;
 use App\Support\EditorialHtml;
 use Filament\Actions\Action;
@@ -12,6 +13,17 @@ use Filament\Forms\Components\RichEditor\RichEditorTool;
 
 class EditorialField
 {
+    /** Keyed by the colour itself: the key is what gets stored (see EditorialHtml). */
+    private const TEXT_COLORS = [
+        '#d92d20' => 'Đỏ',
+        '#0167c1' => 'Xanh dương',
+        '#b45309' => 'Vàng đậm',
+        '#feb916' => 'Vàng',
+        '#15803d' => 'Xanh lá',
+        '#0d1d32' => 'Xanh đen',
+        '#667085' => 'Xám',
+    ];
+
     public static function make(string $name, bool $supportsPlainText = false, string $mediaDirectory = 'articles'): RichEditor
     {
         $field = RichEditor::make($name)
@@ -29,8 +41,12 @@ class EditorialField
                     ], editorSelection: $arguments['editorSelection'] ?? null);
                 })->modalHeading('Chèn ảnh từ thư viện')->modalSubmitActionLabel('Chèn ảnh'),
             ])
+            ->plugins([new FontSizePlugin])
+            ->textColors(self::TEXT_COLORS)
+            ->customTextColors()
             ->toolbarButtons([
                 ['bold', 'italic', 'underline', 'link'],
+                ['textColor', FontSizePlugin::toolbarGroup()],
                 ['insertLibraryImage'],
                 ['paragraph', 'h2', 'h3'],
                 ['bulletList', 'orderedList', 'blockquote'],

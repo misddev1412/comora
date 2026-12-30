@@ -1,0 +1,234 @@
+[data-theme="forklift"] {
+    background-color: #edf0f3;
+    --fk-navigation-blue: #0167c1;
+    --fk-navigation-blue-hover: #00559f;
+    --fk-navigation-gold: #feb916;
+    --fk-navigation-ink: #0d1d32;
+}
+
+[data-theme="forklift"] > :is(header, footer),
+[data-theme="forklift"] .dock button[data-i="cart"] {
+    background: var(--fk-navigation-blue);
+    color: #fff;
+}
+
+[data-theme="forklift"] .hero {
+    background: var(--fk-navigation-blue-hover);
+    color: #fff;
+}
+
+[data-theme="forklift"] .hero::after {
+    background: linear-gradient(90deg, #00559f 28%, #00559fe6 44%, #00559f45 74%, transparent);
+}
+
+[data-theme="forklift"] .hero p {
+    color: #fff;
+}
+
+[data-theme="forklift"] .hero :is(label, em) {
+    color: var(--fk-navigation-gold);
+}
+
+[data-theme="forklift"] .hero label::before {
+    background: repeating-linear-gradient(115deg, transparent 0 4px, var(--fk-navigation-gold) 4px 8px);
+}
+
+[data-theme="forklift"] > header form button,
+[data-theme="forklift"] .hero .cta,
+[data-theme="forklift"] #count {
+    background: var(--fk-navigation-gold);
+    color: var(--fk-navigation-ink);
+}
+
+[data-theme="forklift"] > header form button:hover,
+[data-theme="forklift"] .hero .cta:hover {
+    background: #ffcf60;
+}
+
+@media (max-width: 760px) {
+    [data-theme="forklift"] .hero::after {
+        background: linear-gradient(90deg, #00559ff2 15%, #00559fd9 65%, #00559f96);
+    }
+}
+
+.menu {
+    border-block-start: 3px solid var(--fk-navigation-gold);
+    background: var(--fk-navigation-blue);
+}
+
+@media (min-width: 961px) {
+    /* Wider than the page column so seven or eight items stay on one row. */
+    .menu > nav {
+        justify-content: space-evenly;
+        width: 97%;
+        max-width: 1560px;
+        gap: 0 clamp(8px, 1vw, 20px);
+        font-size: clamp(12px, 1.02vw, 16px);
+    }
+
+    .menu > nav > :is(a, .directory, .header-submenu),
+    .menu > nav > :is(.directory, .header-submenu) > summary {
+        font-size: inherit;
+    }
+
+    .menu > nav > a,
+    .menu > nav > :is(.directory, .header-submenu) > summary {
+        min-height: 52px;
+        padding: 10px 0;
+    }
+}
+
+.menu > nav > a,
+.menu > nav > .directory > summary {
+    color: #fff;
+}
+
+.menu > nav > a svg,
+.menu > nav > .directory > summary svg {
+    color: currentColor;
+}
+
+.menu > nav > .directory > summary {
+    background: var(--fk-navigation-blue);
+}
+
+/* Hovered, open and current items only change the text and icon colour: no box behind them, no underline. */
+.menu > nav > a:is(:hover, :focus-visible, [aria-current]),
+.menu > nav > :is(.directory, .header-submenu):is(:hover, [open]) > summary,
+.menu > nav > .header-submenu[data-current] > summary,
+.menu > nav > :is(.directory, .header-submenu) > summary:focus-visible {
+    background: transparent;
+    color: var(--fk-navigation-gold);
+    text-decoration: none;
+}
+
+.menu > nav > a:is(:hover, :focus-visible, [aria-current]) svg {
+    color: currentColor;
+}
+
+.menu > nav > a:focus-visible,
+.menu > nav > .directory > summary:focus-visible {
+    outline: 2px solid var(--fk-navigation-gold);
+    outline-offset: -2px;
+}
+
+.menu .mobile-navigation-header {
+    border-block-end-color: var(--fk-navigation-blue);
+    background: var(--fk-navigation-blue);
+    color: #fff;
+}
+
+.menu .mobile-navigation-header :is(h2, button) {
+    color: #fff;
+}
+
+.menu .mobile-navigation-header button {
+    border-color: currentColor;
+    background: transparent;
+}
+
+[data-product-slider] > .row {
+    background: var(--fk-navigation-gold);
+    color: var(--fk-navigation-ink);
+}
+
+[data-product-slider] .home-category-actions > a {
+    border-color: var(--fk-navigation-blue);
+    background: var(--fk-navigation-blue);
+    color: #fff;
+}
+
+[data-product-slider] .home-category-actions > a:hover {
+    background: var(--fk-navigation-blue-hover);
+}
+
+[data-theme="forklift"] main .row h2 i {
+    background: var(--fk-navigation-blue);
+    color: var(--fk-navigation-gold);
+}
+
+[data-theme="forklift"] :is(#parts, [data-home-element="parts"]) .row button,
+[data-theme="forklift"] :is(#tabs, [data-home-element="tabs"]) button.active {
+    border-color: var(--fk-navigation-blue);
+    background: var(--fk-navigation-blue);
+    color: #fff;
+}
+
+[data-theme="forklift"] :is(#parts, [data-home-element="parts"]) .row button:hover {
+    background: var(--fk-navigation-blue-hover);
+}
+
+[data-theme="forklift"] .subpage {
+    --sub-link: var(--fk-navigation-blue);
+    --sub-accent: var(--fk-navigation-gold);
+}
+
+[data-theme="forklift"] .category-detail-hero {
+    background: var(--fk-navigation-blue);
+    color: #fff;
+}
+
+[data-theme="forklift"] :is(.reviewBox, .filmCard, .filmStage, .wideHelp) {
+    background-color: var(--fk-navigation-blue-hover);
+}
+
+[data-theme="forklift"] :is(.filmText, .promotion) {
+    background: linear-gradient(115deg, var(--fk-navigation-blue-hover), var(--fk-navigation-blue));
+}
+
+[data-theme="forklift"] .wideHelp::after {
+    background: linear-gradient(94deg, #00559f 38%, #00559feb 43%, #00559f38 68%, transparent 91%);
+}
+
+[data-theme="forklift"] :is(#contact, [data-home-element="contact"]) .contactBox {
+    background-image: linear-gradient(90deg, #00559fe6, #00559f78), url("a30.webp");
+}
+
+[data-theme="forklift"] :is(#contact, [data-home-element="contact"]) .advisors {
+    background: linear-gradient(155deg, #00559ff2, #00559fc4);
+}
+
+[data-theme="forklift"] .filmCover::after {
+    background: linear-gradient(90deg, #00559f55, transparent 55%), linear-gradient(0deg, #00559f66, transparent 45%);
+}
+
+[data-theme="forklift"] .product-card-actions {
+    background-color: #00559fb8;
+}
+
+[data-theme="forklift"] .news-index-lead-story {
+    background-color: var(--fk-navigation-blue);
+}
+
+@media (max-width: 760px) {
+    [data-theme="forklift"] .wideHelp::after {
+        background: linear-gradient(90deg, #00559ffa, #00559fde 45%, #00559fa6);
+    }
+}
+
+[data-theme="forklift"] [data-product-slider] > .row {
+    padding: .625rem clamp(.75rem, 2vw, 1rem);
+}
+
+[data-theme="forklift"] [data-product-slider] [data-catalog-heading] {
+    align-items: center;
+    gap: .625rem;
+    line-height: 1.2;
+}
+
+[data-theme="forklift"] [data-product-slider] [data-catalog-heading] > i {
+    display: inline-grid;
+    place-items: center;
+    align-self: center;
+    inline-size: clamp(1.75rem, 3vw, 2.125rem);
+    block-size: clamp(1.75rem, 3vw, 2.125rem);
+    flex: none;
+    border-radius: 50%;
+    background: #fff1cb;
+    color: var(--fk-navigation-blue-hover);
+}
+
+[data-theme="forklift"] [data-product-slider] [data-catalog-heading] > i svg {
+    inline-size: 1.125rem;
+    block-size: 1.125rem;
+}

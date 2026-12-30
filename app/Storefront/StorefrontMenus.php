@@ -177,6 +177,18 @@ class StorefrontMenus
         return $menus;
     }
 
+    /** Whether a menu link opens the page being shown. Links to a section or a filtered list never count. */
+    public static function isCurrentUrl(?string $url): bool
+    {
+        $parts = parse_url((string) $url);
+        if (! is_array($parts) || ! isset($parts['path']) || isset($parts['query']) || isset($parts['fragment'])) {
+            return false;
+        }
+
+        return ($parts['host'] ?? request()->getHost()) === request()->getHost()
+            && trim(rawurldecode($parts['path']), '/') === trim(request()->decodedPath(), '/');
+    }
+
     public static function itemFingerprint(array $item): string
     {
         return substr(hash('sha256', json_encode($item, JSON_THROW_ON_ERROR)), 0, 16);
