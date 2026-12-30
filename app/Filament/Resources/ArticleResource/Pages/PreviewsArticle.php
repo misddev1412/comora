@@ -34,6 +34,8 @@ trait PreviewsArticle
         $article = new Article;
         $article->title = is_string($this->data['title'] ?? null) && filled($this->data['title'])
             ? $this->data['title'] : 'Bài viết chưa có tiêu đề';
+        $color = $this->data['title_color'] ?? null;
+        $article->title_color = is_string($color) && preg_match('/^#[0-9a-f]{6}$/iD', $color) ? $color : null;
         $article->summary = is_string($this->data['summary'] ?? null) ? $this->data['summary'] : null;
         $body = $this->form->getComponentByStatePath('data.body', withAbsoluteStatePath: true)?->getState();
         $image = $this->data['image_path'] ?? null;

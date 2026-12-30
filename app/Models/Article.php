@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class Article extends Model
 {
     protected $fillable = [
-        'legacy_id', 'title', 'slug', 'summary', 'body', 'image_path', 'seo_title',
+        'legacy_id', 'title', 'title_color', 'slug', 'summary', 'body', 'image_path', 'seo_title',
         'seo_description', 'published_at', 'created_at', 'updated_at',
     ];
 

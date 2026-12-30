@@ -316,7 +316,7 @@ body:has(.product-image-dialog[open]) { overflow: hidden; }
     font-size: clamp(1rem, 1.3vw, 1.1rem);
 }
 .article-detail-body > :first-child { margin-top: 0; }
-.article-detail-body h2 { font-size: clamp(1.2rem, 1rem + .6vw, 1.5rem); }
+.article-detail-body :is(h1, h2) { font-size: clamp(1.2rem, 1rem + .6vw, 1.5rem); }
 .article-detail-body h3 { font-size: clamp(1.08rem, 1rem + .3vw, 1.25rem); }
 .article-detail-body img { display: block; margin-inline: auto; }
 .article-detail-nav { padding-top: 14px; border-top: 1px solid var(--sub-line); }

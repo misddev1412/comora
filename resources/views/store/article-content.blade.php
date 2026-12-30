@@ -6,7 +6,7 @@
                 <time datetime="{{ $article->published_at->toAtomString() }}">{{ $article->published_at->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y') }}</time>
             @endif
         </div>
-        <h1 id="article-title">{{ $article->title }}</h1>
+        <h1 id="article-title" @if ($article->title_color) style="color: {{ $article->title_color }}" @endif>{{ $article->title }}</h1>
         @if ($article->summary)<p>{{ $article->summary }}</p>@endif
     </div>
     @if ($image)

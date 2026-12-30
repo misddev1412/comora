@@ -17,6 +17,7 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ReplicateAction;
+use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -71,6 +72,9 @@ class ArticleResource extends Resource
                                 $set('slug', $livewire->generateSlug($state));
                             }
                         }),
+                    ColorPicker::make('title_color')->label('Màu tiêu đề')->hex()->regex('/^#[0-9a-f]{6}$/i')
+                        ->placeholder('Mặc định')
+                        ->helperText('Áp dụng cho tiêu đề lớn trên trang bài viết. Để trống để dùng màu mặc định.'),
                     Textarea::make('summary')->label('Tóm tắt bài viết')->rows(3)->maxLength(1000),
                     EditorialField::make('body')->label('Nội dung bài viết')->required(),
                 ]),

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Article;
 use App\Models\Category;
 use App\Storefront\StorefrontMenus;
 use App\Support\EditorialHtml;
@@ -17,6 +18,16 @@ it('keeps the editor text colour and size but no other style', function () {
 
     expect($html)->toBe('<p><span class="color" data-color="#d92d20" style="color: #d92d20">Đỏ</span>'
         .'<span data-font-size="24" style="font-size: 1.5rem">Lớn</span><span>A</span><span>B</span></p>');
+});
+
+it('shows the chosen title colour on the article page only when one is set', function () {
+    $article = Article::create([
+        'title' => 'Tiêu đề màu', 'slug' => 'tieu-de-mau', 'title_color' => '#0167c1', 'published_at' => now()->subDay(), 'body' => '<p>A</p>',
+    ]);
+    $this->get('/tin-tuc/tieu-de-mau')->assertOk()->assertSee('<h1 id="article-title"  style="color: #0167c1" >', false);
+
+    $article->update(['title_color' => null]);
+    $this->get('/tin-tuc/tieu-de-mau')->assertOk()->assertDontSee('style="color: #0167c1"', false);
 });
 
 it('links a child category back to its parent and a top category back to the parts list', function () {
